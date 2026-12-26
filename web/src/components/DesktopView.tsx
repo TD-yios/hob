@@ -6,7 +6,7 @@ import { useMenu } from "./use-menu.ts";
 import { useModal } from "./use-modal.ts";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import RFB from "@novnc/novnc";
+import type RFB from "@novnc/novnc";
 import { Icon, type IconName } from "../icons.tsx";
 import { appUrl } from "../base-url.ts";
 import { copyText } from "../clipboard.ts";
@@ -30,7 +30,7 @@ import { deleteDesktopScreen, setDesktopScreenKeepRunning, startDesktopScreen, u
 import { desktopCatalogOf, desktopUserWhere } from "../panel-stack.ts";
 import { DesktopMockScreen } from "./DesktopMockScreen.tsx";
 import { DesktopAgentGlow } from "./DesktopAgentGlow.tsx";
-import { desktopVncUrl } from "../desktop-vnc.ts";
+import { desktopLive, openDesktopLink, type DesktopLink } from "../desktop-link.ts";
 import { fmtBytes, fmtWhen } from "../util.ts";
 import type { DesktopScreenFileEntry, DesktopScreenFileList, DesktopScreenFileUploadResult } from "../api.ts";
 import type { DesktopScreenMeta } from "../../../shared/types.ts";
@@ -75,37 +75,41 @@ export function DesktopMini({ screen, preview = false }: { screen: string; previ
   const target = useRef<HTMLDivElement>(null);
   const [id] = useState(clientId);
   const [phase, setPhase] = useState<Phase>(MOCK ? "ready" : "connecting");
+  const [carried, setCarried] = useState(() => desktopLive(screen));
   const [attempt, setAttempt] = useState(0);
   const tries = useRef(0);
   const opened = useRef(false);
 
   useEffect(() => {
     if (MOCK) return;
-    const client = new RFB(target.current!, desktopVncUrl(id, screen, preview));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const link = openDesktopLink(target.current!, {
+      id, screen, preview,
+      on: {
+        connect: () => {
+          tries.current = 0;
+          opened.current = true;
+          setPhase("ready");
+        },
+        disconnect: () => {
+          const n = tries.current++;
+          setCarried(false);
+          // 桌面还没起来时头几次连不上是正常的，不说成断开
+          if (opened.current || n >= 4) setPhase("lost");
+          timer = setTimeout(() => setAttempt((v) => v + 1), Math.min(1000 * 2 ** n, 15_000));
+        },
+      },
+    });
+    const client = link.rfb;
     client.viewOnly = true;
     client.scaleViewport = true;
     client.resizeSession = false;
     client.qualityLevel = 3;
     client.compressionLevel = 9;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let active = true;
-    client.addEventListener("connect", () => {
-      if (!active) return;
-      tries.current = 0;
-      opened.current = true;
-      setPhase("ready");
-    });
-    client.addEventListener("disconnect", () => {
-      if (!active) return;
-      const n = tries.current++;
-      // 桌面还没起来时头几次连不上是正常的，不说成断开
-      if (opened.current || n >= 4) setPhase("lost");
-      timer = setTimeout(() => setAttempt((v) => v + 1), Math.min(1000 * 2 ** n, 15_000));
-    });
+    setCarried(link.carried);
     return () => {
-      active = false;
       clearTimeout(timer);
-      client.disconnect();
+      link.close();
     };
   }, [id, screen, preview, attempt]);
 
@@ -114,7 +118,7 @@ export function DesktopMini({ screen, preview = false }: { screen: string; previ
       <div className="desktop-canvas" ref={target} />
       {MOCK ? <DesktopMockScreen /> : null}
       <DesktopAgentGlow screen={screen} taken={false} />
-      {phase === "ready" ? null : <div className="now-msg">{phase === "connecting" ? t("正在连接云桌面…") : t("云桌面连接已断开，正在重连…")}</div>}
+      {phase === "ready" || (phase === "connecting" && carried) ? null : <div className="now-msg">{phase === "connecting" ? t("正在连接云桌面…") : t("云桌面连接已断开，正在重连…")}</div>}
     </>
   );
 }
@@ -158,6 +162,8 @@ export function DesktopView({
   const [id] = useState(clientId);
   const [control, setControl] = useState<Control>(MOCK && takeOver ? { taken: true, mine: true } : { taken: false, mine: false });
   const [phase, setPhase] = useState<Phase>("connecting");
+  /** 换过来时画面接着用，或者先垫着最后一帧：不显示「正在连接」 */
+  const [carried, setCarried] = useState(() => desktopLive(initialScreen));
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [controlBusy, setControlBusy] = useState(false);
@@ -519,7 +525,7 @@ export function DesktopView({
     let active = true;
     viewActive.current = true;
     const gen = ++sessionGen.current;
-    let client: RFB | undefined;
+    let link: DesktopLink | undefined;
     updatePhase("connecting");
     setError("");
     setControl({ taken: false, mine: false });
@@ -559,14 +565,13 @@ export function DesktopView({
     });
     void (async () => {
       try {
-        await startDesktopScreen(screen);
-        if (!active) return;
-        client = new RFB(target.current!, desktopVncUrl(id, screen));
-        rfb.current = client;
-        client.viewOnly = true;
-        client.scaleViewport = true;
-        client.resizeSession = false;
-        client.addEventListener("connect", () => {
+        // 有画面就说明屏幕已经开着，不用再等它启动
+        if (!desktopLive(screen)) {
+          setCarried(false);
+          await startDesktopScreen(screen);
+          if (!active) return;
+        }
+        const connected = () => {
           if (!active) return;
           updatePhase("ready");
           setError("");
@@ -579,13 +584,14 @@ export function DesktopView({
               }
             }
           }).catch((e: Error) => { if (active) setError(e.message); });
-        });
-        client.addEventListener("disconnect", () => {
+        };
+        const disconnected = () => {
           if (!active) return;
+          setCarried(false);
           updatePhase("lost");
           setError(getState().desktop?.managed ? t("云桌面连接已断开，请点击「重试」重新连接。") : t("云桌面连接已断开，请重试；仍无法连接时请确认云桌面已启动。"));
-        });
-        client.addEventListener("clipboard", (event: Event) => {
+        };
+        const copied = (event: Event) => {
           if (!mine.current) return;
           const text = (event as CustomEvent<{ text: string }>).detail.text;
           if (text === sentText.current) return;
@@ -597,7 +603,15 @@ export function DesktopView({
             if (mine.current && clipboardSequence.current === sequence) setClipboard(text);
           });
           if (!navigator.clipboard) setClipboard(text);
-        });
+        };
+        link = openDesktopLink(target.current!, { id, screen, on: { connect: connected, disconnect: disconnected, clipboard: copied } });
+        rfb.current = link.rfb;
+        link.rfb.viewOnly = true;
+        link.rfb.scaleViewport = true;
+        link.rfb.resizeSession = false;
+        link.rfb.qualityLevel = 6;
+        link.rfb.compressionLevel = 2;
+        setCarried(link.carried);
       } catch (error) {
         if (active) { updatePhase("lost"); setError(error instanceof Error ? error.message : String(error)); }
       }
@@ -612,8 +626,8 @@ export function DesktopView({
       if (ownedScreenRef.current === screen) ownedScreenRef.current = null;
       mine.current = false;
       if (shouldRelease) void release();
-      if (rfb.current === client) rfb.current = null;
-      client?.disconnect();
+      if (link && rfb.current === link.rfb) rfb.current = null;
+      link?.close();
     };
   }, [id, screen, attempt, takeOver, vanished, initialScreen]);
 
@@ -1366,7 +1380,7 @@ export function DesktopView({
                   <button type="button" className="hob-btn" onClick={handleClose}>{t("关闭")}</button>
                 </div>
               </div>
-            ) : phase === "ready" ? null : (
+            ) : phase === "ready" || (phase === "connecting" && carried) ? null : (
               <div className="desktop-msg">
                 {phase === "connecting" ? (
                   <>
@@ -1812,4 +1826,8 @@ export function DesktopView({
     </div>
   );
   return embedded ? view : createPortal(view, document.body);
+}
+
+export function DesktopPane(props: ({ mini: true } & Parameters<typeof DesktopMini>[0]) | ({ mini?: false } & Parameters<typeof DesktopView>[0])) {
+  return props.mini ? <DesktopMini screen={props.screen} preview={props.preview} /> : <DesktopView {...props} />;
 }

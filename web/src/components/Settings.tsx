@@ -1,5 +1,6 @@
 // 设置整页：桌面左侧分栏导航 + 右侧内容，手机先列表再进入。
 import { Select } from "./Select.tsx";
+import { Desktop } from "./Desktop.tsx";
 import { DesktopEnvSettings } from "./DesktopEnvSettings.tsx";
 import { DialogShell } from "./DialogShell.tsx";
 import { Empty } from "./Empty.tsx";
@@ -7,7 +8,7 @@ import { EmptyState } from "./EmptyState.tsx";
 import { ErrorState } from "./ErrorState.tsx";
 import { DelayedSkeleton } from "./Skeleton.tsx";
 import { SaveMessage, useSaveMessage } from "./SaveMessage.tsx";
-import { Fragment, Suspense, lazy, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMenu } from "./use-menu.ts";
 import { appUrl } from "../base-url.ts";
@@ -72,7 +73,6 @@ import { Markdown } from "./Markdown.tsx";
 import { Disclosure } from "./Disclosure.tsx";
 import { MultiUserSection } from "./MultiUserSettings.tsx";
 import { ModelParamsEditor, ThinkingLevels } from "./ModelParams.tsx";
-const DesktopScreen = lazy(() => import("./DesktopView.tsx").then((module) => ({ default: module.DesktopView })) );
 import { SCORE_STAGES, contextText, guessModelScores, scoreLabel, scoresOf, scoreSummary } from "../../../shared/model-note.ts";
 import { t } from "../../../shared/i18n.ts";
 import { provided, staff } from "../../../shared/service.ts";
@@ -826,7 +826,7 @@ function DesktopSection() {
           setView((cur) => (cur ? { ...cur, revision: nextRevision, proxyPresets: nextPresets } : cur))
         }
       /> : null}
-      {showDesktop ? <Suspense fallback={null}><DesktopScreen initialScreen="hob" takeOver onClose={() => setShowDesktop(false)} /></Suspense> : null}
+      {showDesktop ? <Suspense fallback={null}><Desktop initialScreen="hob" takeOver onClose={() => setShowDesktop(false)} /></Suspense> : null}
     </>
   );
 }

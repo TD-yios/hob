@@ -1,9 +1,10 @@
-import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { getAvatarSeries } from "../../shared/avatar-series.ts";
 import { t } from "../../shared/i18n.ts";
 import { AssistantMenu } from "./components/AssistantMenu.tsx";
 import { Chat, ChatPage } from "./components/Chat.tsx";
 import { CommandPalette } from "./components/CommandPalette.tsx";
+import { Desktop } from "./components/Desktop.tsx";
 import { DropFiles } from "./components/DropFiles.tsx";
 import { FilePreviewOverlay } from "./components/FilePreview.tsx";
 import { NewGroupDialog } from "./components/GroupCreate.tsx";
@@ -36,7 +37,6 @@ import { closeDesktopFullscreen, closeGroupCreate, useDesktopFullscreen, useGrou
 import { useDesktopScreens } from "./desktop-screens.ts";
 import { Avatar, AvatarSeriesProvider } from "./sprites.tsx";
 
-const LoginDesktop = lazy(() => import("./components/DesktopView.tsx").then((module) => ({ default: module.DesktopView })));
 
 /** 右栏的页一层层盖上去：新页从右边滑进来，下面的页不动也不隐藏；退掉的页滑出去以后再卸。换了助手直接换，不滑。退场页锁定退出前的精确像素宽度避免重排。 */
 function useLayers(stack: PanelPage[], owner: string | null, panelWidth: number) {
@@ -261,7 +261,7 @@ function AppShell() {
   // 电脑上登录视图在右栏展开里（Panel），这里只管手机的全屏
   const loginOverlay = narrow && s.desktopLogin && loginApprovalId && loginApproval?.status === "pending" && loginProfile ? (
     <Suspense fallback={null}>
-      <LoginDesktop
+      <Desktop
         key={`${loginApprovalId}:${loginProfile}`}
         initialScreen={loginProfile}
         takeOver
@@ -277,7 +277,7 @@ function AppShell() {
       {groupCreate.open ? <NewGroupDialog onClose={() => closeGroupCreate(false)} /> : null}
       {desktopFullscreen ? (
         <Suspense fallback={null}>
-          <LoginDesktop
+          <Desktop
             key={`fs:${desktopFullscreen.screenId}:${desktopFullscreen.mode}`}
             initialScreen={desktopFullscreen.screenId}
             takeOver={desktopFullscreen.mode === "take"}

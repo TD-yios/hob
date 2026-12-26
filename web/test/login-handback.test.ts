@@ -835,4 +835,36 @@ describe.skipIf(!CHROME)("前端登录卡交还逻辑（真实组件与延迟 HT
       await page.context().close();
     }
   }, TIMEOUT);
+
+  it("展开、接管、交还、关闭都用同一条画面连接，收起来才断开", async () => {
+    backend.reset();
+    const page = await openApp(DESKTOP);
+    try {
+      const links = (preview: boolean) => page.evaluate((want) => (window.__fakeRfbInstances ?? [])
+        .filter((link) => link.screen === "sc-login" && link.url.includes("preview=1") === want).map((link) => !link.disconnected), preview);
+      const primary = page.locator(".desktop-overlay .desktop-primary-btn");
+      await page.locator(".now-screen .now-hit").click();
+      await page.locator(".focus-head .focus-take").waitFor();
+      await expect.poll(() => links(false)).toEqual([true]);
+      for (let round = 0; round < 2; round++) {
+        await page.locator(".focus-head .focus-take").click();
+        await expect.poll(() => primary.textContent()).toBe("交还");
+        expect(await page.locator(".desktop-overlay .desktop-msg").count()).toBe(0);
+        await primary.click();
+        await expect.poll(() => primary.textContent()).toBe("接管");
+        await page.locator(".desktop-overlay .desktop-close-btn").click();
+        await page.locator(".focus-head .focus-take").waitFor();
+        expect(await page.locator(".now-screen .now-msg").count()).toBe(0);
+      }
+      // 没人接手的连接过一会儿断开；正在用的那条一直是同一条
+      await page.waitForTimeout(800);
+      expect(await links(false)).toEqual([true]);
+      expect((await links(true)).some(Boolean)).toBe(false);
+      await page.locator(".focus-head button", { has: page.locator("svg") }).first().click();
+      await expect.poll(() => links(false)).toEqual([false]);
+      await expect.poll(async () => (await links(true)).at(-1)).toBe(true);
+    } finally {
+      await page.context().close();
+    }
+  }, TIMEOUT);
 });

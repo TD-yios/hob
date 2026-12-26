@@ -3,10 +3,11 @@
 import { t, currentLocale } from "../../../shared/i18n.ts";
 import { cleanupSettings } from "../../../shared/cleanup.ts";
 import { Select } from "./Select.tsx";
+import { Desktop } from "./Desktop.tsx";
 import { EmptyState, FilterEmpty } from "./EmptyState.tsx";
 import { ErrorState } from "./ErrorState.tsx";
 import { DelayedSkeleton } from "./Skeleton.tsx";
-import { Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Suspense, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Job, JobFilesView, JobStatus, JobStep } from "../../../shared/types.ts";
 import { Icon } from "../icons.tsx";
 import { AgentIcon, AgentTag } from "../brand-icons.tsx";
@@ -46,7 +47,6 @@ import { desktopCatalogOf } from "../panel-stack.ts";
 import { JOB_STATUS, StatusTag, jobStatusIcon, jobStatusMeta, sedimentText } from "./status-meta.tsx";
 import { Details, FileCards, NowHead, ProcessList, ProcessSection, StageBars, StageHead, StateHead, Summary, charCount, nowOf, useModelName, useNow, useProcess } from "./RunPage.tsx";
 import { fmtClock } from "../run-steps.ts";
-const DesktopScreen = lazy(() => import("./DesktopView.tsx").then((module) => ({ default: module.DesktopView })));
 
 function thinkingLabel(level: string): string {
   const labels: Record<string, string> = {
@@ -309,7 +309,7 @@ const JobDetail = memo(function JobDetail({
         <RoundBody key={current} part={part} last={!parts || current === parts.length - 1} index={current} />
       </div>
       <ReplyBox job={job} />
-      {showDesktop ? <Suspense fallback={<div>{t("正在打开云桌面…")}</div>}><DesktopScreen initialScreen={targetDesktopScreen} onClose={() => setShowDesktop(false)} /></Suspense> : null}
+      {showDesktop ? <Suspense fallback={<div>{t("正在打开云桌面…")}</div>}><Desktop initialScreen={targetDesktopScreen} onClose={() => setShowDesktop(false)} /></Suspense> : null}
     </>
   );
 }, (prev, next) => {

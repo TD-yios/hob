@@ -2,13 +2,14 @@
 import { currentLocale, t, tIn } from "../../../shared/i18n.ts";
 import { Select } from "./Select.tsx";
 import { DialogShell } from "./DialogShell.tsx";
+import { Desktop } from "./Desktop.tsx";
 import { DelayedText, Empty } from "./Empty.tsx";
 import { EmptyState } from "./EmptyState.tsx";
 import { ErrorState } from "./ErrorState.tsx";
 import { DelayedSkeleton } from "./Skeleton.tsx";
 import { SaveMessage, useSaveMessage } from "./SaveMessage.tsx";
 import { DetailRow } from "./DetailRow.tsx";
-import { lazy, memo, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMenu } from "./use-menu.ts";
 import { skillUsage } from "../skill-usage.ts";
@@ -110,8 +111,6 @@ import { topicsOf } from "../topics.ts";
 import { isFollowUpRoutine } from "../../../shared/proactive.ts";
 
 // noVNC 要顶层 await，单独分包按需加载
-const DesktopMini = lazy(() => import("./DesktopView.tsx").then((m) => ({ default: m.DesktopMini })));
-const DesktopScreen = lazy(() => import("./DesktopView.tsx").then((m) => ({ default: m.DesktopView })));
 
 const desktopWakeTracker = new DesktopWakeTracker();
 
@@ -729,7 +728,7 @@ function PanelNow({ mobile, focus, deskOnly = false, topic, children }: { mobile
           {desk ? (
             <div className="now-screen">
               <button className="now-hit" title={openPreviewLabel} aria-label={openPreviewLabel} onClick={openPreview} />
-              <Suspense fallback={null}><DesktopMini key={screenId} screen={screenId!} preview /></Suspense>
+              <Suspense fallback={null}><Desktop mini key={screenId} screen={screenId!} preview /></Suspense>
               <div className="now-top">
                 <span className="now-live" title={deskLabel}><span className="now-live-text">{deskLabel}</span></span>
                 <div className="now-acts">
@@ -762,7 +761,7 @@ function PanelNow({ mobile, focus, deskOnly = false, topic, children }: { mobile
     const loginApprovalId = login.approvalId;
     return <div className="focus-desktop focus-login">
       <Suspense fallback={null}>
-        <DesktopScreen
+        <Desktop
           key={`${loginApprovalId}:${loginScreen}`}
           embedded
           initialScreen={loginScreen}
@@ -776,7 +775,7 @@ function PanelNow({ mobile, focus, deskOnly = false, topic, children }: { mobile
   }
 
   if (focus && s.deskTake && (s.deskTake === screenId || deskOf.watch.includes(s.deskTake) || takeSession.current === sessionKey)) return <div className="focus-desktop focus-login">
-    <Suspense fallback={null}><DesktopScreen key={s.deskTake} embedded initialScreen={s.deskTake} takeOver usedBy={s.deskTake === screenId ? takeUsedWhere : undefined} onClose={closeDesktopTake} /></Suspense>
+    <Suspense fallback={null}><Desktop key={s.deskTake} embedded initialScreen={s.deskTake} takeOver usedBy={s.deskTake === screenId ? takeUsedWhere : undefined} onClose={closeDesktopTake} /></Suspense>
   </div>;
 
   if (focus && (desk || multiScreen)) return <div className="focus-desktop">
@@ -788,7 +787,7 @@ function PanelNow({ mobile, focus, deskOnly = false, topic, children }: { mobile
     </div>
     {screenTabs}
     {desk ? (
-      <div className="now-screen"><Suspense fallback={null}><DesktopMini key={screenId} screen={screenId!} /></Suspense></div>
+      <div className="now-screen"><Suspense fallback={null}><Desktop mini key={screenId} screen={screenId!} /></Suspense></div>
     ) : (
       <div className="now-screen focus-asleep-stage">
         <div className="desktop-msg">
