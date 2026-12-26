@@ -1499,6 +1499,8 @@ export function buildRouterTools(
                 ...(place?.topicId ? { fromTopicId: place.topicId } : {}),
                 ...(origin.externalDriven ? { externalDriven: true } : {}),
               });
+              // 和新建话题一样，在说话的地方留一张话题卡：不然这一轮就这么结束，用户看不出事情去了哪
+              await router.addItem(assistantId, { kind: "topic", topicId: topic.id }, place);
               const delegationId = router.currentDelegation(assistantId, place);
               if (delegationId) runtime.delegations.addTopic(delegationId, topic.id);
               void runtime.groups

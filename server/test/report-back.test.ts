@@ -418,6 +418,8 @@ describe("message_group topic follow-up", () => {
       last!.id,
       { workDone: true, userInitiated: false, bypassBusy: false },
     );
+    // 说话的地方留一张话题卡，用户看得到事情去了哪
+    expect(hob.runtime.router.items("hob").items.at(-1)).toMatchObject({ kind: "topic", topicId: topic.id });
   });
 
   it("reopens a closed handed-over topic without resuming paused routines and re-delivers conclusion on next close", async () => {

@@ -334,8 +334,10 @@ interface RouterState {
   turnAnswered?: boolean;
   /** 这次思考到目前为止的原文：只用来取最后一段给状态行 */
   thinkingText?: string;
-  /** 正在流式的助手消息：条目 id 和 GET /items 推导出来的一致；shown 表示已经在对话里露过面 */
-  streaming?: { itemId: string; shown: boolean; text?: string; redactor: ReturnType<typeof createStreamRedactor> };
+  /** 正在流式的助手消息：条目 id 和 GET /items 推导出来的一致。item 是已经在对话里露过面的那一条，带着写到现在的正文；pending 是还没露面时攒着的开头 */
+  streaming?: { itemId: string; item?: Extract<Item, { kind: "assistant" }>; pending?: string; redactor: ReturnType<typeof createStreamRedactor> };
+  /** 正文写到一半，模型好一阵没有动静时提一句 */
+  quietTimer?: NodeJS.Timeout;
   /** 事件那一轮（到用户消息为止）：文字照常边写边出，回了 NO_REPLY 的那一段整段收起 */
   eventTurn?: boolean;
   /** 这一轮最后一次有动静的时间，看门狗用它判断“没响应” */
@@ -1314,8 +1316,10 @@ export class RouterManager {
     this.bus.emit({ type: "item", assistantId, ...(place?.topicId ? { topicId: place.topicId } : {}), item: redactDeep(item) });
   }
 
-  private emitDelta(assistantId: string, itemId: string, text: string, place?: Place): void {
-    this.bus.emit({ type: "delta", assistantId, ...(place?.topicId ? { topicId: place.topicId } : {}), itemId, text: redactWebhookSecrets(text) });
+  private emitDelta(assistantId: string, item: { id: string; text: string }, delta: string, place?: Place): void {
+    const text = redactWebhookSecrets(delta);
+    this.bus.emit({ type: "delta", assistantId, ...(place?.topicId ? { topicId: place.topicId } : {}), itemId: item.id, text, from: item.text.length });
+    item.text += text;
   }
 
   private publishPlaceSummary(assistantId: string, place?: Place): void {
@@ -1518,7 +1522,7 @@ export class RouterManager {
       customTools: tools,
       hooks: this.runtime.plugins.hooks.extensions(hookScope, hookCards),
       toolSearch,
-      stall: { milliseconds: () => this.stallMs(), onRetry: () => this.setActivity(state, { state: "thinking", label: t("模型没有响应，正在重试") }) },
+      stall: { milliseconds: () => this.stallMs(), onRetry: () => this.onModelRetry(state) },
       bashSpawnHook: ({ command, cwd, env }) => {
         const token = issueToolsToken();
         const binDirs = [join(engineDir(this.runtime.home), "bin"), ...this.runtime.plugins.binDirsForAssistant(assistant.id)];
@@ -2010,7 +2014,7 @@ export class RouterManager {
     if (event.type === "message_start" && event.message.role === "assistant") {
       // 群会话的条目 id 和时间线由 GroupManager 管，这里只把文字转过去
       if (state.place.groupId) return;
-      state.streaming = { itemId: `a-${this.assistantCount(assistantId, state.place) + 1}`, shown: false, redactor: createStreamRedactor() };
+      state.streaming = { itemId: `a-${this.assistantCount(assistantId, state.place) + 1}`, redactor: createStreamRedactor() };
       return;
     }
     if (event.type === "message_update" && (event.assistantMessageEvent.type === "toolcall_start" || event.assistantMessageEvent.type === "toolcall_delta" || event.assistantMessageEvent.type === "toolcall_end")) {
@@ -2029,33 +2033,40 @@ export class RouterManager {
     if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
       if (state.turnProactiveSilent) return;
       this.setActivity(state, null, true);
+      // 正文写起来以后状态行就收了：模型停在半截时再把它放出来，不然看着像卡死了
+      clearTimeout(state.quietTimer);
+      state.quietTimer = setTimeout(() => {
+        if (state.session?.isStreaming && !state.activity) this.setActivity(state, { state: "thinking", label: t("模型暂时没有响应，仍在等待") });
+      }, this.quietMs);
+      state.quietTimer.unref?.();
       if (state.place.groupId) {
         this.runtime.groups?.delta(state.place.groupId, state.assistantId, event.assistantMessageEvent.delta);
         return;
       }
-      state.streaming ??= { itemId: `a-${this.assistantCount(assistantId, state.place) + 1}`, shown: false, redactor: createStreamRedactor() };
+      state.streaming ??= { itemId: `a-${this.assistantCount(assistantId, state.place) + 1}`, redactor: createStreamRedactor() };
       const streaming = state.streaming;
       let delta = streaming.redactor.push(event.assistantMessageEvent.delta);
       if (!delta) return;
-      if (!streaming.shown) {
+      if (!streaming.item) {
         // 开头几个字还可能是 NO_REPLY：先攒着，确定不是再连同攒的一起推
-        streaming.text = (streaming.text ?? "") + delta;
-        if (mayBeNoReply(streaming.text)) return;
-        delta = streaming.text;
-        streaming.shown = true;
-        this.emitItem(assistantId, {
+        streaming.pending = (streaming.pending ?? "") + delta;
+        if (mayBeNoReply(streaming.pending)) return;
+        delta = streaming.pending;
+        streaming.item = {
           kind: "assistant",
           id: streaming.itemId,
           at: new Date().toISOString(),
           text: "",
           streaming: true,
           ...(this.tailLead(assistantId, state.place) ? { lead: true } : {}),
-        }, state.place);
+        };
+        this.emitItem(assistantId, { ...streaming.item }, state.place);
       }
-      this.emitDelta(assistantId, streaming.itemId, delta, state.place);
+      this.emitDelta(assistantId, streaming.item, delta, state.place);
       return;
     }
     if (event.type === "message_end" && event.message.role === "assistant") {
+      clearTimeout(state.quietTimer);
       const rawText = state.turnProactiveSilent || errorEcho(event.message) ? "" : messageText(event.message.content).trim();
       const text = redactWebhookSecrets(rawText);
       // 推送正文用用户看得到的文字：NO_REPLY 这个词不出现；以它收尾的一轮整轮不出声；正文里的卡片换成它的文字
@@ -2084,15 +2095,15 @@ export class RouterManager {
         return;
       }
       const streaming = state.streaming;
-      if (streaming?.shown) {
+      if (streaming?.item) {
         const tail = streaming.redactor.flush();
-        if (tail) this.emitDelta(assistantId, streaming.itemId, tail, state.place);
+        if (tail) this.emitDelta(assistantId, streaming.item, tail, state.place);
       }
       state.streaming = undefined;
       // NO_REPLY 这个词永远不显示：去掉之后什么都不剩，就当作这一段没说；事件那一轮回了 NO_REPLY 的这一段整段收起
       const clean = state.eventTurn && saysNoReply(text) ? "" : stripNoReply(text);
       if (!clean) {
-        if (streaming?.shown) this.emitItem(assistantId, { kind: "assistant", id: streaming.itemId, at: new Date().toISOString(), text: "" }, state.place);
+        if (streaming?.item) this.emitItem(assistantId, { kind: "assistant", id: streaming.itemId, at: new Date().toISOString(), text: "" }, state.place);
         if (!state.place.groupId) setTimeout(() => this.syncSessionHead(assistantId, state.place), 0);
         return;
       }
@@ -2261,6 +2272,20 @@ export class RouterManager {
   /** 这一轮还有动静：重置看门狗。没有事件就说明模型憋住了。 */
   /** 看门狗中断以后，等会话停下来的时间；过了还停不下就丢掉这份会话。测试里调短。 */
   stallReleaseMs = 10_000;
+
+  /** 正文写到一半多久没有新字，就在对话里提一句。测试里调短。 */
+  quietMs = 20_000;
+
+  /** 没有响应的那次请求作废，重新要一遍：已经写出来的半截从头再写。 */
+  private onModelRetry(state: RouterState): void {
+    if (state.streaming) {
+      state.streaming.redactor = createStreamRedactor();
+      state.streaming.pending = undefined;
+      if (state.streaming.item) state.streaming.item.text = "";
+    }
+    if (state.place.groupId) this.runtime.groups?.restartReply(state.place.groupId, state.assistantId);
+    this.setActivity(state, { state: "thinking", label: t("模型没有响应，正在重试") });
+  }
 
   private stallMs(): number {
     return this.stallOverrideMs ?? this.runtime.settings.settings.work.routerStallMinutes * 60_000;
@@ -4377,6 +4402,14 @@ export class RouterManager {
       const start = Math.max(0, cached.items.length - limit);
       slice = cached.items.slice(start);
       hasMore = start > 0 || cached.hasMoreBefore;
+    }
+
+    // 正在写的这一条还没落盘：带上写到现在的正文，中途打开对话的人也看得到，后面的字接着推
+    const live = this.routers.get(sessionKey(assistantId, place));
+    const writing = live?.session?.isStreaming ? live.streaming?.item : undefined;
+    if (writing && !options.before && !hasMoreAfter) {
+      const at = slice.findLastIndex((item) => item.at <= writing.at) + 1;
+      slice = [...slice.slice(0, at), { ...writing }, ...slice.slice(at)];
     }
 
     const storedReactions = this.stateOf(assistantId, place).reactions;

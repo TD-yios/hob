@@ -133,6 +133,8 @@ interface RunningTurn {
   event?: true;
   /** 这一条还没出条目时攒着的开头：可能是 NO_REPLY，确定不是再推 */
   pending?: string;
+  /** 正在写的这一条，带着写到现在的正文：写完才落盘，中途打开的人靠它看到前半截 */
+  writing?: GroupItem & { text: string };
   /** 流式脱敏器：防止跨分片吐出 Webhook 密钥 */
   redactor?: ReturnType<typeof createStreamRedactor>;
   /** 这一轮以 NO_REPLY 收尾：收到了用户消息的话，替它挂 👀 */
@@ -1496,7 +1498,10 @@ export class GroupManager {
       limit,
     });
     const storedReactions = this.store.groupState(gid).reactions;
-    const page = res.items.map((item) => {
+    // 正在写的几条，盘上只有空条目（不显示）：带上写到现在的正文，中途打开群的人也看得到，后面的字接着推
+    const writing = options.before || res.hasMoreAfter ? [] : [...this.turns].flatMap(([key, turn]) => (key.startsWith(`${gid}@`) && turn.writing ? [{ ...turn.writing }] : []));
+    const items = writing.length ? [...res.items, ...writing].sort((a, b) => a.at.localeCompare(b.at)) : res.items;
+    const page = items.map((item) => {
       if (item.kind !== "user") return item;
       const reactions = reactionsList(storedReactions?.[item.id]);
       return reactions ? { ...item, reactions } : item;
@@ -1553,9 +1558,25 @@ export class GroupManager {
       turn.pending = undefined;
       const item = this.append(gid, { kind: "assistant", speaker: assistantId, text: "", streaming: true });
       turn.itemId = item.id;
+      turn.writing = { ...item, text: "" } as RunningTurn["writing"];
       this.bus.emit({ type: "group-item", groupId: gid, item });
     }
-    this.bus.emit({ type: "group-delta", groupId: gid, itemId: turn.itemId, text: redactWebhookSecrets(delta) });
+    this.emitDelta(gid, turn, redactWebhookSecrets(delta));
+  }
+
+  private emitDelta(gid: string, { writing }: RunningTurn, text: string): void {
+    if (!writing) return;
+    this.bus.emit({ type: "group-delta", groupId: gid, itemId: writing.id, text, from: writing.text.length });
+    writing.text += text;
+  }
+
+  /** 模型的那次请求作废重来：写了一半的这一条从头再写。 */
+  restartReply(gid: string, assistantId: string): void {
+    const turn = this.turns.get(`${gid}@${assistantId}`);
+    if (!turn) return;
+    turn.redactor = undefined;
+    turn.pending = undefined;
+    if (turn.writing) turn.writing.text = "";
   }
 
   /** 说完一条：完整正文按同一个 id 再写一行（后者覆盖前面的）；下一段文字是另一条。正文里的交互卡片建记录，id 跟着条目走。 */
@@ -1566,10 +1587,11 @@ export class GroupManager {
     const id = turn.itemId;
     if (id && turn.redactor) {
       const tail = turn.redactor.flush();
-      if (tail) this.bus.emit({ type: "group-delta", groupId: gid, itemId: id, text: tail });
+      if (tail) this.emitDelta(gid, turn, tail);
     }
     turn.itemId = undefined;
     turn.pending = undefined;
+    turn.writing = undefined;
     turn.redactor = undefined;
     // NO_REPLY 这个词永远不显示：去掉之后什么都不剩，就当作这一段没说；事件那一轮回了 NO_REPLY 的这一段整段不写
     const visible = turn.event && saysNoReply(text) ? "" : stripNoReply(text);

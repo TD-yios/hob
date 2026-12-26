@@ -79,8 +79,12 @@ import { ComposerPlus } from "./ComposerPlus.tsx";
 import { Disclosure } from "./Disclosure.tsx";
 import { PushPrompt } from "./PushPrompt.tsx";
 
-/** 正在说话时字自己会动，不用状态行；说完一句接着用工具（比如写一个长文件），那条还没收尾，也要照实说在做什么。 */
-const showsActivity = (busy: boolean, items: Item[], activity: RouterActivity | null | undefined) => busy && (activity?.state === "tool" || !isStreamingTail(items));
+/** 正在说话时字自己会动，不用状态行，服务端这时也收起了它；说完一句接着用工具、写到一半停住了，那条还没收尾，也要照实说在做什么。 */
+const showsActivity = (busy: boolean, items: Item[], activity: RouterActivity | null | undefined) => busy && (Boolean(activity) || !isStreamingTail(items));
+
+/** 群里可能几个人同时在忙：正写着的那位停住了就说它，不然说正在用工具的那位。 */
+const groupActivityShown = (acts: Record<string, RouterActivity | null> | undefined, items: Item[] | undefined) =>
+  acts?.[(items?.at(-1) as GroupItem | undefined)?.speaker ?? ""] ?? Object.values(acts ?? {}).find((act) => act?.state === "tool");
 
 const EMPTY_CHAT_ITEMS: Item[] = [];
 const EMPTY_RUNNING_JOBS: RunningJob[] = [];
@@ -99,7 +103,7 @@ export function conversationState(s: State) {
   const loading = Boolean((g ? gp?.initLoading : ip?.initLoading) && !loaded);
   const error = !loaded ? (g ? gp?.initError ?? null : ip?.initError ?? null) : null;
   const busy = g ? g.busy.length > 0 : isNewTopic ? false : topic ? topic.busy : Boolean(a?.busy);
-  const activity = g ? Object.values(s.groupActivity[g.id] ?? {}).find((act) => act?.state === "tool") : (topic ?? a)?.activity;
+  const activity = g ? groupActivityShown(s.groupActivity[g.id], items) : (topic ?? a)?.activity;
   return { g, a, topic, isNewTopic, items, loaded, loading, error, busy, empty: Boolean((g || a) && loaded && items.length === 0 && !busy && !error), thinking: showsActivity(busy, items, activity) };
 }
 
@@ -899,7 +903,7 @@ function pickConversationView(s: State) {
   const error = !loaded ? (g ? gp?.initError ?? null : ip?.initError ?? null) : null;
   const hasMoreAfter = Boolean(g ? gp?.hasMoreAfter : ip?.hasMoreAfter);
   const busy = g ? g.busy.length > 0 : isNewTopic ? false : topic ? topic.busy : Boolean(a?.busy);
-  const activity = g ? Object.values(s.groupActivity[g.id] ?? {}).find((act) => act?.state === "tool") : (topic ?? a)?.activity;
+  const activity = g ? groupActivityShown(s.groupActivity[g.id], rawItems) : (topic ?? a)?.activity;
   const gen = g ? (s.groupGen[g.id] ?? 0) : isNewTopic ? 0 : sessionKey ? (s.itemGen[sessionKey] ?? 0) : 0;
   const scrollTarget = targetKey && s.scrollTarget?.key === targetKey ? s.scrollTarget : null;
   return {

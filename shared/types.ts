@@ -3090,10 +3090,10 @@ export type HobEvent =
   | { type: "group"; group: GroupSummary } // 新建或变化
   | { type: "group_removed"; id: string }
   | { type: "group-item"; groupId: string; item: GroupItem } // 新条目，或按 id 替换
-  | { type: "group-delta"; groupId: string; itemId: string; text: string } // 流式追加
+  | { type: "group-delta"; groupId: string; itemId: string; text: string; from?: number } // 流式追加，from 同 delta
   | { type: "group-activity"; groupId: string; speaker: string; activity: RouterActivity | null }
   | { type: "item"; assistantId: string; topicId?: string; item: Item } // 新条目，或按 id 替换
-  | { type: "delta"; assistantId: string; topicId?: string; itemId: string; text: string } // 流式追加到 assistant 条目
+  | { type: "delta"; assistantId: string; topicId?: string; itemId: string; text: string; from?: number } // 流式追加到 assistant 条目。from：这一段从正文的第几个字符（UTF-16）写起，和刚取到的半截正文对得上；重试时从头再写，from 回到 0
   | { type: "job"; job: Job }
   | { type: "delegation"; delegation: Delegation }
   | { type: "job_step"; jobId: string; step: JobStep } // 新的一步，或按 id 替换（输出流式更新、跑完补结果）

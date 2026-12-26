@@ -2177,7 +2177,7 @@ function applyEventState(ev: HobEvent) {
       const key = assistantSessionKey(ev.assistantId, ev.topicId);
       const list = state.items[key];
       if (!list || state.itemPages[key]?.hasMoreAfter) break;
-      const next = applyDelta(list, ev.itemId, ev.text);
+      const next = applyDelta(list, ev.itemId, ev.text, ev.from);
       if (next !== list) set((s) => ({ items: { ...s.items, [key]: next } }));
       break;
     }
@@ -2300,7 +2300,7 @@ function applyEventState(ev: HobEvent) {
     case "group-delta": {
       const list = state.groupItems[ev.groupId];
       if (!list || state.groupPages[ev.groupId]?.hasMoreAfter) break;
-      const next = applyDelta(list, ev.itemId, ev.text) as GroupItem[];
+      const next = applyDelta(list, ev.itemId, ev.text, ev.from) as GroupItem[];
       if (next !== list) {
         // 文字开始输出了：这个人的「正在想」收起来
         const speaker = list.find((item) => item.id === ev.itemId)?.speaker;

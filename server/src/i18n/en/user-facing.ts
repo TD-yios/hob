@@ -127,6 +127,7 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "这张卡正在处理中": "This card is already being processed",
   "正在思考…": "Thinking…",
   "模型没有响应，正在重试": "The model did not respond. Retrying…",
+  "模型暂时没有响应，仍在等待": "No response from the model yet. Still waiting…",
   "模型没有响应": "The model did not respond",
   "创建任务调用已中止": "The request to start the task was cancelled",
   "交接调用已中止": "The handover was cancelled",

@@ -339,7 +339,7 @@ describe("边写边显示", () => {
     hob.faux.setResponses([reply(LONG)] as never);
     fake.say("说详细点");
     await waitFor(() => fake.sent.length > 0);
-    expect(items().at(-1)).toMatchObject({ kind: "user" });
+    expect(items().at(-1)).toMatchObject({ kind: "assistant", streaming: true });
     await hob.runtime.router.waitIdle("hob");
     await settle();
     expect(fake.texts().join("\n\n")).toBe(LONG);

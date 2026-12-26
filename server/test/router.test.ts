@@ -596,6 +596,41 @@ describe("Router", () => {
     }
   });
 
+  it("写到一半才打开对话：看得到前半截，后面的字接得上；停住不动时说明还在等模型", async () => {
+    const hob = makeHob({}, { tokensPerSecond: 20 });
+    hob.runtime.router.quietMs = 20;
+    try {
+      let live: Item[] | undefined;
+      const labels: string[] = [];
+      hob.runtime.bus.subscribe((event) => {
+        if (event.type === "router-activity" && event.activity) labels.push(event.activity.label);
+        if (event.type === "item" && live) live = mergeItems(live, event.item);
+        if (event.type !== "delta") return;
+        // 第一段字已经推过了才打开，取到的正文里就有它；同一段再到一次也不会重复
+        if (!live && event.from! > 0) live = hob.runtime.router.items("hob").items;
+        if (live) live = applyDelta(live, event.itemId, event.text, event.from);
+      });
+      const full = "先看了三处记录，再把数量逐项对过，最后都对得上。".repeat(5);
+      hob.faux.setResponses([text(full)]);
+      await hob.runtime.router.send("hob", { text: "核对一下" });
+      await waitFor(() => Boolean(live), 8000);
+      const opened = hob.runtime.router.items("hob").items.at(-1);
+      expect(opened).toMatchObject({ kind: "assistant", streaming: true });
+      expect(live!.at(-1)).toMatchObject({ kind: "assistant", text: opened!.kind === "assistant" ? opened!.text : "" });
+      expect(opened!.kind === "assistant" && opened!.text && full.startsWith(opened!.text)).toBe(true);
+      await hob.runtime.router.waitIdle("hob", 20_000);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(labels).toContain("模型暂时没有响应，仍在等待");
+      const done = hob.runtime.router.items("hob").items.filter((item) => item.kind === "assistant");
+      expect(done).toHaveLength(1);
+      expect(done[0]).toMatchObject({ text: full });
+      expect(done[0]).not.toHaveProperty("streaming");
+      expect(live!.filter((item) => item.kind === "assistant").map((item) => item.kind === "assistant" && item.text)).toEqual([full]);
+    } finally {
+      hob.close();
+    }
+  }, 30_000);
+
   it("分组：事件触发的回复标 lead，流式占位就带着，和刷新后一致；任务图片先开组时回复接着图片", async () => {
     const hob = makeHob();
     try {
