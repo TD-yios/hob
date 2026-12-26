@@ -507,6 +507,46 @@ describe("P2A-5 desktop-proxy 校验与脱敏原语", () => {
     expect(scrubbed).not.toContain("u9:p9");
     expect(scrubbed).toContain("[已隐藏]");
   });
+
+  it("支持常见静态住宅/ISP 代理凭据格式（特殊字符、国家/session 参数、IPv4/IPv6/域名与四协议）并完整脱敏", () => {
+    const creds = {
+      username: "acct-isp_01.country-us+session-ab_99=v2",
+      password: "P@ss:w0rd+1=2#3?4;5,6/7",
+    };
+    const targets: Array<{ protocol: "http" | "https" | "socks5"; host: string; port: number }> = [
+      { protocol: "http", host: "isp-exit.example.net", port: 8080 },
+      { protocol: "https", host: "203.0.113.10", port: 8443 },
+      { protocol: "socks5", host: "2001:db8::1", port: 1080 },
+    ];
+    for (const target of targets) {
+      const runtimeUrl = buildRuntimeProxyUrl(target, creds);
+      const parsed = parseDesktopProxyUrl(runtimeUrl, { allowCredentials: true });
+      expect(parsed.info).toEqual({
+        protocol: target.protocol,
+        host: target.host,
+        port: target.port,
+        hasAuth: true,
+      });
+      expect(parsed.username).toBe(creds.username);
+      expect(parsed.password).toBe(creds.password);
+
+      const pairRaw = `${creds.username}:${creds.password}`;
+      const pairEnc = `${encodeURIComponent(creds.username)}:${encodeURIComponent(creds.password)}`;
+      const b64 = Buffer.from(pairRaw, "utf8").toString("base64");
+      const scrubbed = redactDesktopProxySecrets(`err ${pairRaw} | ${pairEnc} | ${b64}`, [creds]);
+      expect(scrubbed).not.toContain(creds.username);
+      expect(scrubbed).not.toContain(creds.password);
+      expect(scrubbed).not.toContain(encodeURIComponent(creds.password));
+      expect(scrubbed).not.toContain(b64);
+    }
+    const socks5h = parseDesktopProxyUrl(
+      `socks5h://${encodeURIComponent(creds.username)}:${encodeURIComponent(creds.password)}@isp.example.net:1080`,
+      { allowCredentials: true },
+    );
+    expect(socks5h.protocol).toBe("socks5");
+    expect(socks5h.username).toBe(creds.username);
+    expect(socks5h.password).toBe(creds.password);
+  });
 });
 
 describe("P2A-5 出口代理预设、凭据隔离存储、受保护配置与零泄露", () => {

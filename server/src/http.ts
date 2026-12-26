@@ -1139,7 +1139,8 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       if (!parsed) return c.json({ error: "网址无效，只支持 http:// 或 https://。" }, 400);
       targetUrl = parsed;
     }
-    try { await openDesktopBrowserScreen(runtime, screenId, targetUrl); return c.json({ ok: true }); }
+    const reload = body.reload === true;
+    try { await openDesktopBrowserScreen(runtime, screenId, targetUrl, reload ? { cleanReload: true } : undefined); return c.json({ ok: true }); }
     catch (error) { return desktopErr(c, error, 502); }
   });
   app.post("/api/desktop/test", async (c) => c.json(await testDesktopConnection(settingsCtx)));

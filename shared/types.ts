@@ -1910,6 +1910,8 @@ export interface BrowserHandoffApproval {
   screenId?: string;
   /** 可选：来源于无候选 HTTP 认证交接时，用户点「完成」前核实该网址已离开 401 */
   verifyHttpAuthUrl?: string;
+  /** 可选：点击「在浏览器打开」打开 url 并断开 CDP 后，尝试零 CDP 干净重载目标页面 */
+  reload?: boolean;
 }
 
 export interface Approval {

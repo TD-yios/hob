@@ -871,7 +871,7 @@ function BrowserHandoffCard({ approval, fresh }: { approval: Approval; fresh: bo
       ) : null}
       {capture ? <LoginCaptureBlock approval={approval} /> : null}
       {pending ? (
-        <button className="qhandoff-bar" onClick={() => openLoginDesktop(approval.id, approval.assistantId, screenId, url)}>
+        <button className="qhandoff-bar" onClick={() => openLoginDesktop(approval.id, approval.assistantId, screenId, url, handoff?.reload)}>
           <Icon name="pointer" size={14} />{t("在浏览器打开")}
         </button>
       ) : null}

@@ -1940,7 +1940,7 @@ async function loadBootstrap(reconnect = false) {
     applyLocale(state.locale);
     // 直接打开了某张登录卡的云桌面（手机应用内嵌的整页）
     const login = !reconnect && bootRoute.login ? state.approvals[bootRoute.login] : undefined;
-    if (login?.status === "pending") openLoginDesktop(login.id, login.assistantId, login.browserHandoff?.screenId ?? login.login?.screenId, login.browserHandoff?.url);
+    if (login?.status === "pending") openLoginDesktop(login.id, login.assistantId, login.browserHandoff?.screenId ?? login.login?.screenId, login.browserHandoff?.url, login.browserHandoff?.reload);
     if (!reconnect && bootRoute.screen) openDesktopFullscreen({ mode: "view", screenId: bootRoute.screen, sessionKey: `screen:${bootRoute.screen}` });
     // 第一次打开，还没定界面语言：存下现在显示的语言，服务端这时才按它建默认规则和敏捷团队。
     // 时区也跟着他的浏览器：服务器可能在别处，提醒会响错时间；早先装的、存过设置的不动。注册时填的名字先当称呼用
@@ -3866,12 +3866,13 @@ export async function saveLoginCapture(approvalId: string, input: import("../../
  * 「在浏览器打开」交接卡（含自己登录卡）：电脑上把右栏展开成这块屏幕就地接管，左边对话还在；手机上全屏。
  * 同时把这个屏幕的浏览器拉起来、提到最前（若带网址则打开该页），用户一进去看到的就是要处理的页面。
  */
-export function openLoginDesktop(approvalId: string, assistantId: string, screenId?: string, url?: string) {
+export function openLoginDesktop(approvalId: string, assistantId: string, screenId?: string, url?: string, reload?: boolean) {
   if (!isNarrow()) { closePanelPages(); showNowWide(); }
   set({ desktopLogin: { approvalId, assistantId, ...(screenId ? { screenId } : {}) } });
   api.openDesktopBrowser({
     ...(screenId ? { screen: screenId } : { assistantId }),
     ...(url ? { url } : {}),
+    ...(reload ? { reload: true } : {}),
   }).catch((e) => set({ notice: t("打开云桌面浏览器失败：{error}", { error: errText(e) }) }));
 }
 

@@ -878,4 +878,91 @@ describe("desktop-browser-ui CDP parsing, monitor, and approvals", () => {
     expect(policy.GenAiDefaultSettings).toBeUndefined();
     expect(policy.PrivacySandboxPromptEnabled).toBeUndefined();
   });
+
+  it("supports optional zero-CDP clean reload on handoff with graceful degradation", async () => {
+    const calls: string[] = [];
+    let reloadCapable = true;
+    let reloadStatus = 200;
+    let reloadBody: Record<string, unknown> = { reloaded: true };
+    const fakeRuntime = {
+      desktopScreens: {
+        resolve: (id: string) => (id === "hob" ? { id: "hob", assistantId: "hob", kind: "primary" } : undefined),
+        isHealthLoaded: () => true,
+        hasCapability: (cap: string) => cap === "browser-clean-reload" && reloadCapable,
+      },
+      desktop: {
+        request: async (path: string, init?: { method?: string }) => {
+          calls.push(`${init?.method ?? "GET"} ${path}`);
+          return new Response(JSON.stringify(reloadBody), { status: reloadStatus, headers: { "content-type": "application/json" } });
+        },
+      },
+    } as any;
+
+    // 默认 reload=false：不调用重载接口，也不写 browserHandoff.reload
+    const defaultRes = await prepareDesktopBrowserUi(fakeRuntime, "hob", "hob", {
+      action: "handoff",
+      task: "完成验证",
+    });
+    expect(defaultRes.kind).toBe("approval");
+    if (defaultRes.kind !== "approval") return;
+    expect(defaultRes.spec.browserHandoff?.reload).toBeUndefined();
+    expect(calls).toEqual([]);
+
+    // reload=true 且无 url、镜像支持能力：断开后触发零 CDP 重载
+    const okReload = await prepareDesktopBrowserUi(fakeRuntime, "hob", "hob", {
+      action: "handoff",
+      task: "刷新后完成验证",
+      reload: true,
+    });
+    expect(okReload.kind).toBe("approval");
+    if (okReload.kind !== "approval") return;
+    expect(okReload.spec.endTurn).toContain("已零 CDP 干净重载当前页");
+    expect(calls).toEqual(["POST /api/screens/hob/browser/reload"]);
+
+    // 409 cdp_active 时不阻断交接卡片，如实提示
+    calls.length = 0;
+    reloadStatus = 409;
+    reloadBody = { error: { code: "cdp_active", message: "仍有活跃 CDP 连接" } };
+    const busyReload = await prepareDesktopBrowserUi(fakeRuntime, "hob", "hob", {
+      action: "handoff",
+      task: "再次验证",
+      reload: true,
+    });
+    expect(busyReload.kind).toBe("approval");
+    if (busyReload.kind !== "approval") return;
+    expect(busyReload.spec.endTurn).toContain("零 CDP 干净重载未执行");
+    expect(busyReload.spec.endTurn).toContain("仍有活跃 CDP 连接");
+
+    // 旧镜像缺少能力时优雅降级，不发请求
+    calls.length = 0;
+    reloadCapable = false;
+    const unsupportedReload = await prepareDesktopBrowserUi(fakeRuntime, "hob", "hob", {
+      action: "handoff",
+      task: "旧镜像验证",
+      reload: true,
+    });
+    expect(unsupportedReload.kind).toBe("approval");
+    if (unsupportedReload.kind !== "approval") return;
+    expect(unsupportedReload.spec.endTurn).toContain("browser-clean-reload");
+    expect(calls).toEqual([]);
+
+    // reload=true 且带 url：仅透传 reload 标记到卡片，不提前发重载请求
+    reloadCapable = true;
+    calls.length = 0;
+    const urlReload = await prepareDesktopBrowserUi(fakeRuntime, "hob", "hob", {
+      action: "handoff",
+      task: "打开验证页",
+      url: "https://example.com/verify",
+      reload: true,
+    });
+    expect(urlReload.kind).toBe("approval");
+    if (urlReload.kind !== "approval") return;
+    expect(urlReload.spec.browserHandoff).toEqual({
+      task: "打开验证页",
+      url: "https://example.com/verify",
+      screenId: "hob",
+      reload: true,
+    });
+    expect(calls).toEqual([]);
+  });
 });

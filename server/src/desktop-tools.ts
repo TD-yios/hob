@@ -69,6 +69,7 @@ export function disconnectScreenBrowserRelays(runtime: HobRuntime, screenId: str
 const SCREEN_SWITCHED = "当前会话已切换云桌面屏幕，请重新执行命令。";
 const EXEC_DISABLED = "当前助手未开启执行能力，不能操作云桌面。";
 export const DESKTOP_APPS_CAPABILITY = "desktop-apps";
+export const DESKTOP_CLEAN_RELOAD_CAPABILITY = "browser-clean-reload";
 export const UPGRADE_DESKTOP_APPS_ERROR = "当前云桌面镜像版本不支持非浏览器 GUI 常驻应用托管（缺少 desktop-apps 能力），请升级 hob-desktop 镜像。";
 const DESKTOP_APP_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const DESKTOP_APP_STATUS_LABEL: Record<DesktopAppStatus, string> = {
@@ -1864,12 +1865,52 @@ export function parseBrowserOpenUrl(raw: unknown): string | undefined {
   }
 }
 
+export interface CleanReloadResult {
+  reloaded: boolean;
+  reason?: string;
+  error?: string;
+  unsupported?: boolean;
+}
+
+/** 请求 desktopd 在零 CDP 连接前提下通过 X11 原生快捷键干净重载浏览器当前页；不抛错以便调用方优雅降级。 */
+export async function cleanReloadDesktopBrowserScreen(runtime: HobRuntime, screenId: string): Promise<CleanReloadResult> {
+  try {
+    if (!runtime.desktopScreens.isHealthLoaded?.()) {
+      await runtime.desktopScreens.refreshHealth?.().catch(() => undefined);
+    }
+    if (!runtime.desktopScreens.hasCapability?.(DESKTOP_CLEAN_RELOAD_CAPABILITY)) {
+      return { reloaded: false, unsupported: true, reason: "capability_missing" };
+    }
+    const response = await runtime.desktop.request(`/api/screens/${encodeURIComponent(screenId)}/browser/reload`, { method: "POST" });
+    const data = await response.json().catch(() => ({})) as { reloaded?: unknown; reason?: unknown; error?: { code?: unknown; message?: unknown } };
+    if (!response.ok) {
+      const msg = typeof data?.error?.message === "string" ? data.error.message : `HTTP ${response.status}`;
+      const code = typeof data?.error?.code === "string" ? data.error.code : undefined;
+      return { reloaded: false, ...(code ? { reason: code } : {}), error: msg };
+    }
+    return {
+      reloaded: data.reloaded === true,
+      ...(typeof data.reason === "string" ? { reason: data.reason } : {}),
+    };
+  } catch (error) {
+    return { reloaded: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 /** 在云桌面里打开（或提到最前）指定屏幕的浏览器；若附带 url，打开或聚焦该网址供用户接管操作。 */
-export async function openDesktopBrowserScreen(runtime: HobRuntime, screenId: string, url?: string): Promise<void> {
+export async function openDesktopBrowserScreen(
+  runtime: HobRuntime,
+  screenId: string,
+  url?: string,
+  options?: { cleanReload?: boolean },
+): Promise<void> {
   await runtime.desktopScreens.ensureScreenReady(screenId, "browser");
   await runtime.desktop.request(`/api/screens/${encodeURIComponent(screenId)}/browser/focus`, { method: "POST" });
   const targetUrl = parseBrowserOpenUrl(url);
-  if (!targetUrl) return;
+  if (!targetUrl) {
+    if (options?.cleanReload) await cleanReloadDesktopBrowserScreen(runtime, screenId);
+    return;
+  }
   const connection = runtime.desktop.connection();
   const endpoint = new URL(`/cdp/${screenId}`, connection.url);
   endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
@@ -1906,6 +1947,9 @@ export async function openDesktopBrowserScreen(runtime: HobRuntime, screenId: st
     }
   } finally {
     await browser.close().catch(() => {});
+  }
+  if (options?.cleanReload) {
+    await cleanReloadDesktopBrowserScreen(runtime, screenId);
   }
 }
 

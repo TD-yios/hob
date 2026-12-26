@@ -9,7 +9,7 @@ import type {
   BrowserPermissionName,
   FillLoginCandidate,
 } from "../../shared/types.ts";
-import { disconnectScreenBrowserRelays, pageFunction, parseBrowserOpenUrl } from "./desktop-tools.ts";
+import { cleanReloadDesktopBrowserScreen, DESKTOP_CLEAN_RELOAD_CAPABILITY, disconnectScreenBrowserRelays, pageFunction, parseBrowserOpenUrl } from "./desktop-tools.ts";
 import { credentialCandidates } from "./login.ts";
 import { passkeysAvailable } from "./passkey.ts";
 import type { HobRuntime } from "./runtime.ts";
@@ -74,7 +74,7 @@ export interface BrowserUiApprovalSpec {
 
 export const DESKTOP_BROWSER_UI_DESCRIPTION =
   "查看或处理云桌面浏览器原生界面（FedCM 联合登录、网页权限、HTTP 基本认证），或在需要用户亲手操作浏览器（过验证码、选账号、点允许、确认付款页等）时发出「在浏览器打开」交接卡。" +
-  "action=handoff 发出「在浏览器打开」交接卡，用 task 写一句话说明要用户做什么，可带 url 和 screen，用户在云桌面点「完成」后交回继续；" +
+  "action=handoff 发出「在浏览器打开」交接卡，用 task 写一句话说明要用户做什么，可带 url、screen 和 reload（默认 false；设为 true 时断开自动化连接后尝试零 CDP 干净重载，避免打断表单或验证码状态时保持 false），用户在云桌面点「完成」后交回继续；" +
   "inspect 查看当前页面是否有 FedCM 弹窗、已触发的 HTTP 401 认证、权限状态与失效提示、摄像头/麦克风设备数量与通行密钥提示；" +
   "request_fedcm / dismiss_fedcm / request_permission / request_http_auth 分别用于发起批准卡或关闭 FedCM 弹窗（批准卡是让用户知情并替用户点选的入口，并非技术安全边界，browser 工具的 `run-code` 仍可直接访问 CDP；无密码库匹配条目的 HTTP 401 会直接出交接卡请用户在云桌面亲手填并核实已离开 401）。" +
   "网站 JS 对话框和普通文件框仍用 browser 工具的 dialog-accept / upload；做法见技能「登录网站」（hob-login）。";
@@ -87,6 +87,7 @@ export const DESKTOP_BROWSER_UI_PARAMS = Type.Object({
   task: Type.Optional(Type.String({ description: "action=handoff 必填：一句话写清要用户在浏览器里做什么（如「拖动滑块完成验证」「确认付款信息后点提交」）。" })),
   url: Type.Optional(Type.String({ description: "action=handoff 可选：点「在浏览器打开」时要在目标屏幕打开的 http(s) 网址。" })),
   screen: Type.Optional(Type.String({ description: "action=handoff 可选：目标屏幕 id，不填则用当前屏幕。" })),
+  reload: Type.Optional(Type.Boolean({ description: "action=handoff 可选：默认 false（避免打断正在填写的表单或验证码状态）；设为 true 时在断开自动化连接后尝试零 CDP 干净重载目标页。" })),
   reason: Type.Optional(Type.String({ description: "为什么要执行此身份或权限操作（request_* 必填，一句话，显示在批准卡上）。" })),
   permissions: Type.Optional(
     Type.Array(
@@ -257,6 +258,7 @@ export function buildBrowserHandoffSpec(
     url?: string;
     screenId?: string;
     verifyHttpAuthUrl?: string;
+    reload?: boolean;
     browserUi?: BrowserNativeUiApproval;
   },
 ): BrowserUiApprovalSpec {
@@ -266,6 +268,7 @@ export function buildBrowserHandoffSpec(
     ...(options?.url ? { url: options.url } : {}),
     ...(options?.screenId ? { screenId: options.screenId } : {}),
     ...(options?.verifyHttpAuthUrl ? { verifyHttpAuthUrl: options.verifyHttpAuthUrl } : {}),
+    ...(options?.reload ? { reload: true } : {}),
   };
   return {
     title: t("在浏览器打开"),
@@ -925,9 +928,34 @@ export async function prepareDesktopBrowserUi(
       }
       targetScreenId = meta.id;
     }
+    const reload = params.reload === true;
     releaseIdleScreenBrowserMonitor(runtime, targetScreenId);
     disconnectScreenBrowserRelays(runtime, targetScreenId, HANDOFF_DISCONNECT_REASON);
-    return { kind: "approval", spec: buildBrowserHandoffSpec(task, { url: targetUrl, screenId: targetScreenId }) };
+    let reloadNote = "";
+    if (reload && !targetUrl) {
+      const reloaded = await cleanReloadDesktopBrowserScreen(runtime, targetScreenId);
+      if (reloaded.reloaded) {
+        reloadNote = "（已零 CDP 干净重载当前页）";
+      } else if (reloaded.unsupported) {
+        reloadNote = `（当前云桌面镜像不支持 ${DESKTOP_CLEAN_RELOAD_CAPABILITY}，未执行零 CDP 干净重载；已正常发出交接卡）`;
+      } else {
+        const detail = reloaded.error ?? reloaded.reason ?? "未知原因";
+        reloadNote = `（零 CDP 干净重载未执行：${detail}；已正常发出交接卡）`;
+      }
+    } else if (reload && targetUrl) {
+      if (runtime.desktopScreens.isHealthLoaded?.() && !runtime.desktopScreens.hasCapability?.(DESKTOP_CLEAN_RELOAD_CAPABILITY)) {
+        reloadNote = `（当前云桌面镜像不支持 ${DESKTOP_CLEAN_RELOAD_CAPABILITY}，打开目标页后将跳过零 CDP 干净重载；已正常发出交接卡）`;
+      } else {
+        reloadNote = "（用户点击「在浏览器打开」后，将在关闭 CDP 连接后尝试零 CDP 干净重载目标页）";
+      }
+    }
+    const spec = buildBrowserHandoffSpec(task, {
+      url: targetUrl,
+      screenId: targetScreenId,
+      ...(reload && targetUrl ? { reload: true } : {}),
+    });
+    if (reloadNote) spec.endTurn = `${spec.endTurn}${reloadNote}`;
+    return { kind: "approval", spec };
   }
 
   if (action === "inspect") return { kind: "message", text: formatBrowserNativeUiState(await inspectBrowserNativeUi(runtime, assistantId, screenId)) };
