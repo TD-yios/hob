@@ -28,6 +28,17 @@ export function mockChannels({ db, emit, L, scene }: {
         "1. Open the [Discord Developer Portal](https://discord.com/developers/applications), select **New Application**, and give it a name.\n2. Open **Bot** in the left sidebar, select **Reset Token**, and paste the token below.\n3. On the same page under **Privileged Gateway Intents**, turn on **Message Content Intent** and save (required in server channels; optional for DMs only).\n4. After saving, open the invite link shown in the test result or line page to add the bot to a server you are in (Discord requires at least one shared server before you can DM a bot).\n5. Send the pairing code shown in Hob to the bot in a Discord direct message.",
       ),
     },
+    {
+      id: "slack", name: "Slack", threads: true,
+      config: [
+        { key: "botToken", title: "Bot Token", description: L("在 OAuth & Permissions 页面安装应用后获取的 Bot User OAuth Token（以 xoxb- 开头）", "The Bot User OAuth Token copied after installing the app on OAuth & Permissions (starts with xoxb-)"), sensitive: true, required: true },
+        { key: "appToken", title: "App-Level Token", description: L("在 Basic Information 页面生成的 App-Level Token，需勾选 connections:write（以 xapp- 开头）", "The App-Level Token created on Basic Information with connections:write scope (starts with xapp-)"), sensitive: true, required: true },
+      ],
+      setup: L(
+        "1. 打开[一键创建 Slack 应用](https://api.slack.com/apps?new_app=1)，选择工作区后按提示创建应用（已预填所需权限、事件、斜杠命令与 Socket Mode）。\n2. 进入 **Basic Information → App-Level Tokens**，点击 **Generate Token and Scopes**，勾选 `connections:write` 并生成 **App-Level Token**（`xapp-` 开头）。\n3. 进入 **OAuth & Permissions**，点击 **Install to Workspace** 完成授权，复制 **Bot User OAuth Token**（`xoxb-` 开头）。\n4. 将两个令牌填写到下方并保存。\n5. 在 Slack 侧栏 Apps 中打开该机器人，通过私聊发送 Hob 显示的配对码。",
+        "1. Open the [pre-filled Slack app manifest](https://api.slack.com/apps?new_app=1), choose a workspace, and create the app (scopes, events, slash commands, and Socket Mode are already filled in).\n2. Go to **Basic Information → App-Level Tokens**, select **Generate Token and Scopes**, add `connections:write`, and generate an **App-Level Token** (`xapp-`).\n3. Go to **OAuth & Permissions**, select **Install to Workspace**, and copy the **Bot User OAuth Token** (`xoxb-`).\n4. Paste both tokens below and save.\n5. Open the app under Apps in Slack and send it the pairing code shown in Hob in a direct message.",
+      ),
+    },
     { id: "weixin", name: L("微信", "WeChat"), hasLogin: true, config: [] },
     {
       id: "feishu", name: L("飞书", "Feishu"), hasLogin: true, threads: true, config: [{ key: "appId", title: "App ID" }, { key: "secret", title: "App Secret", sensitive: true }],
@@ -42,6 +53,7 @@ export function mockChannels({ db, emit, L, scene }: {
     { id: "ln-down", platform: "weixin", config: {}, secrets: {}, botName: L("微信小助手", "WeChat helper"), owner: me, node: { kind: "assistant", assistantId: "hob" }, createdAt: minutesAgo(4000), waiting: 2, status: { state: "error", detail: L("微信登录已失效，请在「设置 → 渠道」中重新登录。", "The sign-in expired. Sign in again.") } },
     { id: "ln-hook", platform: "feishu", config: { appId: "cli_demo" }, secrets: { secret: true }, botName: L("家里的机器人", "Home bot"), owner: me, ...(db.groups.some((item) => item.id === "g-home") ? { node: { kind: "group", groupId: "g-home" } } : {}), createdAt: minutesAgo(3000), threads: true, webhook: "https://hob.example.test/api/channels/hook/ln-hook", status: { state: "online" } },
     { id: "ln-discord", platform: "discord", config: {}, secrets: { token: true }, botName: "@hob_studio_bot", owner: me, createdAt: minutesAgo(2000), threads: true, status: { state: "online" } },
+    { id: "ln-slack", platform: "slack", config: {}, secrets: { botToken: true, appToken: true }, botName: "@hob_workspace", owner: me, createdAt: minutesAgo(1500), threads: true, status: { state: "online" } },
     { id: "ln-new", platform: "telegram", config: {}, secrets: { token: true }, botName: "@hob_inbox_bot", pairing: pairing(), createdAt: minutesAgo(1), status: { state: "online" } },
   ];
   const logins = new Map<string, { platform: string; lineId?: string; polls: number; card?: string }>();

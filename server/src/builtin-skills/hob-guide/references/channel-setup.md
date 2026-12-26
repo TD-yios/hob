@@ -37,6 +37,20 @@
 - 卡片里的表单点按钮后会弹出 Discord 弹窗填写；按钮、选单、图片和文件、表情回应、正在输入和全局斜杠命令都支持；回复通过改消息边写边显示。
 - 连不上 Discord 的网络要在「设置 → 通用设置」里填代理。
 
+### Slack
+
+走 Socket Mode 长连接，无需公网地址。
+
+1. 点添加页里的「一键创建 Slack 应用」链接，选好工作区按提示创建（所需权限、事件、斜杠命令和 Socket Mode 已在应用清单里预填好）。
+2. 在 **Basic Information → App-Level Tokens** 生成一个带 `connections:write` 权限的 **App-Level Token**（`xapp-` 开头）。
+3. 在 **OAuth & Permissions** 点 **Install to Workspace** 安装到工作区，复制 **Bot User OAuth Token**（`xoxb-` 开头）。
+4. 把两个令牌填到 Hob 里保存；在 Slack 侧栏 Apps 中打开机器人，私聊发送配对码。
+
+- 私聊和频道里都支持用话题串（`thread_ts`）对应 Hob 话题；频道里 `@机器人` 它才理，而且只理你。
+- 表格用 Slack 原生表格块显示，卡片表单点按钮后弹出 Slack 弹窗（支持输入、单选、多选、开关、日期和时间），回复在话题串里支持流式边写边显示。
+- 斜杠命令在应用清单里预置为 `/hob-help`、`/hob-status`、`/hob-model` 等（避免与 Slack 内置命令冲突）；在话题串里直接发 `/status`、`/model` 等同样有效。
+- 连不上 Slack 的网络要在「设置 → 通用设置」里填代理。
+
 ### 飞书
 
 国内版和国际版（Lark）都行。
