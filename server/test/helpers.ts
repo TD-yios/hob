@@ -100,6 +100,8 @@ export interface MakeHobOptions {
   models?: { id: string; input?: ("text" | "image")[]; reasoning?: boolean; contextWindow?: number; maxTokens?: number; thinkingLevelMap?: ThinkingLevelMap }[];
   /** 测试是否显式开启推荐提问；默认关闭以隔离旧测试的模型响应队列 */
   followUpSuggestions?: boolean;
+  /** 转交、开话题以后助手还会接着说一句：默认替剧本补上，不占排好的回答；要自己排这一步的打开 */
+  scriptAfterHandoff?: boolean;
   /** 测试要不要开「新建助手后在后台写形象定义」；默认关（那一次会抢假模型排好的回答） */
   assistantLook?: boolean;
   /** 不去写 settings.json（测迁移用） */
@@ -141,6 +143,22 @@ export function loreHome(): string {
   return process.env.LORE_HOME!;
 }
 
+const HANDOFF_TOOLS = new Set(["message_assistant", "message_group", "open_topic", "hand_back"]);
+
+/** 刚转交完的那一次请求，由另一个假模型回一句「已安排。」，不从排好的回答里取。 */
+function closeAfterHandoff(faux: ReturnType<typeof fauxProvider>): void {
+  const closer = fauxProvider({ provider: "hob-faux" });
+  for (const key of ["stream", "streamSimple"] as const) {
+    const scripted = faux.provider[key].bind(faux.provider) as typeof faux.provider.streamSimple;
+    faux.provider[key] = ((model, context, streamOptions) => {
+      const last = context.messages.at(-1);
+      if (last?.role !== "toolResult" || last.isError || !HANDOFF_TOOLS.has(last.toolName)) return scripted(model, context, streamOptions);
+      closer.setResponses([fauxAssistantMessage("已安排。")]);
+      return closer.provider.streamSimple(model, context, streamOptions);
+    }) as typeof faux.provider.streamSimple;
+  }
+}
+
 /** 假模型 + 临时 HOB_HOME 的一整套服务，测试不碰真实模型。 */
 export function makeHob(overrides: Partial<HobConfig> = {}, options: MakeHobOptions = {}): TestHob {
   const home = mkdtempSync(join(tmpdir(), "hob-test-"));
@@ -157,6 +175,7 @@ export function makeHob(overrides: Partial<HobConfig> = {}, options: MakeHobOpti
   definitions.forEach((definition, index) => {
     if (definition.thinkingLevelMap) faux.models[index].thinkingLevelMap = definition.thinkingLevelMap;
   });
+  if (!options.scriptAfterHandoff) closeAfterHandoff(faux);
   const config: HobConfig = {
     passwordHash: TEST_PASSWORD_HASH,
     cookieSecret: "cookie-secret",

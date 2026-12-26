@@ -370,7 +370,7 @@ describe("message_group", () => {
       expect(isError(result)).toBe(false);
       const topic = hob.runtime.groups.topicsOf(group.id)[0]!;
       expect(textOf(result)).toBe(`已交给群「运维」：创建了话题「相册备份出错」（${topic.id}），群主「服务器」接手。有了结论会回到这里。`);
-      expect(result).toMatchObject({ terminate: true });
+      expect(result).not.toHaveProperty("terminate");
 
       // 话题（群记录）上记着是主助手交来的
       expect(hob.runtime.store.group(topic.id)?.handover).toMatchObject({ by: "hob" });

@@ -158,7 +158,7 @@ describe("open_topic：创建话题、转到已有话题与参数校验", () => 
       off();
 
       expect(res.isError).not.toBe(true);
-      expect(res.terminate).toBe(true);
+      expect(res.terminate).not.toBe(true);
       const created = hob.runtime.assistantTopics.list("multi")[0]!;
       expect(created.name).toBe("下月搬家");
       expect(created.nameAuto).toBeUndefined();
@@ -221,7 +221,7 @@ describe("open_topic：创建话题、转到已有话题与参数校验", () => 
       })) as { terminate?: boolean; content: { type: string; text: string }[]; isError?: boolean };
 
       expect(res.isError).not.toBe(true);
-      expect(res.terminate).toBe(true);
+      expect(res.terminate).not.toBe(true);
       expect(textOf(res)).toBe(`已转到话题「装修预算」（${existing.id}），接下来在话题里处理。`);
 
       const reopened = hob.runtime.store.assistantTopic("multi", existing.id)!;

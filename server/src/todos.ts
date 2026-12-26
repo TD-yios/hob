@@ -124,20 +124,6 @@ export function todosReminderText(entries: SessionEntry[], items: TodoItem[], up
   return `${TODO_REMINDER_LEAD} ${rounds} 轮没更新了：做完的标成 done；这件事不做了或者换了一件，传空列表清掉，或者换成新的一份。`;
 }
 
-/**
- * 转交给别的助手时，把手上的待办交出去：还有没做完的项就清空当前这份（不进时间线）。
- * 全做完了的已经清过，没有待办就什么都不做。返回交出去的那几项，写进转交给对方的内容里。
- */
-export async function handOffTodos(runtime: HobRuntime, assistantId: string, place?: Place): Promise<TodoItem[]> {
-  const doc = sessionTodos(runtime.home, assistantId, place);
-  const items = readTodos(doc);
-  const unfinished = items.filter((item) => item.status !== "done");
-  if (!unfinished.length) return [];
-  clearTodos(doc);
-  publishTodos(runtime, assistantId, place);
-  return unfinished;
-}
-
 function isTodo(value: unknown): value is TodoItem {
   if (!value || typeof value !== "object") return false;
   const entry = value as Record<string, unknown>;

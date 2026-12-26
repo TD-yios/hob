@@ -321,9 +321,10 @@ describe("话题的接口", () => {
       await waitFor(() => hob.runtime.store.groupItems(topic.id).some((item) => item.kind === "assistant"));
       await waitFor(() => hob.runtime.groups.summary(topic.id).busy.length === 0);
 
-      // 综合里：话题卡是群主落的，这一轮没有别的话
+      await waitFor(() => hob.runtime.groups.summary(group.id).busy.length === 0);
+      // 综合里：话题卡是群主落的，开完话题说了一句
       expect(hob.runtime.store.groupItems(group.id).find((item) => item.kind === "topic")).toMatchObject({ speaker: "hob", topicId: topic.id });
-      expect(hob.runtime.store.groupItems(group.id).filter((item) => item.kind === "assistant")).toHaveLength(0);
+      expect(hob.runtime.store.groupItems(group.id).filter((item) => item.kind === "assistant")).toMatchObject([{ text: "已安排。" }]);
       expect(topic).toMatchObject({ name: "相册备份出错", createdBy: "hob", parentId: group.id });
 
       // 话题里只有助手写的交接说明和显式文件

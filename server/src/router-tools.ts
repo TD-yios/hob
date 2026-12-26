@@ -51,7 +51,7 @@ import { handoverEvent } from "./groups.ts";
 import { sessionOrigin } from "./origin.ts";
 import { deleteSkill } from "./delete-skill.ts";
 import { askOptions, cleanRecommended, unnumber } from "./worker-tools.ts";
-import { handOffTodos, readTodos, sessionTodos, updateTodosTool } from "./todos.ts";
+import { updateTodosTool } from "./todos.ts";
 import { searchHistory } from "./history.ts";
 import { saveSkillTool } from "./save-skill.ts";
 import { lockedByParent, resolveCwd } from "./ownership.ts";
@@ -188,8 +188,8 @@ function ok(text: string) {
 }
 
 /**
- * 出了卡片就结束本轮：pi 的 terminate 让这一批工具结果之后不再请求模型，
- * 用户不会再看到卡片后面补的一句废话。
+ * 出了等用户回应的卡片、把手上这件整个交回去了，就结束本轮：pi 的 terminate 让这一批工具结果之后不再请求模型，
+ * 用户不会再看到卡片后面补的一句废话。派任务、转交、开话题不在此列：用户一次说了几件事时，那只是其中一件，后面的还要接着安排。
  */
 function endTurn(text: string) {
   return { content: [{ type: "text" as const, text }], details: undefined, terminate: true };
@@ -1421,27 +1421,22 @@ export function buildRouterTools(
             const resolvedFiles = await resolveHandoffFiles(params.files);
             if ("error" in resolvedFiles) return fail(resolvedFiles.error);
             const { files } = resolvedFiles;
-            const unfinished = readTodos(sessionTodos(runtime.home, assistantId, place)).filter((item) => item.status !== "done");
-            const carried = unfinished.length
-              ? `${note}\n\n「${assistant().name}」转交前列过的待办，没做完的：\n${unfinished.map((item) => `· ${item.text}`).join("\n")}`
-              : note;
             const origin = router.turnOrigin(assistantId, place);
             if (groupId) {
-              await runtime.delegations.start(assistantId, targetId, carried, files, signal, undefined, {
+              await runtime.delegations.start(assistantId, targetId, note, files, signal, undefined, {
                 fromGroupId: groupId,
                 ...(origin.externalDriven ? { externalDriven: true } : {}),
               });
             } else if (origin.externalDriven) {
-              await runtime.delegations.start(assistantId, targetId, carried, files, signal, place?.topicId, { externalDriven: true });
+              await runtime.delegations.start(assistantId, targetId, note, files, signal, place?.topicId, { externalDriven: true });
             } else if (place?.topicId) {
-              await runtime.delegations.start(assistantId, targetId, carried, files, signal, place.topicId);
+              await runtime.delegations.start(assistantId, targetId, note, files, signal, place.topicId);
             } else {
-              await runtime.delegations.start(assistantId, targetId, carried, files, signal);
+              await runtime.delegations.start(assistantId, targetId, note, files, signal);
             }
             signal?.throwIfAborted();
-            if (!unfinished.length) return endTurn(`已转交给「${target.name}」。`);
-            await handOffTodos(runtime, assistantId, place);
-            return endTurn(`已转交给「${target.name}」。你手上那份待办（没做完 ${unfinished.length} 项）一起交过去了，已经清掉。`);
+            // 不结束这一轮：用户一次说了几件事时，转出去的只是其中一件
+            return ok(`已转交给「${target.name}」，由它负责到底，结果会自动回到这里。`);
           } catch (error) {
             return fail(error instanceof Error ? error.message : String(error));
           }
@@ -1511,7 +1506,7 @@ export function buildRouterTools(
                   bypassBusy: false,
                 })
                 .catch((error) => console.error("交给群的事件没送到：", error));
-              return endTurn(`已转到群「${group.name}」的话题「${topic.name}」（${topic.id}），群主「${nameOf(topic.ownerId)}」接着办。有了结论会回到这里。`);
+              return ok(`已转到群「${group.name}」的话题「${topic.name}」（${topic.id}），群主「${nameOf(topic.ownerId)}」接着办。有了结论会回到这里。`);
             }
             await runtime.computers.checkCwd(params.cwd, assistantId);
             const { topic, item } = runtime.groups.handOver(group.id, title, assistantId, {
@@ -1545,7 +1540,7 @@ export function buildRouterTools(
                 bypassBusy: false,
               })
               .catch((error) => console.error("交给群的事件没送到：", error));
-            return endTurn(`已交给群「${group.name}」：创建了话题「${topic.name}」（${topic.id}），群主「${nameOf(topic.ownerId)}」接手。有了结论会回到这里。`);
+            return ok(`已交给群「${group.name}」：创建了话题「${topic.name}」（${topic.id}），群主「${nameOf(topic.ownerId)}」接手。有了结论会回到这里。`);
           } catch (error) {
             return fail(error instanceof Error ? error.message : String(error));
           }
@@ -1585,7 +1580,7 @@ export function buildRouterTools(
             userInitiated: origin.userInitiated && !origin.externalDriven,
             ...(origin.externalDriven ? { externalDriven: true } : {}),
           });
-          return endTurn(`已交回「${destination.name}」。`);
+          return ok(`已交回「${destination.name}」，由它接着处理。`);
         } catch (error) {
           return fail(error instanceof Error ? error.message : String(error));
         }
@@ -1717,7 +1712,7 @@ export function buildRouterTools(
                 ...(nextChain?.length ? { topicHandoffChain: nextChain } : {}),
               })
               .catch((error) => console.error("转到话题的事件没送到：", error));
-            return endTurn(`已转到话题「${topic.name}」（${topic.id}），接下来在话题里处理。`);
+            return ok(`已转到话题「${topic.name}」（${topic.id}），接下来在话题里处理。`);
           }
           if (inTopic) {
             const loopError = checkTopicHandoffLoop(origin.topicHandoffChain);
@@ -1740,7 +1735,7 @@ export function buildRouterTools(
               ...(nextChain?.length ? { topicHandoffChain: nextChain } : {}),
             })
             .catch((error) => console.error("创建话题的事件没送到：", error));
-          return endTurn(t("话题「{name}」（{id}）已创建，交接说明已转过去，接下来在话题里处理。", { name: topic.name, id: topic.id }));
+          return ok(t("话题「{name}」（{id}）已创建，交接说明已转过去，接下来在话题里处理。", { name: topic.name, id: topic.id }));
         } catch (error) {
           return fail(error instanceof Error ? error.message : String(error));
         }
@@ -2009,7 +2004,8 @@ export function buildRouterTools(
           const baseReply = createdNew
             ? t("话题「{name}」（{id}）已创建，交接说明已转过去，接下来在话题里处理。", { name: targetTopic.name, id: targetTopic.id })
             : `已转到话题「${targetTopic.name}」（${targetTopic.id}），接下来在话题里处理。`;
-          return endTurn(`${baseReply}${delegationSuffix}`);
+          // 别人转来的事整件搬进了话题，这一轮就到这里；用户自己说的可能不止这一件，不结束
+          return movedDelegation ? endTurn(`${baseReply}${delegationSuffix}`) : ok(baseReply);
         } catch (error) {
           return fail(error instanceof Error ? error.message : String(error));
         }
