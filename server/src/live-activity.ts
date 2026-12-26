@@ -43,6 +43,8 @@ const relaySend: LiveSender = async (url, message, keys) =>
 const START_AFTER_MS = 2 * 60_000;
 const MERGE_MS = 15_000;
 const STALE_MS = 30 * 60_000;
+/** 刚开的还没登记更新地址，收不掉也改不了：早点让手机知道它可能过时，登记上来马上补一条正常的 */
+const UNCONFIRMED_MS = 5 * 60_000;
 /** 赶在过期前补发一次 */
 const KEEP_MS = 25 * 60_000;
 const RETRY_MS = 60_000;
@@ -83,7 +85,10 @@ export function liveState(jobs: Job[], approvals: Approval[], todos: (record: Jo
 interface Phone {
   /** 发过 start、还在等手机登记更新地址 */
   startedAt?: number;
+  /** 上一条没发出去，隔一会儿再发；发出去就清掉 */
   failedAt?: number;
+  /** 结束已经排上队，等结果 */
+  ending?: boolean;
   /** 这一轮活动被划掉了，全部跑完以前不再开 */
   blocked?: boolean;
   sent?: { state: LiveState; at: number };
@@ -108,29 +113,29 @@ export function installLiveActivity(runtime: HobRuntime, send: LiveSender = rela
   function post(endpoint: string, url: string, message: LiveMessage): void {
     const phone = phoneOf(endpoint);
     phone.queue = phone.queue.then(async () => {
-      let status: number;
+      let status = 0;
       try {
         const keys = runtime.push.keysOf(endpoint);
-        if (!keys) return; // 排队时这台设备退订了
-        status = await send(url, message, keys);
-        if (status >= 200 && status < 300) return;
+        if (keys) status = await send(url, message, keys);
+        else status = 410; // 排队时这台设备退订了
       } catch (error) {
         console.error("实时活动发送失败：", error instanceof Error ? error.message : String(error));
-        status = 0;
       }
       if (stopped) return;
-      if (status) console.error(`实时活动发送失败：中转返回 ${status}`);
-      const kind = message.event === "start" ? "start" : "update";
-      if (status === 410) {
-        runtime.push.dropLive(endpoint, kind, url);
+      const { event } = message;
+      const ok = status >= 200 && status < 300;
+      if (event === "end") phone.ending = undefined;
+      // 收掉了才忘掉地址：没送到的隔一会儿再发，重启以后也接着发。内容被拒收的再发也一样，不发了
+      if (status === 410 || (event === "end" && (ok || (status >= 400 && status < 500 && status !== 429)))) runtime.push.dropLive(endpoint, event === "start" ? "start" : "update", url);
+      phone.failedAt = ok || status === 410 ? undefined : Date.now();
+      if (!ok) {
+        if (status && status !== 410) console.error(`实时活动发送失败：中转返回 ${status}`);
+        if (event === "start") phone.startedAt = undefined;
+        phone.sent = undefined;
         // 更新地址失效多半是用户自己划掉的
-        if (message.event === "update") phone.blocked = true;
+        if (event === "update" && status === 410) phone.blocked = true;
       }
-      if (message.event === "start") {
-        phone.startedAt = undefined;
-        phone.failedAt = Date.now();
-        evaluate();
-      }
+      if (!ok || event === "end") evaluate();
     }).catch((error: unknown) => console.error("实时活动处理失败：", error));
   }
 
@@ -142,7 +147,7 @@ export function installLiveActivity(runtime: HobRuntime, send: LiveSender = rela
     const state: LiveState = job
       ? { phase: job.status === "done" ? "done" : "failed", title: name(job.title), job: job.id, ...progress(todos(job)), since: seconds(began(job)), others: 0 }
       : { phase: "failed", title: "Hob", since: seconds(Date.now()), others: 0 };
-    runtime.push.dropLive(endpoint, "update", url);
+    phone.ending = true;
     phone.sent = undefined;
     phone.startedAt = undefined;
     post(endpoint, url, { event: "end", state, dismiss: seconds(Date.now()) + (!job || job.status === "stopped" ? 0 : DISMISS_SECONDS) });
@@ -159,12 +164,15 @@ export function installLiveActivity(runtime: HobRuntime, send: LiveSender = rela
     let wake = Infinity;
     const later = (at: number) => void (wake = Math.min(wake, at));
     const message = (event: "start" | "update", current: LiveState, urgent = false): LiveMessage =>
-      ({ event, state: current, ...(urgent ? { urgent } : {}), stale: seconds(now + STALE_MS) });
+      ({ event, state: current, ...(urgent ? { urgent } : {}), stale: seconds(now + (event === "start" ? UNCONFIRMED_MS : STALE_MS)) });
 
     for (const { endpoint, start, update } of devices) {
       const phone = phoneOf(endpoint);
-      if (!state) {
-        phone.blocked = false;
+      if (!state) phone.blocked = false;
+      if (phone.ending) continue; // 有结果会再算一次
+      if (phone.failedAt && now - phone.failedAt < RETRY_MS) {
+        if (state || update) later(phone.failedAt + RETRY_MS);
+      } else if (!state) {
         if (update) end(endpoint, update, jobs);
       } else if (update) {
         const { sent } = phone;
@@ -180,7 +188,6 @@ export function installLiveActivity(runtime: HobRuntime, send: LiveSender = rela
         const due = Math.min(...jobs.filter((job) => isLive(job) && job.startedAt).map(began)) + START_AFTER_MS;
         if (due > now) later(due);
         else if (runtime.push.hasAnyVisible()) continue; // 离开应用时会再算一次
-        else if (phone.failedAt && now - phone.failedAt < RETRY_MS) later(phone.failedAt + RETRY_MS);
         else {
           phone.startedAt = now;
           phone.sent = { state, at: now };
@@ -203,8 +210,8 @@ export function installLiveActivity(runtime: HobRuntime, send: LiveSender = rela
       const phone = phoneOf(change.endpoint);
       if (typeof change.update === "string") {
         phone.startedAt = undefined;
-        // 开始到现在状态变了的话马上补一次
-        if (phone.sent) phone.sent.at = Math.min(phone.sent.at, Date.now() - MERGE_MS);
+        // 第一次登记上来，马上补一条：换成现在的状态，过期时间也恢复正常
+        if (!change.had) phone.sent = undefined;
       } else if (change.update === null && change.had) {
         phone.sent = undefined;
         phone.startedAt = undefined;

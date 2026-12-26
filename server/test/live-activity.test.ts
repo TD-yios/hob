@@ -65,15 +65,18 @@ describe("实时活动", () => {
     hob.runtime.push.setVisibility("c1", false);
     await wait();
     expect(events()).toEqual(["start"]);
-    expect(sent[0]).toMatchObject({ url: START, message: { state: { phase: "running", job: "t-1", others: 0 }, stale: Math.floor(Date.now() / 1000) + 1800 } });
+    expect(sent[0]).toMatchObject({ url: START, message: { state: { phase: "running", job: "t-1", others: 0 }, stale: Math.floor(Date.now() / 1000) + 300 } });
     // 还没拿到更新地址：不再开第二个
     job("t-2");
     await wait(5 * MINUTE);
     expect(events()).toEqual(["start"]);
-    // 登记上来时状态已经变了，马上补
+    // 登记上来马上补一条：现在的状态，过期时间恢复正常；同一个地址再登记不用补
     register({ update: UPDATE });
     await wait();
-    expect(sent[1]).toMatchObject({ url: UPDATE, message: { event: "update", state: { others: 1 } } });
+    expect(sent[1]).toMatchObject({ url: UPDATE, message: { event: "update", state: { others: 1 }, stale: Math.floor(Date.now() / 1000) + 1800 } });
+    register({ update: UPDATE });
+    await wait();
+    expect(sent).toHaveLength(2);
   });
 
   it("两分钟内做完的不开", async () => {
@@ -86,21 +89,22 @@ describe("实时活动", () => {
 
   it("进度 15 秒内合并一次；等用户处理、恢复进行立刻发；过期前补一次", async () => {
     await started();
-    expect(events()).toEqual(["start"]);
+    expect(events()).toEqual(["start", "update"]);
+    await wait(15_000);
     job("t-2");
     await wait();
     expect(last()).toMatchObject({ state: { others: 1 } });
     job("t-3");
     await wait(15_000);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(4);
     expect(last()).toMatchObject({ state: { others: 2 } });
     writeTodos(sessionTodos(hob.home, "hob"), [{ text: "订票", status: "done" }, { text: "订房", status: "doing" }]);
     job("t-4");
     job("t-5");
     await wait(14_000);
-    expect(sent).toHaveLength(3);
-    await wait(1_000);
     expect(sent).toHaveLength(4);
+    await wait(1_000);
+    expect(sent).toHaveLength(5);
     expect(last()).toMatchObject({ state: { others: 4, done: 1, total: 2 } });
     expect(last().urgent).toBeUndefined();
 
@@ -160,16 +164,64 @@ describe("实时活动", () => {
     status = (url) => (url === UPDATE ? 410 : 201);
     job("t-2");
     await wait(10 * MINUTE);
-    expect(events()).toEqual(["start", "update"]);
+    expect(events()).toEqual(["start", "update", "update"]);
     expect(hob.runtime.push.liveDevices()).toEqual([{ endpoint: DEVICE, start: START }]);
     finish("t-1");
     finish("t-2");
     status = () => 201;
     await started("t-3");
-    expect(events()).toEqual(["start", "update", "start"]);
+    expect(events()).toEqual(["start", "update", "update", "start", "update"]);
     register({ update: null });
     await wait(40 * MINUTE);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(5);
+  });
+
+  it("结束没送到：隔一分钟再发，送到了才忘掉地址；重启以后也接着发", async () => {
+    await started();
+    status = () => 502;
+    finish("t-1");
+    await wait();
+    expect(events()).toEqual(["start", "update", "end"]);
+    expect(hob.runtime.push.liveDevices()).toEqual([{ endpoint: DEVICE, start: START, update: UPDATE }]);
+    await wait(MINUTE);
+    expect(events()).toEqual(["start", "update", "end", "end"]);
+    stop();
+    status = () => 201;
+    stop = install();
+    await wait();
+    expect(events()).toEqual(["start", "update", "end", "end", "end"]);
+    expect(hob.runtime.push.liveDevices()).toEqual([{ endpoint: DEVICE, start: START }]);
+    await wait(30 * MINUTE);
+    expect(sent).toHaveLength(5);
+  });
+
+  it("结束没送到时又有新任务：接着用这一个；内容被拒收的不再发", async () => {
+    await started();
+    status = () => 0;
+    finish("t-1");
+    await wait();
+    status = () => 201;
+    job("t-2");
+    await wait(MINUTE);
+    expect(events()).toEqual(["start", "update", "end", "update"]);
+    expect(last()).toMatchObject({ state: { phase: "running", job: "t-2" } });
+    status = () => 400;
+    finish("t-2");
+    await wait(10 * MINUTE);
+    expect(events()).toEqual(["start", "update", "end", "update", "end"]);
+    expect(hob.runtime.push.liveDevices()).toEqual([{ endpoint: DEVICE, start: START }]);
+  });
+
+  it("更新没送到也隔一分钟补发", async () => {
+    await started();
+    await wait(MINUTE);
+    status = () => 502;
+    job("t-2");
+    await wait();
+    status = () => 201;
+    await wait(MINUTE);
+    expect(events()).toEqual(["start", "update", "update", "update"]);
+    expect(last()).toMatchObject({ state: { others: 1 } });
   });
 
   it("开始地址 410 就清掉；发送失败隔一分钟再开", async () => {
