@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sanitizeErrorSummary } from "./text.ts";
+import { anyLive } from "./live-activity.ts";
 import { userError } from "./user-facing.ts";
 import { t } from "../../shared/i18n.ts";
 import { normalizeRemoteAccessUrl } from "../../shared/remote-access.ts";
@@ -2434,7 +2435,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400);
     }
-    return c.json({ ok: true });
+    return c.json({ ok: true, running: anyLive(runtime) });
   });
 
   app.post("/api/push/test", async (c) => {

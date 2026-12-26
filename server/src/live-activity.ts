@@ -50,6 +50,10 @@ const KEEP_MS = 25 * 60_000;
 const RETRY_MS = 60_000;
 const DISMISS_SECONDS = 10 * 60;
 
+/** 不带内容，只在后台把应用叫起来：它登记时知道任务都结束了，自己收掉锁屏上的，不需要更新地址。尽力而为，中转还没有这个接口也不要紧，锁屏上那条过几分钟会写明没有新进展。 */
+export type LiveWaker = (endpoint: string) => Promise<unknown>;
+const relayWake: LiveWaker = (endpoint) => fetch(endpoint.replace("/v1/", "/v1/wake/"), { method: "POST", signal: AbortSignal.timeout(15_000) });
+
 const isLive = (job: Job) => job.status === "running" || job.status === "queued" || job.status === "waiting";
 const began = (item: Job | Approval) => Date.parse(("startedAt" in item && item.startedAt) || item.createdAt);
 const earliest = <T extends Job | Approval>(items: T[]): T | undefined => [...items].sort((a, b) => began(a) - began(b))[0];
@@ -96,8 +100,13 @@ interface Phone {
   queue: Promise<void>;
 }
 
+/** 在跑的都算，多早开始的都在里面；结束的只要最近一天的 */
+const recentJobs = (runtime: HobRuntime): Job[] => runtime.jobs.bootstrapJobs(new Date(Date.now() - 24 * 3600_000).toISOString());
+/** 手机登记时告诉它锁屏上该不该有活动 */
+export const anyLive = (runtime: HobRuntime): boolean => recentJobs(runtime).some(isLive);
+
 /** 挂到任务和确认事件上，返回卸掉它的函数。重启后内存是空的：设备还存着更新地址就当活动还在。 */
-export function installLiveActivity(runtime: HobRuntime, send: LiveSender = relaySend): () => void {
+export function installLiveActivity(runtime: HobRuntime, send: LiveSender = relaySend, wake: LiveWaker = relayWake): () => void {
   const context = currentUserContext();
   const phones = new Map<string, Phone>();
   let timer: NodeJS.Timeout | undefined;
@@ -159,10 +168,10 @@ export function installLiveActivity(runtime: HobRuntime, send: LiveSender = rela
     const devices = runtime.push.liveDevices();
     if (!devices.length) return;
     const now = Date.now();
-    const jobs = runtime.jobs.bootstrapJobs(new Date(now - 24 * 3600_000).toISOString());
+    const jobs = recentJobs(runtime);
     const state = liveState(jobs, runtime.store.pendingApprovals(), todos);
-    let wake = Infinity;
-    const later = (at: number) => void (wake = Math.min(wake, at));
+    let next = Infinity;
+    const later = (at: number) => void (next = Math.min(next, at));
     const message = (event: "start" | "update", current: LiveState, urgent = false): LiveMessage =>
       ({ event, state: current, ...(urgent ? { urgent } : {}), stale: seconds(now + (event === "start" ? UNCONFIRMED_MS : STALE_MS)) });
 
@@ -174,6 +183,11 @@ export function installLiveActivity(runtime: HobRuntime, send: LiveSender = rela
         if (state || update) later(phone.failedAt + RETRY_MS);
       } else if (!state) {
         if (update) end(endpoint, update, jobs);
+        // 开出去了却没有更新地址：多半是用户还没点「允许」，系统不给。叫应用自己去收
+        else if (phone.startedAt) {
+          phone.startedAt = phone.sent = undefined;
+          wake(endpoint).catch(() => {});
+        }
       } else if (update) {
         const { sent } = phone;
         const changed = !sent || JSON.stringify(sent.state) !== JSON.stringify(state);
@@ -195,8 +209,8 @@ export function installLiveActivity(runtime: HobRuntime, send: LiveSender = rela
         }
       }
     }
-    if (wake < Infinity) {
-      timer = setTimeout(() => runInUserContext(context, evaluate), wake - now);
+    if (next < Infinity) {
+      timer = setTimeout(() => runInUserContext(context, evaluate), next - now);
       timer.unref?.();
     }
   }

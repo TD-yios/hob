@@ -17,8 +17,9 @@ describe("实时活动", () => {
   let sent: { url: string; message: LiveMessage }[];
   let status: (url: string) => number;
   let stop: () => void;
+  let woken: string[];
 
-  const install = () => installLiveActivity(hob.runtime, async (url, message) => (sent.push({ url, message }), status(url)));
+  const install = () => installLiveActivity(hob.runtime, async (url, message) => (sent.push({ url, message }), status(url)), async (endpoint) => { woken.push(endpoint); throw new Error("中转没有这个接口"); });
   const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
   const job = (id: string, patch: Partial<Job> = {}): Job => {
     const next: Job = {
@@ -48,6 +49,7 @@ describe("实时活动", () => {
     hob.runtime.push.subscribe({ endpoint: DEVICE, keys: { p256dh: "p", auth: "a" } }, "手机");
     register({ start: START });
     sent = [];
+    woken = [];
     status = () => 201;
     stop = install();
   });
@@ -253,6 +255,33 @@ describe("实时活动", () => {
     expect(sent[0]!.url).toBe(UPDATE);
   });
 
+  it("开出去了却一直没有更新地址：全部结束时叫醒应用一次，让它自己收", async () => {
+    for (const outcome of ["done", "stopped"] as const) {
+      woken = [];
+      job("t-1", { status: "running", startedAt: new Date().toISOString(), endedAt: undefined });
+      job("t-2");
+      await wait(2 * MINUTE);
+      finish("t-2");
+      await wait(MINUTE);
+      expect(woken).toEqual([]);
+      finish("t-1", outcome);
+      await wait(5 * MINUTE);
+      expect(woken).toEqual([DEVICE]);
+    }
+    expect(events()).toEqual(["start", "start"]);
+  });
+
+  it("没开出去的、有更新地址能正常结束的，不叫醒", async () => {
+    job("t-0");
+    await wait(MINUTE);
+    finish("t-0");
+    await started();
+    finish("t-1");
+    await wait(MINUTE);
+    expect(events().at(-1)).toBe("end");
+    expect(woken).toEqual([]);
+  });
+
   it("任务开始以前就没回答的提问不算等你处理", async () => {
     hob.runtime.store.saveApproval({ id: "q-0", assistantId: "hob", title: "旧问题", options: [], status: "pending", source: "router", createdAt: new Date().toISOString() });
     await wait(MINUTE);
@@ -264,7 +293,9 @@ describe("实时活动", () => {
     const app = createApp(hob.runtime, { home: hob.home });
     const login = await app.request("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "test" }) });
     const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
-    const put = async (body: unknown) => (await app.request("/api/push/live", { method: "PUT", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) })).status;
+    const ask = (body: unknown) => app.request("/api/push/live", { method: "PUT", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) });
+    const put = async (body: unknown) => (await ask(body)).status;
+    expect(await (await ask({ endpoint: DEVICE })).json()).toEqual({ ok: true, running: false });
     expect(await put({ endpoint: DEVICE, update: UPDATE })).toBe(200);
     expect(await put({ endpoint: DEVICE, update: "http://127.0.0.1:8080/v1/live/sandbox/ab" })).toBe(400);
     expect(await put({ endpoint: DEVICE, update: "nonsense" })).toBe(400);
