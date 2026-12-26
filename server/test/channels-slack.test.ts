@@ -385,6 +385,9 @@ it("卡片按钮、确认框、弹窗（views.open）与斜杠命令", async () 
   expect(updated.body.text).toContain("小林");
 
   // 斜杠命令 /hob-status 映射到 /status
+  fake.slash("/hob-help");
+  await until(() => fake.posted().some((c) => c.body.text.includes("/hob-status")));
+  expect(fake.posted().at(-1)!.body.text).not.toMatch(/\/(status|model|stop)\b/);
   fake.slash("/hob-status");
   await until(() => fake.posted().some((c) => c.body.text.includes("Hob")));
 });

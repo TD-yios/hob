@@ -18,6 +18,7 @@ import { userError } from "../user-facing.ts";
 import { blocksText, countBlocks, line as textLine, splitBlocks } from "./blocks.ts";
 import { approvalCard, short, type CardFocus } from "./card-chat.ts";
 import { draftCard, findCard, isDraft, isMenu, recordCard } from "./cards.ts";
+import { commandText } from "./commands.ts";
 import { cardDrafts, readyLength, replyDrafts, type ChannelDraft, type ContentContext } from "./content.ts";
 import type { ChannelLive, ChannelManager } from "./manager.ts";
 import { PlatformError } from "./net.ts";
@@ -297,7 +298,7 @@ export class ChannelOutbox {
       if (to.chat) post.chat = to.chat;
       const rows = workingLines(this.channels.runtime.home, activity, nodeTodos(this.channels.runtime, node), Date.now());
       const render = async (lines: readonly string[]) => (await this.messages(live, post, { blocks: [textLine(lines.join("\n"))], ...(speaker ? { speaker } : {}) }, true))[0]?.message;
-      if (working.off) await this.still(working, live, activity, () => render([t("仍在处理，发送 /status 可查看进度，发送 /stop 可停止。"), ...rows]));
+      if (working.off) await this.still(working, live, activity, () => render([commandText(t("仍在处理，发送 /status 可查看进度，发送 /stop 可停止。"), live.caps), ...rows]));
       else {
         const message = await render([...(this.notes.get(nodeKey(node))?.list ?? []).map(({ text }) => text), ...rows]);
         if (!message || !here()) return;

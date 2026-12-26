@@ -544,7 +544,7 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
       images: true, mixed: false, caption: 3000, files: true, maxFile: MAX_FILE,
       buttons: { perRow: 5, max: 25, confirm: true },
       fields: { kinds: ["text", "number", "choice", "choices", "toggle", "date", "time", "datetime"], max: 20, dialog: true, options: 100, prefill: 3000 },
-      edit: true, threads: true,
+      edit: true, threads: true, commandPrefix: "hob-",
     },
     test: async ({ botToken = "", appToken = "" }) => {
       const bot = botToken.trim(), app = appToken.trim();

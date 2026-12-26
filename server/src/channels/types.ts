@@ -92,6 +92,8 @@ export interface ChannelCapabilities {
   silent?: boolean;
   /** 能注册原生命令菜单 */
   commandsMenu?: boolean;
+  /** 用户在平台上发命令时，名字前面要加的字：平台自己占了 /status 这类名字 */
+  commandPrefix?: string;
 }
 
 export interface ChannelSpan {

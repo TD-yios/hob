@@ -12,7 +12,7 @@ import { bindChannelLine, channelBadgeForNode, createChannelOwnershipStore, supp
 import { BUILTIN_PLATFORMS } from "./builtin.ts";
 import { cardButtons, cardPlan, cardView } from "./card-chat.ts";
 import { findCard } from "./cards.ts";
-import { commandsFor } from "./commands.ts";
+import { commandsFor, commandText } from "./commands.ts";
 import { replyDrafts } from "./content.ts";
 import { ChannelInbox } from "./inbox.ts";
 import { ChannelLogins } from "./login.ts";
@@ -624,7 +624,7 @@ export class ChannelManager {
   async say(lineId: string, chat: ChatRef, text: string, buttons?: ChannelButton[][]): Promise<string[]> {
     const live = this.live(lineId), ids: string[] = [];
     if (!live) return ids;
-    const drafts = await replyDrafts(text, (index, card) => ({ id: String(index), card }), { caps: live.caps });
+    const drafts = await replyDrafts(commandText(text, live.caps), (index, card) => ({ id: String(index), card }), { caps: live.caps });
     for (const [index, { card: _none, ...draft }] of drafts.entries()) {
       ids.push((await live.conn.send({ chat, ...draft, ...(buttons && index === drafts.length - 1 ? { buttons } : {}) })).id);
     }
