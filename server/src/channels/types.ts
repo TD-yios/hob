@@ -219,6 +219,8 @@ export interface ChannelLineContext {
   state: Record<string, unknown>; // 平台自己要记的（如收到哪一条了），saveState 后下次启动还在
   /** 外面能访问到 Hob 时才有 */
   webhookUrl?: string;
+  /** 可选：给需要外部拉取媒体的平台提供一个有时限、带签名的单文件地址（10 分钟过期、最多留 20 个）；没有外部网址时返回 undefined */
+  hostFile?(file: ChannelFile): string | undefined;
   saveState(patch: Record<string, unknown>): void;
   /** fields.dialog 的平台：按下按钮后弹窗里填什么。按卡片现在的样子现算，重启以后、填过一半的都对；不用弹窗的按钮返回 undefined */
   form(messageId: string, token: string): ChannelForm | undefined;

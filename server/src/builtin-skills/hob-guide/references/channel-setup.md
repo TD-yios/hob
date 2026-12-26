@@ -84,6 +84,19 @@
 - 回复按钮最多 3 个且标题最多 20 字；超出时自动切换为最多 10 行的列表选单。
 - 对方超过 24 小时未发消息时，WhatsApp 只允许发送已审核的模板；Hob 会保留消息并等对方下次发消息后再发。
 
+### LINE
+
+走官方 LINE Messaging API，需要公网 HTTPS 回调地址。
+
+1. 在 [LINE Developers Console](https://developers.line.biz/console/) 创建 Provider 和 Messaging API channel。
+2. 在 **Basic settings** 复制 **Channel secret**；在 **Messaging API → Channel access token** 点击 Issue 复制长期 **Channel access token**。
+3. 把两项填入 Hob 并保存。没有公网 HTTPS 地址时，先在「设置 → 渠道」填写「Hob 的网址」。
+4. Hob 会自动登记 Webhook URL 并测试连通性；请在 LINE Developers Console 确认 **Use webhook** 已开启。
+5. 在 LINE 中向该机器人发送 Hob 显示的配对码。
+
+- 支持私聊和群聊（群里点名、回复消息或发 `/` 命令才会响应）、纯文字、按钮模板与 Flex 选单（最多 12 个按钮）、发送 PNG/JPEG 图片（通过 Hob 短期签名地址，10 分钟过期）和接收附件。
+- `replyToken` 只能用一次且约一分钟有效：50 秒内首条消息优先走免费的 reply，超期或同一轮后续消息直接走 push；月度额度用尽时会如实提示。
+
 ### 微信
 
 走微信官方给 AI 助手开的接口，助手在微信里是一个叫 ClawBot 的聊天。

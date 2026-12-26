@@ -22,7 +22,8 @@ import { ChannelOutbox } from "./outbox.ts";
 import { channelDeclaration, pluginChannel } from "./plugin.ts";
 import { qrSvg } from "./qr.ts";
 import { ChannelStore, type ChannelLine, type Destination } from "./store.ts";
-import type { ChannelButton, ChannelCapabilities, ChannelConnection, ChannelForm, ChannelPlatform, ChannelStatus, ChannelWebhookRequest, ChannelWebhookResponse, ChatRef } from "./types.ts";
+import { TempFileStore } from "./temp-files.ts";
+import type { ChannelButton, ChannelCapabilities, ChannelConnection, ChannelFile, ChannelForm, ChannelPlatform, ChannelStatus, ChannelWebhookRequest, ChannelWebhookResponse, ChatRef } from "./types.ts";
 
 /** 平台把消息推到这里：前缀加线路 id，后面的路径原样交给平台。不看登录，由平台自己验签。 */
 export const CHANNEL_HOOK_PATH = "/api/channels/hook/";
@@ -63,6 +64,7 @@ export class ChannelManager {
   readonly mirror = new ChannelMirror(this);
   readonly logins = new ChannelLogins(this);
   readonly now: () => number;
+  readonly tempFiles: TempFileStore;
   private readonly builtin: readonly ChannelPlatform[];
   private readonly lives = new Map<string, ChannelLive>();
   /** 每条线路收、发各排一个队，按先后一件一件来 */
@@ -82,6 +84,7 @@ export class ChannelManager {
     this.store = new ChannelStore(runtime.home);
     this.builtin = options.platforms ?? BUILTIN_PLATFORMS;
     this.now = options.now ?? Date.now;
+    this.tempFiles = new TempFileStore(this.now);
   }
 
   nowIso(): string {
@@ -149,6 +152,7 @@ export class ChannelManager {
     this.outbox.stop();
     for (const timer of this.downTimers.values()) clearTimeout(timer);
     this.downTimers.clear();
+    this.tempFiles.clear();
     await this.logins.stop();
     await Promise.all([...this.lives.keys()].map((id) => this.stopLine(id)));
     this.markOpened();
@@ -178,6 +182,7 @@ export class ChannelManager {
         secrets: line.secrets,
         state: this.store.state(lineId),
         get webhookUrl() { return manager.webhookUrl(lineId); },
+        hostFile: (file) => manager.hostFile(lineId, file),
         saveState(patch) { Object.assign(this.state, patch); inside(() => manager.store.patchState(lineId, patch))(); },
         form: (messageId, token) => runInUserContext(this.runtime.context, () => this.formOf(live, messageId, token)),
         inbound: inside((event) => {
@@ -207,6 +212,7 @@ export class ChannelManager {
     const live = this.lives.get(lineId);
     this.lives.delete(lineId);
     this.readyChats.delete(lineId);
+    this.tempFiles.clearLine(lineId);
     await live?.conn?.stop().catch((error) => console.error(`渠道 ${lineId} 停止失败：${this.reason(lineId, error)}`));
   }
 
@@ -319,6 +325,11 @@ export class ChannelManager {
   webhookUrl(lineId: string): string | undefined {
     const base = this.openUrl();
     return base && `${base}${CHANNEL_HOOK_PATH}${lineId}`;
+  }
+
+  hostFile(lineId: string, file: ChannelFile): string | undefined {
+    const base = this.webhookUrl(lineId);
+    return base && `${base}/_file/${this.tempFiles.put(lineId, file)}`;
   }
 
   /** 聊天里点开单张卡的网址。 */
