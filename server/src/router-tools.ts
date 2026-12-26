@@ -183,6 +183,9 @@ function routineFact(schedules: string[], check: RoutineCheck | undefined, once:
   return facts.length ? `，${facts.join("；")}` : "";
 }
 
+/** 编号单独一行、写成工具的参数。夹在「任务「…」（t-xxxx）已开始」这样的句子里，模型会连编号一起说给用户 */
+const forTools = (param: "jobId" | "topic", id: string) => `\n${param}：${id}`;
+
 function ok(text: string) {
   return { content: [{ type: "text" as const, text }], details: undefined };
 }
@@ -675,13 +678,13 @@ export function buildRouterTools(
           const usedModel = job.agent
             ? `由电脑「${job.agent.computer ?? ""}」上的 ${job.agent.name} 来做${[job.agent.modelName && `模型 ${job.agent.modelName}`, job.agent.thinking && `思考强度 ${job.agent.thinking}`].filter(Boolean).map((item) => `，${item}`).join("")}。${codingAgents.find(({ id }) => id === String(params.agent).trim())?.access === "ask" ? "它的权限是「需要批准」：运行命令、修改文件之前会在对话里发卡片，用户本人点了才继续，没点就停在那里。把这一点告诉用户。" : ""}`
             : job.model ? `用的模型：${job.model}${job.thinking ? ` · 思考档 ${job.thinking}` : ""}（${params.model ? "你指定的" : `${nameOf(assignee.id)}在这里的模型`}）。` : "";
-          if (assignee.id !== assistantId) return ok(`已派给「${nameOf(assignee.id)}」：${job.title}（${job.id}）。${usedModel}${desktopNote}结果会回到这里。`);
+          if (assignee.id !== assistantId) return ok(`已派给「${nameOf(assignee.id)}」：${job.title}。${usedModel}${desktopNote}结果会回到这里。${forTools("jobId", job.id)}`);
           if (job.after?.length) {
             const titles = job.after.map((id) => `「${store.job(id)?.title ?? id}」`).join("、");
-            return ok(`任务「${job.title}」（${job.id}）已排上，等${titles}做完就开始。${job.agent ? usedModel : ""}${desktopNote}`);
+            return ok(`任务「${job.title}」已排上，等${titles}做完就开始。${job.agent ? usedModel : ""}${desktopNote}${forTools("jobId", job.id)}`);
           }
           return ok(
-            `任务「${job.title}」（${job.id}）已开始，预计 ${job.expect?.minutes ?? 10} 分钟${params.expect_minutes == null ? "（默认）" : ""}。${job.agent ? usedModel : ""}${desktopNote}`,
+            `任务「${job.title}」已开始，预计 ${job.expect?.minutes ?? 10} 分钟${params.expect_minutes == null ? "（默认）" : ""}。${job.agent ? usedModel : ""}${desktopNote}${forTools("jobId", job.id)}`,
           );
         } catch (error) {
           if (error instanceof CodingAgentOff) {
@@ -716,8 +719,8 @@ export function buildRouterTools(
           );
           const origin = jobOrigin(job);
           const text = origin
-            ? `已交给任务「${job.title}」（${jobId}），它会接着做。这个任务是${origin}创建的，结果回到那边。`
-            : `已交给任务「${job.title}」（${jobId}），它会接着做，结果会回到这里。`;
+            ? `已交给任务「${job.title}」，它会接着做。这个任务是${origin}创建的，结果回到那边。`
+            : `已交给任务「${job.title}」，它会接着做，结果会回到这里。`;
           return ok(`${text}${interrupted ? `它的回顾停了，${reviewedSkillsText(interrupted)}` : ""}`);
         } catch (error) {
           return fail(error instanceof Error ? error.message : String(error));
@@ -1506,7 +1509,7 @@ export function buildRouterTools(
                   bypassBusy: false,
                 })
                 .catch((error) => console.error("交给群的事件没送到：", error));
-              return ok(`已转到群「${group.name}」的话题「${topic.name}」（${topic.id}），群主「${nameOf(topic.ownerId)}」接着办。有了结论会回到这里。`);
+              return ok(`已转到群「${group.name}」的话题「${topic.name}」，群主「${nameOf(topic.ownerId)}」接着办。有了结论会回到这里。${forTools("topic", topic.id)}`);
             }
             await runtime.computers.checkCwd(params.cwd, assistantId);
             const { topic, item } = runtime.groups.handOver(group.id, title, assistantId, {
@@ -1540,7 +1543,7 @@ export function buildRouterTools(
                 bypassBusy: false,
               })
               .catch((error) => console.error("交给群的事件没送到：", error));
-            return ok(`已交给群「${group.name}」：创建了话题「${topic.name}」（${topic.id}），群主「${nameOf(topic.ownerId)}」接手。有了结论会回到这里。`);
+            return ok(`已交给群「${group.name}」：创建了话题「${topic.name}」，群主「${nameOf(topic.ownerId)}」接手。有了结论会回到这里。${forTools("topic", topic.id)}`);
           } catch (error) {
             return fail(error instanceof Error ? error.message : String(error));
           }
@@ -1712,7 +1715,7 @@ export function buildRouterTools(
                 ...(nextChain?.length ? { topicHandoffChain: nextChain } : {}),
               })
               .catch((error) => console.error("转到话题的事件没送到：", error));
-            return ok(`已转到话题「${topic.name}」（${topic.id}），接下来在话题里处理。`);
+            return ok(`已转到话题「${topic.name}」，接下来在话题里处理。${forTools("topic", topic.id)}`);
           }
           if (inTopic) {
             const loopError = checkTopicHandoffLoop(origin.topicHandoffChain);
@@ -1735,7 +1738,7 @@ export function buildRouterTools(
               ...(nextChain?.length ? { topicHandoffChain: nextChain } : {}),
             })
             .catch((error) => console.error("创建话题的事件没送到：", error));
-          return ok(t("话题「{name}」（{id}）已创建，交接说明已转过去，接下来在话题里处理。", { name: topic.name, id: topic.id }));
+          return ok(`话题「${topic.name}」已创建，交接说明已转过去，接下来在话题里处理。${forTools("topic", topic.id)}`);
         } catch (error) {
           return fail(error instanceof Error ? error.message : String(error));
         }
@@ -2002,10 +2005,10 @@ export function buildRouterTools(
           }
 
           const baseReply = createdNew
-            ? t("话题「{name}」（{id}）已创建，交接说明已转过去，接下来在话题里处理。", { name: targetTopic.name, id: targetTopic.id })
-            : `已转到话题「${targetTopic.name}」（${targetTopic.id}），接下来在话题里处理。`;
+            ? `话题「${targetTopic.name}」已创建，交接说明已转过去，接下来在话题里处理。`
+            : `已转到话题「${targetTopic.name}」，接下来在话题里处理。`;
           // 别人转来的事整件搬进了话题，这一轮就到这里；用户自己说的可能不止这一件，不结束
-          return movedDelegation ? endTurn(`${baseReply}${delegationSuffix}`) : ok(baseReply);
+          return movedDelegation ? endTurn(`${baseReply}${delegationSuffix}${forTools("topic", targetTopic.id)}`) : ok(`${baseReply}${forTools("topic", targetTopic.id)}`);
         } catch (error) {
           return fail(error instanceof Error ? error.message : String(error));
         }
