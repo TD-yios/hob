@@ -90,6 +90,10 @@ if (args[0] === "search") {
   process.exit(0);
 }
 if (args[0] === "windowactivate" || args[0] === "windowraise") {
+  if (mode === "slow-focus" && args[0] === "windowactivate") {
+    const end = Date.now() + 180;
+    while (Date.now() < end) {}
+  }
   process.exit(0);
 }
 if (args[0] === "getactivewindow") {
@@ -290,4 +294,24 @@ test("POST /api/screens/:id/browser/reload 零 CDP 干净重载、鉴权、cdp_a
   assert.equal(missingRes.status, 200);
   assert.deepEqual(missingRes.json, { reloaded: false, reason: "browser_window_not_found" });
   assert.equal(mock.readXdo().some((a) => a[0] === "key"), false);
+
+  // 9. 并发原子性：windowactivate 慢执行期间提交 /input，聚焦校验到 ctrl+r 之间不得插入其他输入动作
+  mock.setMode("slow-focus");
+  mock.clearXdo();
+  const reloadPromise = api("POST", "/api/screens/demo/browser/reload");
+  await new Promise((r) => setTimeout(r, 40));
+  const inputPromise = api("POST", "/api/screens/demo/input", token, {
+    actions: [{ type: "move", x: 10, y: 20 }],
+  });
+  const [raceReload, raceInput] = await Promise.all([reloadPromise, inputPromise]);
+  assert.equal(raceReload.status, 200);
+  assert.deepEqual(raceReload.json, { reloaded: true });
+  assert.equal(raceInput.status, 200);
+  const seq = mock.readXdo().map((a) => a[0]);
+  const actIdx = seq.indexOf("windowactivate");
+  const keyIdx = seq.indexOf("key");
+  const moveIdx = seq.indexOf("mousemove");
+  assert.ok(actIdx >= 0 && keyIdx > actIdx && moveIdx >= 0, `unexpected sequence: ${JSON.stringify(seq)}`);
+  assert.ok(moveIdx < actIdx || moveIdx > keyIdx, `input interleaved between focus and key: ${JSON.stringify(seq)}`);
+  assert.deepEqual(seq.slice(actIdx, keyIdx + 1), ["windowactivate", "windowraise", "getactivewindow", "key"]);
 });

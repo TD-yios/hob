@@ -1923,27 +1923,27 @@ export async function openDesktopBrowserScreen(
     const exact = pages.find((p) => p.url() === targetUrl);
     if (exact) {
       await exact.bringToFront().catch(() => {});
-      return;
-    }
-    const blank = pages.find((p) => {
-      const u = p.url();
-      return !u || u === "about:blank" || u.startsWith("chrome://newtab");
-    });
-    if (blank) {
-      const cdp = await blank.context().newCDPSession(blank);
-      try {
-        await cdp.send("Page.navigate", { url: targetUrl });
-        await cdp.send("Page.bringToFront").catch(() => {});
-      } finally {
-        await cdp.detach().catch(() => {});
+    } else {
+      const blank = pages.find((p) => {
+        const u = p.url();
+        return !u || u === "about:blank" || u.startsWith("chrome://newtab");
+      });
+      if (blank) {
+        const cdp = await blank.context().newCDPSession(blank);
+        try {
+          await cdp.send("Page.navigate", { url: targetUrl });
+          await cdp.send("Page.bringToFront").catch(() => {});
+        } finally {
+          await cdp.detach().catch(() => {});
+        }
+      } else {
+        const browserCdp = await browser.newBrowserCDPSession();
+        try {
+          await browserCdp.send("Target.createTarget", { url: targetUrl });
+        } finally {
+          await browserCdp.detach().catch(() => {});
+        }
       }
-      return;
-    }
-    const browserCdp = await browser.newBrowserCDPSession();
-    try {
-      await browserCdp.send("Target.createTarget", { url: targetUrl });
-    } finally {
-      await browserCdp.detach().catch(() => {});
     }
   } finally {
     await browser.close().catch(() => {});

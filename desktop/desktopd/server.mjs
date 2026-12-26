@@ -2010,39 +2010,39 @@ async function reloadBrowser(profile, screen) {
   if (cdpState === "busy") {
     throw new HttpError(409, "cdp_active", `屏幕 ${profile} 仍有活跃的 CDP 连接，已拒绝发送重载快捷键`);
   }
-  const liveEntry = browsers.get(profile);
-  if (!liveEntry || !liveEntry.settledOk || liveEntry.stopping) {
-    return { reloaded: false, reason: "browser_not_running" };
-  }
-  const found = await run("xdotool", ["search", "--onlyvisible", "--class", `^hob-${profile}$`], { timeoutMs: 5000 });
-  const ids = found.out.trim().split("\n").map((line) => line.trim()).filter(Boolean);
-  if (!ids.length) {
-    return { reloaded: false, reason: "browser_window_not_found" };
-  }
-  const act = await run("xdotool", ["windowactivate", "--sync", ids[0]], { timeoutMs: 5000 });
-  if (act.code !== 0) {
-    throw new HttpError(500, "focus_failed", `windowactivate 失败：${firstLine(act.err || act.out)}`);
-  }
-  await run("xdotool", ["windowraise", ids[0]], { timeoutMs: 5000 });
-  const active = await run("xdotool", ["getactivewindow"], { timeoutMs: 5000 });
-  const activeNorm = active.code === 0 ? normalizeX11WindowId(active.out) : null;
-  const targetNorms = new Set(ids.map(normalizeX11WindowId).filter(Boolean));
-  if (!activeNorm || !targetNorms.has(activeNorm)) {
-    throw new HttpError(409, "focus_mismatch", `无法确认 ${profile} 的浏览器窗口已获得焦点，已取消发送重载快捷键`);
-  }
-  if (screen.cdpClients > 0) {
-    throw new HttpError(409, "cdp_active", `屏幕 ${profile} 仍有活跃的 CDP 连接，已拒绝发送重载快捷键`);
-  }
-  const sent = await enqueueScreenInput(async () => {
+  return enqueueScreenInput(async () => {
+    const liveEntry = browsers.get(profile);
+    if (!liveEntry || !liveEntry.settledOk || liveEntry.stopping) {
+      return { reloaded: false, reason: "browser_not_running" };
+    }
     if (screen.cdpClients > 0) {
       throw new HttpError(409, "cdp_active", `屏幕 ${profile} 仍有活跃的 CDP 连接，已拒绝发送重载快捷键`);
     }
-    return run("xdotool", ["key", "--clearmodifiers", "ctrl+r"], { timeoutMs: 5000 });
+    const found = await run("xdotool", ["search", "--onlyvisible", "--class", `^hob-${profile}$`], { timeoutMs: 5000 });
+    const ids = found.out.trim().split("\n").map((line) => line.trim()).filter(Boolean);
+    if (!ids.length) {
+      return { reloaded: false, reason: "browser_window_not_found" };
+    }
+    const act = await run("xdotool", ["windowactivate", "--sync", ids[0]], { timeoutMs: 5000 });
+    if (act.code !== 0) {
+      throw new HttpError(500, "focus_failed", `windowactivate 失败：${firstLine(act.err || act.out)}`);
+    }
+    await run("xdotool", ["windowraise", ids[0]], { timeoutMs: 5000 });
+    const active = await run("xdotool", ["getactivewindow"], { timeoutMs: 5000 });
+    const activeNorm = active.code === 0 ? normalizeX11WindowId(active.out) : null;
+    const targetNorms = new Set(ids.map(normalizeX11WindowId).filter(Boolean));
+    if (!activeNorm || !targetNorms.has(activeNorm)) {
+      throw new HttpError(409, "focus_mismatch", `无法确认 ${profile} 的浏览器窗口已获得焦点，已取消发送重载快捷键`);
+    }
+    if (screen.cdpClients > 0) {
+      throw new HttpError(409, "cdp_active", `屏幕 ${profile} 仍有活跃的 CDP 连接，已拒绝发送重载快捷键`);
+    }
+    const sent = await run("xdotool", ["key", "--clearmodifiers", "ctrl+r"], { timeoutMs: 5000 });
+    if (sent.code !== 0) {
+      throw new HttpError(500, "reload_failed", `发送重载快捷键失败：${firstLine(sent.err || sent.out)}`);
+    }
+    return { reloaded: true };
   });
-  if (sent.code !== 0) {
-    throw new HttpError(500, "reload_failed", `发送重载快捷键失败：${firstLine(sent.err || sent.out)}`);
-  }
-  return { reloaded: true };
 }
 
 // ---------- 截图 / 输入 ----------
