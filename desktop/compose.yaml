@@ -11,7 +11,7 @@ services:
       # 时区填 IANA 名（默认 UTC），语言填 BCP 47 标签（默认 zh-CN，如 en-US、ja-JP）。
       TZ: ${TZ:-UTC}
       DESKTOP_LANG: ${DESKTOP_LANG:-zh-CN}
-      # 分辨率（默认 1280x800）：DESKTOP_RESOLUTION: 1440x900
+      DESKTOP_RESOLUTION: ${DESKTOP_RESOLUTION:-1280x800}
       # 令牌（默认首次启动自动生成并写进 /data/token）：DESKTOP_TOKEN: 自定义令牌
       # 空闲回收时间（分钟，可用小数）：DESKTOP_IDLE_MINUTES: 30
       # 同时运行的屏幕上限：DESKTOP_MAX_SCREENS: 6
@@ -29,18 +29,23 @@ services:
     shm_size: 1gb
     stop_grace_period: 60s
     # 可选：宿主机有硬件 GPU（如 Intel/AMD DRM 节点）时透传 /dev/dri，desktopd 会自动启用硬件渲染，
-    # 不再叠加 --enable-unsafe-swiftshader 软件回退。按宿主机 render 组 GID 调整 group_add。
+    # 不再叠加 --enable-unsafe-swiftshader 软件回退。镜像已内置 libegl-mesa0 与 mesa-vulkan-drivers
+    # （用于 WebGL/WebGPU Vulkan ICD）。在宿主机运行 getent group render video 获取数字 GID，
+    # 填入 group_add，并确认容器内 uid 1000（hob）对 /dev/dri/renderD128 具有读写权限（test -r/-w）。
     # devices:
     #   - "/dev/dri:/dev/dri"
     # group_add:
-    #   - "render"
-    #   - "video"
+    #   - "109"  # 示例：替换为宿主机 render 组 GID
+    #   - "44"   # 示例：替换为宿主机 video 组 GID
     #
     # 可选：启用容器内 Chrome 原生内核沙箱（减少降级 --no-sandbox）：
     # 某些宿主机默认 seccomp 或 AppArmor 会阻止 Chrome 创建 user/PID namespace。
-    # 推荐在宿主机内核开启 unprivileged user namespaces，并挂载仅放行 clone/unshare/setns
-    # 所需调用的最小自定义 seccomp 策略文件（或安装专用 AppArmor profile）；切勿使用 --privileged
-    # 或 seccomp=unconfined。
+    # 1. 检查内核参数 kernel.unprivileged_userns_clone（Debian 等发行版需为 1）；
+    # 2. Ubuntu 24.04+ 默认开启 kernel.apparmor_restrict_unprivileged_userns=1，建议安装仅授权
+    #    Chrome/容器路径的专用 AppArmor profile（避免全局关闭保护）；
+    # 3. 挂载仅放行 clone/unshare/setns 等必需调用的最小自定义 seccomp 策略文件；
+    # 4. 验证未降级：docker exec hob-desktop ps -ef | grep -E "chrome|chromium" 确认不含 --no-sandbox。
+    # 切勿使用 --privileged 或 seccomp=unconfined。
     # security_opt:
     #   - seccomp=/path/to/chrome-seccomp.json
 

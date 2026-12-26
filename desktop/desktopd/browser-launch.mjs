@@ -48,6 +48,18 @@ export function gpuLaunchArgs({ hasGpu = false } = {}) {
 }
 
 /**
+ * Return Blink media-feature overrides so Xtigervnc reports a normal desktop pointer/hover
+ * device instead of pointer: none / hover: none.
+ * Chromium evaluates --blink-settings with last-wins semantics; keep exactly one
+ * --blink-settings= argument across the entire Chromium command line.
+ */
+export function pointerLaunchArgs() {
+  return [
+    "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
+  ];
+}
+
+/**
  * Return proxy and DNS-leak-prevention flags when a screen uses the local loopback proxy bridge.
  */
 export function proxyLaunchArgs(localProxyUrl) {

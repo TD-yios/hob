@@ -46,6 +46,7 @@ services:
       # TZ 是 IANA 名（默认 UTC），DESKTOP_LANG 是 BCP 47 标签（默认 zh-CN）。分辨率另用 DESKTOP_RESOLUTION（默认 1280x800）。
       TZ: ${TZ:-UTC}
       DESKTOP_LANG: ${DESKTOP_LANG:-zh-CN}
+      DESKTOP_RESOLUTION: ${DESKTOP_RESOLUTION:-1280x800}
       # 完全开放云电脑模式：容器内默认 uid 1000（hob）+ 免密 sudo，安全边界由 Docker 容器与宿主机隔离承担；
       # 请勿加 --privileged 或挂载宿主机敏感目录。设为 0 可关闭免密 sudo 并在降权时加 --no-new-privs：
       # DESKTOP_ALLOW_SUDO: 1
@@ -54,6 +55,22 @@ services:
     volumes:
       - hob-desktop-data:/data
       - hob-shared:/shared
+    # 可选：宿主机有硬件 GPU（Intel/AMD DRM 节点）时透传 /dev/dri，desktopd 会自动启用硬件渲染。
+    # 先在宿主机查数字 GID（getent group render video），确认 uid 1000（hob）可读写 /dev/dri/renderD128；
+    # 镜像已内置 libegl-mesa0 与 mesa-vulkan-drivers（用于 WebGL/WebGPU Vulkan ICD）。
+    # devices:
+    #   - "/dev/dri:/dev/dri"
+    # group_add:
+    #   - "109"  # 示例：替换为宿主机 render 组 GID
+    #   - "44"   # 示例：替换为宿主机 video 组 GID
+    #
+    # 可选：启用容器内 Chrome 原生内核沙箱（避免降级 --no-sandbox）：
+    # 需宿主机内核允许 unprivileged user namespaces（sysctl kernel.unprivileged_userns_clone），
+    # Ubuntu 24.04+ 还需注意 kernel.apparmor_restrict_unprivileged_userns（建议安装专用 AppArmor profile）；
+    # 同时挂载仅放行 clone/unshare/setns 等必需调用的最小自定义 seccomp 策略文件。
+    # 验证方式：容器内 ps -ef | grep chrome 确认命令行不含 --no-sandbox。切勿使用 --privileged 或 seccomp=unconfined。
+    # security_opt:
+    #   - seccomp=/path/to/chrome-seccomp.json
 
 volumes:
   hob-data:

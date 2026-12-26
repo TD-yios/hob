@@ -56,6 +56,7 @@ import {
   createBoundedStderrCollector,
   gpuLaunchArgs,
   hasHardwareGpu,
+  pointerLaunchArgs,
   proxyLaunchArgs,
   waitPortFile,
 } from "./browser-launch.mjs";
@@ -86,6 +87,7 @@ const CAPABILITIES = [
   "desktop-apps",
   "windows",
   "link",
+  "browser-clean-reload",
 ];
 const AUTO_RESTORE_PACKAGES = parseBoolEnv(process.env.DESKTOP_AUTO_RESTORE_PACKAGES, true);
 const RUNTIME_DIR = process.env.DESKTOP_RUNTIME_DIR || (DATA_DIR === "/data" ? DEFAULT_RUNTIME_DIR : path.join(DATA_DIR, "runtime"));
@@ -1613,6 +1615,7 @@ function chromiumArgs(profile, userDir, noSandbox, screen = null, { hasGpu = has
     // 部署方可能没给 --shm-size；/dev/shm 太小会让 Chromium 崩，直接用 /tmp
     "--disable-dev-shm-usage",
     "--disable-blink-features=AutomationControlled",
+    ...pointerLaunchArgs(),
     ...gpuLaunchArgs({ hasGpu }),
     "--webrtc-ip-handling-policy=disable_non_proxied_udp",
     "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
@@ -1972,6 +1975,76 @@ async function focusBrowser(profile) {
   await run("xdotool", ["windowraise", ids[0]]);
 }
 
+function normalizeX11WindowId(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  try {
+    return /^0x/i.test(s) || /^\d+$/.test(s) ? BigInt(s).toString(10) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function waitForCdpIdle(screen, { timeoutMs = 1500, intervalMs = 50 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  while (screen.cdpClients > 0) {
+    if (screen.stopping || deletingScreens.has(screen.id) || screens.get(screen.id) !== screen) return "stopped";
+    const entry = browsers.get(screen.id);
+    if (!entry || !entry.settledOk || entry.stopping) return "stopped";
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return "busy";
+    await sleep(Math.min(intervalMs, remaining));
+  }
+  return "idle";
+}
+
+// 零 CDP 干净重载：不建立任何 CDP WebSocket 连接，仅在确认 cdpClients === 0 且
+// 本屏浏览器窗口已聚焦后，通过纯 X11 xdotool 发送硬件级 ctrl+r（不传 --window）。
+async function reloadBrowser(profile, screen) {
+  const initialEntry = browsers.get(profile);
+  if (!initialEntry || !initialEntry.settledOk || initialEntry.stopping) {
+    return { reloaded: false, reason: "browser_not_running" };
+  }
+  const cdpState = await waitForCdpIdle(screen, { timeoutMs: 1500, intervalMs: 50 });
+  if (cdpState === "stopped") return { reloaded: false, reason: "browser_not_running" };
+  if (cdpState === "busy") {
+    throw new HttpError(409, "cdp_active", `屏幕 ${profile} 仍有活跃的 CDP 连接，已拒绝发送重载快捷键`);
+  }
+  const liveEntry = browsers.get(profile);
+  if (!liveEntry || !liveEntry.settledOk || liveEntry.stopping) {
+    return { reloaded: false, reason: "browser_not_running" };
+  }
+  const found = await run("xdotool", ["search", "--onlyvisible", "--class", `^hob-${profile}$`], { timeoutMs: 5000 });
+  const ids = found.out.trim().split("\n").map((line) => line.trim()).filter(Boolean);
+  if (!ids.length) {
+    return { reloaded: false, reason: "browser_window_not_found" };
+  }
+  const act = await run("xdotool", ["windowactivate", "--sync", ids[0]], { timeoutMs: 5000 });
+  if (act.code !== 0) {
+    throw new HttpError(500, "focus_failed", `windowactivate 失败：${firstLine(act.err || act.out)}`);
+  }
+  await run("xdotool", ["windowraise", ids[0]], { timeoutMs: 5000 });
+  const active = await run("xdotool", ["getactivewindow"], { timeoutMs: 5000 });
+  const activeNorm = active.code === 0 ? normalizeX11WindowId(active.out) : null;
+  const targetNorms = new Set(ids.map(normalizeX11WindowId).filter(Boolean));
+  if (!activeNorm || !targetNorms.has(activeNorm)) {
+    throw new HttpError(409, "focus_mismatch", `无法确认 ${profile} 的浏览器窗口已获得焦点，已取消发送重载快捷键`);
+  }
+  if (screen.cdpClients > 0) {
+    throw new HttpError(409, "cdp_active", `屏幕 ${profile} 仍有活跃的 CDP 连接，已拒绝发送重载快捷键`);
+  }
+  const sent = await enqueueScreenInput(async () => {
+    if (screen.cdpClients > 0) {
+      throw new HttpError(409, "cdp_active", `屏幕 ${profile} 仍有活跃的 CDP 连接，已拒绝发送重载快捷键`);
+    }
+    return run("xdotool", ["key", "--clearmodifiers", "ctrl+r"], { timeoutMs: 5000 });
+  });
+  if (sent.code !== 0) {
+    throw new HttpError(500, "reload_failed", `发送重载快捷键失败：${firstLine(sent.err || sent.out)}`);
+  }
+  return { reloaded: true };
+}
+
 // ---------- 截图 / 输入 ----------
 async function screenshot() {
   const file = `/tmp/desktopd-shot-${process.pid}-${crypto.randomUUID()}.png`;
@@ -2182,7 +2255,7 @@ const server = http.createServer(async (req, res) => {
   const isMaster = authorized(req);
   const isDock = !isMaster && dockAuthorized(req, pathname);
   if (!isMaster && !isDock) return sendError(res, 401, "unauthorized", "缺 Bearer 令牌");
-  const route = /^\/api\/screens\/([a-z0-9-]{1,64})\/(start|stop|screenshot|input|paste|browser\/(?:start|stop|focus|sync))$/.exec(pathname);
+  const route = /^\/api\/screens\/([a-z0-9-]{1,64})\/(start|stop|screenshot|input|paste|browser\/(?:start|stop|focus|sync|reload))$/.exec(pathname);
   const execRoute = /^\/api\/screens\/([^/]+)\/exec(?:\/([^/]+)\/kill)?$/.exec(pathname);
   const filesRoute = /^\/api\/screens\/([^/]+)\/files(?:\/content)?$/.exec(pathname);
   const windowRoute = matchWindowRoute(pathname);
@@ -2675,6 +2748,22 @@ const server = http.createServer(async (req, res) => {
             throw new HttpError(409, "screen_stopping", `屏幕 ${id} 正在停止或删除`);
           }
           return sendJson(res, 200, { cdp: `/cdp/${id}` });
+        } finally {
+          s.activeRequests--;
+          touch(s);
+        }
+      }
+      if (req.method === "POST" && action === "browser/reload") {
+        if (!isMaster) throw new HttpError(401, "unauthorized", "仅限总令牌访问");
+        const s = screens.get(id);
+        if (!s || s.stopping) return sendJson(res, 200, { reloaded: false, reason: "browser_not_running" });
+        const entry = browsers.get(id);
+        if (!entry || !entry.settledOk || entry.stopping) return sendJson(res, 200, { reloaded: false, reason: "browser_not_running" });
+        s.activeRequests++;
+        try {
+          await s.ready;
+          const result = await context.run(s, () => reloadBrowser(id, s));
+          return sendJson(res, 200, result);
         } finally {
           s.activeRequests--;
           touch(s);
