@@ -17,6 +17,17 @@ export function mockChannels({ db, emit, L, scene }: {
 }): ChannelApi {
   const platforms: ChannelPlatformView[] = [
     { id: "telegram", name: "Telegram", threads: true, config: [{ key: "token", title: L("机器人令牌", "Bot token"), description: L("找 @BotFather 新建一个机器人，它会给你。", "Create a bot with @BotFather to get one."), sensitive: true, required: true }] },
+    {
+      id: "discord", name: "Discord", threads: true,
+      config: [
+        { key: "token", title: L("机器人令牌", "Bot token"), description: L("在 Discord 开发者后台 Bot 页面重置并复制的令牌", "The token copied after resetting it on the Bot page of the Discord Developer Portal"), sensitive: true, required: true },
+        { key: "channelId", title: L("话题频道编号", "Topic channel ID"), description: L("可选。填写服务器文字频道编号后，启用话题的对话会在该频道中使用话题串（Thread）；留空则使用私聊。", "Optional. Enter a server text channel ID to mirror topics as Discord threads there. Leave blank to use DMs.") },
+      ],
+      setup: L(
+        "1. 打开 [Discord 开发者后台](https://discord.com/developers/applications)，点击 **New Application** 创建应用并填写名称。\n2. 进入左侧 **Bot** 页面，点击 **Reset Token** 获取机器人令牌，复制到下方。\n3. 在同一页面找到 **Privileged Gateway Intents**，开启 **Message Content Intent** 并保存（在服务器频道中使用时需要开启；仅私聊时可不开）。\n4. 保存后打开测试结果或线路页中的邀请链接，将机器人添加到所在服务器（Discord 要求至少存在一个共同服务器，才能向机器人发送私信）。\n5. 在 Discord 中私聊该机器人，发送 Hob 显示的配对码。",
+        "1. Open the [Discord Developer Portal](https://discord.com/developers/applications), select **New Application**, and give it a name.\n2. Open **Bot** in the left sidebar, select **Reset Token**, and paste the token below.\n3. On the same page under **Privileged Gateway Intents**, turn on **Message Content Intent** and save (required in server channels; optional for DMs only).\n4. After saving, open the invite link shown in the test result or line page to add the bot to a server you are in (Discord requires at least one shared server before you can DM a bot).\n5. Send the pairing code shown in Hob to the bot in a Discord direct message.",
+      ),
+    },
     { id: "weixin", name: L("微信", "WeChat"), hasLogin: true, config: [] },
     {
       id: "feishu", name: L("飞书", "Feishu"), hasLogin: true, threads: true, config: [{ key: "appId", title: "App ID" }, { key: "secret", title: "App Secret", sensitive: true }],
@@ -30,6 +41,7 @@ export function mockChannels({ db, emit, L, scene }: {
     { id: "ln-ok", platform: "telegram", config: {}, secrets: { token: true }, botName: "@hob_planner_bot", owner: me, node: { kind: "assistant", assistantId: db.assistants.some((item) => item.id === "planner") ? "planner" : "page" }, createdAt: minutesAgo(9000), threads: true, status: { state: "online", notes: [L("机器人未开启话题模式，所有话题显示在同一个聊天中，发送 /topics 可切换。", "Topics are off for this bot, so they share one chat. Switch with /topics.")] } },
     { id: "ln-down", platform: "weixin", config: {}, secrets: {}, botName: L("微信小助手", "WeChat helper"), owner: me, node: { kind: "assistant", assistantId: "hob" }, createdAt: minutesAgo(4000), waiting: 2, status: { state: "error", detail: L("微信登录已失效，请在「设置 → 渠道」中重新登录。", "The sign-in expired. Sign in again.") } },
     { id: "ln-hook", platform: "feishu", config: { appId: "cli_demo" }, secrets: { secret: true }, botName: L("家里的机器人", "Home bot"), owner: me, ...(db.groups.some((item) => item.id === "g-home") ? { node: { kind: "group", groupId: "g-home" } } : {}), createdAt: minutesAgo(3000), threads: true, webhook: "https://hob.example.test/api/channels/hook/ln-hook", status: { state: "online" } },
+    { id: "ln-discord", platform: "discord", config: {}, secrets: { token: true }, botName: "@hob_studio_bot", owner: me, createdAt: minutesAgo(2000), threads: true, status: { state: "online" } },
     { id: "ln-new", platform: "telegram", config: {}, secrets: { token: true }, botName: "@hob_inbox_bot", pairing: pairing(), createdAt: minutesAgo(1), status: { state: "online" } },
   ];
   const logins = new Map<string, { platform: string; lineId?: string; polls: number; card?: string }>();
