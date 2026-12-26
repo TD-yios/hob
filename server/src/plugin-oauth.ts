@@ -1,11 +1,11 @@
-import { McpOAuthAuthorizationRequiredError, McpOAuthProvider, authorizeMcp, parseWwwAuthenticate, type McpOAuthState, type McpOAuthStateStore, type OAuthChallenge } from "@earendil-works/pi-mcp/oauth";
+import { McpOAuthAuthorizationRequiredError, McpOAuthProvider, authorizeMcp, parseWwwAuthenticate, type McpOAuthState, type McpOAuthStateStore, type OAuthChallenge, type OAuthClientMetadataDocument, type OAuthClientProvider } from "@earendil-works/pi-mcp/oauth";
 import type { AuthProvider, McpFetch } from "@earendil-works/pi-mcp";
 import { t } from "../../shared/i18n.ts";
 import { readSecrets, writeSecret } from "./secrets.ts";
 
 export interface PluginOAuthConfig { clientId?: string; clientSecret?: string; scope?: string; authServerMetadataUrl?: string; authorizationParams?: Record<string, string> }
 interface OAuthTarget { home: string; id: string; service: string; url: string; config: PluginOAuthConfig }
-interface Pending extends OAuthTarget { redirect: string; challenge?: OAuthChallenge; expires: number }
+interface Pending extends OAuthTarget { redirect: string; challenge?: OAuthChallenge; expires: number; document?: OAuthClientMetadataDocument }
 // 登录中的状态写进密钥文件：用户在授权页时 Hob 重启了，回来照样能完成
 const pendingKey = (target: OAuthTarget) => `plugin:${target.id}:oauth-pending:${target.service}`;
 function savePending(state: string, entry: Pending): void { writeSecret(entry.home, pendingKey(entry), JSON.stringify({ state, ...entry })); }
@@ -33,8 +33,18 @@ function storage(target: OAuthTarget): McpOAuthStateStore {
     save: (state) => writeSecret(target.home, targetKey(target), JSON.stringify(state)),
   };
 }
-function provider(target: OAuthTarget, redirect: string, onRedirect: (url: URL) => void): McpOAuthProvider {
-  return new McpOAuthProvider({ serverUrl: target.url, redirectUrl: redirect, clientMetadata: { client_name: "Hob", ...(target.config.scope ? { scope: target.config.scope } : {}) }, clientId: target.config.clientId, clientSecret: target.config.clientSecret, store: storage(target), onRedirect });
+const CALLBACK_PATH = "/api/plugins/oauth/callback";
+const CLIENT_PATH = "/api/plugins/oauth/client.json";
+/**
+ * 有的服务不接受自动登记，client_id 要写成一个网址，它自己来读这份资料，核对名称和回调地址。
+ * 每个 Hob 用自己的地址，base 是用户打开 Hob 的地址；不登录也能读，里面只有公开的内容。
+ */
+export function pluginOAuthClient(request: Request, base: string | undefined): Response | undefined {
+  if (!base || request.method !== "GET" || new URL(request.url).pathname !== CLIENT_PATH) return undefined;
+  return Response.json({ client_id: base + CLIENT_PATH, client_name: "Hob", client_uri: base, redirect_uris: [base + CALLBACK_PATH], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" });
+}
+function provider(target: OAuthTarget, redirect: string, onRedirect: (url: URL) => void, clientMetadataDocument?: OAuthClientProvider["clientMetadataDocument"]): McpOAuthProvider {
+  return new McpOAuthProvider({ clientMetadataDocument, serverUrl: target.url, redirectUrl: redirect, clientMetadata: { client_name: "Hob", ...(target.config.scope ? { scope: target.config.scope } : {}) }, clientId: target.config.clientId, clientSecret: target.config.clientSecret, store: storage(target), onRedirect });
 }
 function flowOptions(target: OAuthTarget, challenge?: OAuthChallenge) {
   return { serverUrl: target.url, ...(target.config.scope ?? challenge?.scope ? { scope: target.config.scope ?? challenge?.scope } : {}), ...(challenge?.resourceMetadataUrl ? { resourceMetadataUrl: challenge.resourceMetadataUrl } : {}), ...(target.config.authServerMetadataUrl ? { authorizationServerMetadataUrl: new URL(target.config.authServerMetadataUrl) } : {}) };
@@ -44,14 +54,28 @@ export function pluginOAuthNeedsRelogin(target: OAuthTarget): boolean { return B
 export function disconnectPluginOAuth(target: OAuthTarget): void { writeSecret(target.home, targetKey(target), ""); writeSecret(target.home, reloginKey(target), ""); writeSecret(target.home, pendingKey(target), ""); }
 export async function startPluginOAuth(target: OAuthTarget, redirect: string): Promise<{ authorizationUrl?: string; authorized?: boolean }> {
   const challenge = challenges.get(challengeKey(target));
-  let authorizationUrl: URL | undefined;
-  const client = provider(target, redirect, url => { authorizationUrl = url; });
-  const result = await authorizeMcp(client, { ...flowOptions(target, challenge), skipRefresh: true });
+  let authorizationUrl: URL | undefined, document: OAuthClientMetadataDocument | undefined, supported = false, refused = false;
+  const client = provider(target, redirect, url => { authorizationUrl = url; }, metadata => {
+    supported = metadata?.client_id_metadata_document_supported === true;
+    document = undefined;
+    if (!supported || (metadata?.registration_endpoint && !refused)) return undefined;
+    if (!redirect.startsWith("https:")) throw new Error(t("登录此服务时，对方需要访问你的 Hob。请使用可从互联网访问的 https 地址打开 Hob，再重新连接。"));
+    return document = { url: redirect.slice(0, -CALLBACK_PATH.length) + CLIENT_PATH, redirectUrl: redirect };
+  });
+  // 登记时写的回调地址和现在的不一样（换了域名），对方不会认，重新登记
+  const known = await client.clientInformation();
+  if (known && !target.config.clientId && !("redirect_uris" in known && known.redirect_uris.includes(redirect))) await client.invalidateCredentials("client");
+  const authorize = () => authorizeMcp(client, { ...flowOptions(target, challenge), skipRefresh: true });
+  const result = await authorize().catch(error => {
+    if (!supported || document) throw error;
+    refused = true; // 对方不给登记，但认资料网址
+    return authorize();
+  });
   if (result === "AUTHORIZED") return { authorized: true };
   if (!authorizationUrl) throw new Error("OAuth 未返回授权地址");
   for (const [key, value] of Object.entries(target.config.authorizationParams ?? {})) authorizationUrl.searchParams.set(key, value);
   const state = await client.state();
-  savePending(state, { ...target, redirect, challenge, expires: Date.now() + 10 * 60_000 });
+  savePending(state, { ...target, redirect, challenge, document, expires: Date.now() + 10 * 60_000 });
   return { authorizationUrl: String(authorizationUrl) };
 }
 /**
@@ -60,7 +84,7 @@ export async function startPluginOAuth(target: OAuthTarget, redirect: string): P
  */
 export function handBackPluginOAuth(request: Request): Response | undefined {
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.pathname !== "/api/plugins/oauth/callback" || !url.search) return undefined;
+  if (request.method !== "GET" || url.pathname !== CALLBACK_PATH || !url.search) return undefined;
   const app = `hob://plugin-oauth${url.search.replaceAll("&", "&amp;")}`;
   return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=${app}"></head><body><p><a href="${app}">${t("返回 Hob 应用")}</a></p><p>${t("此浏览器未登录 Hob。如需在网页上连接插件，请先登录 Hob，再在插件页重新点击「连接」。")}</p></body></html>`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
@@ -71,9 +95,10 @@ export async function completePluginOAuth(state: string, code: string, home: str
   if (target.expires < Date.now()) { writeSecret(home, pendingKey(target), ""); throw new Error("这次登录超过 10 分钟没完成，已过期，请回到插件页重新点「连接」"); }
   const stored = await storage(target).load();
   if (stored?.oauthState !== state) throw new Error("OAuth 状态校验失败");
-  const client = provider(target, target.redirect, () => {});
+  const client = provider(target, target.redirect, () => {}, () => target.document);
   const result = await authorizeMcp(client, { ...flowOptions(target, target.challenge), authorizationCode: code, authorizationRedirectUrl: target.redirect, ...(iss ? { iss } : {}) });
   if (result !== "AUTHORIZED") throw new Error("OAuth 授权没有完成");
+  if (target.document) await client.saveClientInformation({ client_id: target.document.url }); // 以后刷新令牌要用
   writeSecret(target.home, pendingKey(target), "");
   writeSecret(target.home, reloginKey(target), "");
   return { home: target.home, id: target.id };

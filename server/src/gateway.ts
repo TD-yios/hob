@@ -30,7 +30,7 @@ import { systemDir, writeConfig, type HobConfig, type MultiUserConfig } from "./
 import { forgetRemote, remotePool } from "./db-remote.ts";
 import { serveWeb } from "./http.ts";
 import { guardGuestRequests } from "./network-proxy.ts";
-import { handBackPluginOAuth } from "./plugin-oauth.ts";
+import { handBackPluginOAuth, pluginOAuthClient } from "./plugin-oauth.ts";
 import { embeddingModel, shareEmbedding } from "./embedding.ts";
 import { shareImage } from "./image.ts";
 import { shareSearch } from "./search.ts";
@@ -373,6 +373,8 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
     const forApps = url.pathname === "/apps-auth";
     if (!forApps && !url.pathname.startsWith("/api/")) return site.fetch(request);
 
+    const client = pluginOAuthClient(request, publicUrl.origin);
+    if (client) return client;
     const identity = await accounts.identify(headers);
     let response: Response;
     if (forApps) {

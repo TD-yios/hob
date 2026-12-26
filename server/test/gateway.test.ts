@@ -124,6 +124,9 @@ describe("认人", () => {
     expect((await ask("GET", "/")).text).toContain("Hob page");
     expect(await ask("GET", "/api/bootstrap")).toMatchObject({ status: 401, body: { code: "auth.required" } });
     expect((await ask("GET", "/api/plugins/oauth/callback?code=c&state=s")).text).toContain("hob://plugin-oauth?code=c&amp;state=s");
+    const client = await ask("GET", "/api/plugins/oauth/client.json");
+    expect(client).toMatchObject({ status: 200, body: { client_name: "Hob" } });
+    expect(new URL(client.body.client_id).origin).toBe(new URL(client.body.redirect_uris[0]).origin);
     const { user, release } = await gateway.pool.acquire(a.id);
     release();
     expect((await ask("GET", "/api/bootstrap", { cookie: `hob=${user.cookie}` })).status).toBe(401);

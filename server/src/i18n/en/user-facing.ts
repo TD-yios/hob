@@ -29,6 +29,7 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "{host} 是内网或本机地址，不允许连接": "{host} is a private or local address, so this server won't connect to it.",
   "插件源地址无效": "Invalid plugin source address.",
   "返回 Hob 应用": "Back to the Hob app",
+  "登录此服务时，对方需要访问你的 Hob。请使用可从互联网访问的 https 地址打开 Hob，再重新连接。": "This service needs to reach your Hob during sign-in. Open Hob at an https address that is reachable from the internet, then connect again.",
   "此浏览器未登录 Hob。如需在网页上连接插件，请先登录 Hob，再在插件页重新点击「连接」。": "This browser isn't signed in to Hob. If you were connecting a plugin on the web, sign in to Hob first, then choose Connect again on the plugin page.",
   "不能移除官方源": "The official source cannot be removed.",
   "插件源不存在": "Plugin source not found.",

@@ -96,7 +96,7 @@ import { readZip } from "./zip.ts";
 import { avatarSeriesDirName, canGenerateAvatars, getAvatarSeries } from "../../shared/avatar-series.ts";
 import { thumbnail } from "./thumbs.ts";
 import { pluginToolName } from "./plugin-host.ts";
-import { completePluginOAuth, disconnectPluginOAuth, handBackPluginOAuth, pendingPluginOAuthId, startPluginOAuth } from "./plugin-oauth.ts";
+import { completePluginOAuth, disconnectPluginOAuth, handBackPluginOAuth, pendingPluginOAuthId, pluginOAuthClient, startPluginOAuth } from "./plugin-oauth.ts";
 import type { PluginPatch } from "../../shared/types.ts";
 import { imageConfigured, imageKey } from "./image.ts";
 import { parseSprite } from "../../shared/sprites.ts";
@@ -413,6 +413,9 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     ) return next();
     if (c.req.path.startsWith(CARD_TICKET_PATH) || c.req.path.startsWith(CHANNEL_HOOK_PATH)) return next();
     if (c.req.method === "POST" && c.req.path === COMPUTER_PAIR_PATH) return next();
+    const origin = requestOrigin(c.req.raw)?.origin;
+    const client = pluginOAuthClient(c.req.raw, origin && origin + forwardedPrefix(c.req.header("x-forwarded-prefix")));
+    if (client) return client;
     if (!validCookie(runtime.config, sessionToken(c.req.header("cookie"), c.req.header("authorization")))) return handBackPluginOAuth(c.req.raw) ?? c.json({ error: "未登录" }, 401);
     return next();
   });
