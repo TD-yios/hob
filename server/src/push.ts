@@ -76,7 +76,10 @@ export type PushSender = (
 ) => Promise<void>;
 
 const PUSH_TIMEOUT_MS = 15_000;
-const PUSH_RETRY_DELAYS_MS: readonly number[] = [500, 1500];
+/** 网络断几分钟是常事：先快后慢，断断续续补发约二十分钟。 */
+const PUSH_RETRY_DELAYS_MS: readonly number[] = [500, 1500, 5_000, 15_000, 30_000, 60_000, 120_000, 240_000, 300_000, 300_000];
+/** 有人等着看结果的（设置里的测试），只快速重试这几次。 */
+const QUICK_RETRIES = 2;
 
 const TRANSIENT_CODES = new Set([
   "ECONNRESET",
@@ -126,7 +129,7 @@ export function createWebPushSender(fetchImpl?: typeof fetch): PushSender {
 export interface PushResult {
   sent: number;
   removed: number; // 订阅已失效（404/410、密钥对不上）被删掉的条数
-  skipped?: "visible" | "no-devices" | "deferred" | "channel"; // 没发的原因（deferred：有客户端在用，等一会儿再看；channel：回复已经发到用户的聊天软件）
+  skipped?: "visible" | "no-devices" | "deferred" | "channel"; // 没发的原因（visible：正看着这个对话，deferred：在用 Hob 但没看着它，两种都等一会儿再看；channel：回复已经发到用户的聊天软件）
   error?: string; // 发送失败的原因（几台都失败时取第一台）
 }
 
@@ -235,6 +238,21 @@ function describeFailure(error: unknown, status: number | undefined, reason: str
   return t("无法连接推送服务（{reason}）", { reason: error instanceof Error ? error.message : String(error) });
 }
 
+/** 判断本身出错时按还需要推处理：多推一条比漏掉一条糟得轻。 */
+function isNeeded(stillNeeded?: PushStillNeeded): boolean {
+  try {
+    return stillNeeded?.() ?? true;
+  } catch (error) {
+    console.error("推送的判断出错：", error instanceof Error ? error.message : String(error));
+    return true;
+  }
+}
+
+/** 每条推送留一行去向，不写内容：「没收到通知」要能查到是没发、发了没到，还是当时正看着。 */
+function logPush(key: string, what: string): void {
+  console.log(`推送 ${key}：${what}`);
+}
+
 interface ClientViewState {
   visible: boolean;
   /** null 表示前台但未在看具体对话；"*" 表示未传 target 的旧版客户端（向后兼容） */
@@ -258,6 +276,8 @@ export class PushService {
   private readonly clients = new Map<string, number>();
   /** 还没到点的推送，按会话目标合并成一条（只存内存，重启就丢） */
   private readonly pending = new Map<string, PendingPush>();
+  /** 每个会话目标最近发的那条：补发时已经有更新的，旧的就不补了 */
+  private readonly newest = new Map<string, string>();
   private readonly defer: PushDefer;
   /** 实时活动盯着两件事：前台状态变了（不带参数），设备登记的地址变了 */
   onLive?: (change?: LiveChange) => void;
@@ -387,10 +407,14 @@ export class PushService {
     };
   }
 
+  /** 事件连接断了的不算：「看着」的上报可能比断开晚到，不然那一条会一直留着，把以后的推送都拦下。 */
+  private *visibleViews(): Iterable<ClientViewState> {
+    for (const [clientId, view] of this.clientViews) if (view.visible && this.clients.has(clientId)) yield view;
+  }
+
   /** 只有客户端正聚焦看着对应对话（或兼容未报 target 的旧客户端）才静默推送。 */
   hasVisible(target?: string): boolean {
-    for (const view of this.clientViews.values()) {
-      if (!view.visible) continue;
+    for (const view of this.visibleViews()) {
       if (view.target === "*" || !target || view.target === target) return true;
     }
     return false;
@@ -398,7 +422,7 @@ export class PushService {
 
   /** 有没有任何客户端在前台（不管在看哪个对话）：用户正用着 Hob，就先别打扰别的设备。 */
   hasAnyVisible(): boolean {
-    for (const view of this.clientViews.values()) if (view.visible) return true;
+    for (const _ of this.visibleViews()) return true;
     return false;
   }
 
@@ -406,8 +430,9 @@ export class PushService {
     target: PushTarget,
     body: string,
     vapid: VapidKeys & { subject: string },
+    delays: readonly number[],
+    stillNeeded: PushStillNeeded,
   ): Promise<void> {
-    const delays = this.options.retryDelaysMs ?? PUSH_RETRY_DELAYS_MS;
     for (let attempt = 0; ; attempt += 1) {
       try {
         await this.sender(target, body, vapid);
@@ -416,17 +441,24 @@ export class PushService {
         const status = statusOf(error);
         const reason = reasonOf(error);
         if (isGone(status, reason) || !isTransient(error, status) || attempt >= delays.length) throw error;
+        if (attempt === QUICK_RETRIES) console.error(`推送暂时送不出去，继续补发：${describeFailure(error, status, reason)}`);
         const delay = delays[attempt] ?? 0;
-        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay).unref?.());
+        // 补发期间用户已经看过，或者同一个对话有了更新的一条：不用再补
+        if (attempt >= QUICK_RETRIES && !stillNeeded()) throw error;
       }
     }
   }
 
-  private async deliver(devices: DeviceRecord[], payload: PushPayload, target?: string): Promise<PushResult> {
+  private async deliver(devices: DeviceRecord[], payload: PushPayload, target?: string, stillNeeded?: PushStillNeeded, quick = false): Promise<PushResult> {
     const file = this.load();
     // 同一个对话的通知带同一个 tag：设备上只留最新那条
     const body = JSON.stringify(target ? { ...payload, tag: target } : payload);
     const vapid = { ...file.vapid, subject: this.subject() };
+    const delays = this.options.retryDelaysMs ?? (quick ? PUSH_RETRY_DELAYS_MS.slice(0, QUICK_RETRIES) : PUSH_RETRY_DELAYS_MS);
+    const key = target ?? payload.url;
+    this.newest.set(key, body);
+    const needed = () => this.newest.get(key) === body && isNeeded(stillNeeded);
     const gone: string[] = [];
     const failures: string[] = [];
     let sent = 0;
@@ -437,6 +469,8 @@ export class PushService {
             { endpoint: device.endpoint, p256dh: device.p256dh, auth: device.auth },
             body,
             vapid,
+            delays,
+            needed,
           );
           sent += 1;
         } catch (error) {
@@ -456,23 +490,31 @@ export class PushService {
       file.devices = file.devices.filter((device) => !gone.includes(device.endpoint));
       this.write();
     }
+    if (this.newest.get(key) === body) this.newest.delete(key);
+    logPush(key, `送到 ${sent}/${devices.length} 台`);
     return { sent, removed: gone.length, ...(failures.length ? { error: failures[0] } : {}) };
   }
 
   /**
-   * 该推的时候推。目标对话正被某个客户端聚焦看着就不推；有客户端开着 Hob 但在别的对话上，
-   * 先等一会儿（到点再看 stillNeeded，读过就不推）；没有客户端在用就马上推。
+   * 该推的时候推。没有客户端在用就马上推；有人在用 Hob 就先等一会儿，到点再看 stillNeeded（读过、答过就不推）。
+   * 目标对话正被看着的，等到不看了还没处理才推：人可能看了一眼就走开了，卡片还在等。
    */
   async send(payload: PushPayload, target?: string, options?: PushSendOptions): Promise<PushResult> {
-    if (target && this.options.suppressTarget?.(target)) return { sent: 0, removed: 0, skipped: "channel" };
-    if (this.hasVisible(target)) return { sent: 0, removed: 0, skipped: "visible" };
+    const key = target ?? payload.url;
+    const skip = (skipped: NonNullable<PushResult["skipped"]>, why: string): PushResult => (logPush(key, why), { sent: 0, removed: 0, skipped });
+    if (target && this.options.suppressTarget?.(target)) return skip("channel", "不推，已经发到聊天软件");
     const devices = this.load().devices;
     if (!devices.length) return { sent: 0, removed: 0, skipped: "no-devices" };
+    if (this.hasVisible(target)) {
+      // 不知道以后还需不需要的，看着就算看过了
+      if (options?.stillNeeded) this.schedule(payload, target, options.stillNeeded);
+      return skip("visible", options?.stillNeeded ? "先不推，正看着这个对话" : "不推，正在看");
+    }
     if (this.hasAnyVisible()) {
       this.schedule(payload, target, options?.stillNeeded);
-      return { sent: 0, removed: 0, skipped: "deferred" };
+      return skip("deferred", "先不推，正在用 Hob");
     }
-    return this.deliver(devices, payload, target);
+    return this.deliver(devices, payload, target, options?.stillNeeded);
   }
 
   /** 排一条延迟推送；同一个对话已经有没到点的那条就换成最新的（正文用最新的那条）。 */
@@ -485,24 +527,19 @@ export class PushService {
     this.pending.set(key, item);
   }
 
-  /** 到点：这条已经被新的一条顶掉、用户已经读过、或正看着这个对话，就不推。 */
+  /** 到点：这条已经被新的一条顶掉、用户已经读过，就不推；还正看着这个对话，再等一会儿。 */
   private fire(key: string, item: PendingPush): void {
     if (this.pending.get(key) !== item) return;
     this.pending.delete(key);
-    if (this.hasVisible(item.target) || (item.target && this.options.suppressTarget?.(item.target))) return;
-    if (item.stillNeeded) {
-      let needed = true;
-      try {
-        needed = item.stillNeeded();
-      } catch (error) {
-        // 判断本身出错时按还需要推处理：多推一条比漏掉一条糟得轻
-        console.error("延迟推送的判断出错：", error instanceof Error ? error.message : String(error));
-      }
-      if (!needed) return;
+    if (item.target && this.options.suppressTarget?.(item.target)) return;
+    if (!isNeeded(item.stillNeeded)) return logPush(key, "不推，已经看过或处理过");
+    if (this.hasVisible(item.target)) {
+      if (item.stillNeeded) this.schedule(item.payload, item.target, item.stillNeeded);
+      return;
     }
     const devices = this.load().devices;
     if (!devices.length) return;
-    void this.deliver(devices, item.payload, item.target).catch((error) => console.error("延迟推送失败：", error instanceof Error ? error.message : String(error)));
+    void this.deliver(devices, item.payload, item.target, item.stillNeeded).catch((error) => console.error("延迟推送失败：", error instanceof Error ? error.message : String(error)));
   }
 
   /** 设置页的「发一条测试」：不看可见性，只发指定设备（不给就发全部）。 */
@@ -510,7 +547,7 @@ export class PushService {
     const devices = this.load().devices;
     const targets = endpoint ? devices.filter((device) => device.endpoint === endpoint) : devices;
     if (!targets.length) return { sent: 0, removed: 0, skipped: "no-devices" };
-    return this.deliver(targets, { title: "Hob", body: t("测试通知：收到此消息说明推送功能正常。"), url: "/" });
+    return this.deliver(targets, { title: "Hob", body: t("测试通知：收到此消息说明推送功能正常。"), url: "/" }, undefined, undefined, true);
   }
 }
 

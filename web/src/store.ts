@@ -2532,9 +2532,24 @@ export function activeTarget(s: State, narrow = isNarrow()): string | null {
   return null;
 }
 
+/** 页面开着、窗口也在最前，但这么久没碰过键盘鼠标，就当人已经走开：通知该发到手机上。 */
+const IDLE_MS = 60_000;
+let lastInput = Date.now();
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+function onInput(): void {
+  const now = Date.now();
+  const wasIdle = now - lastInput >= IDLE_MS;
+  if (!wasIdle && idleTimer && now - lastInput < 1000) return; // 鼠标移动一秒几十次，记一次就够
+  lastInput = now;
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => reportVisibility(), IDLE_MS);
+  if (wasIdle) reportVisibility();
+}
+
 function pageVisible(): boolean {
   const doc = globalThis.document;
-  if (!doc || doc.visibilityState !== "visible") return false;
+  if (!doc || doc.visibilityState !== "visible" || Date.now() - lastInput >= IDLE_MS) return false;
   return typeof doc.hasFocus === "function" ? doc.hasFocus() : true;
 }
 
@@ -2573,6 +2588,7 @@ export function reportVisibility(opts?: { force?: boolean; visible?: boolean; ke
 }
 
 function onVisibilityReturn(): void {
+  onInput();
   reportVisibility();
   // 切回来时正开着的那个助手 / 群攒下的未读或新结束的任务算看过了
   if (state.sel && state.tsel) {
@@ -2615,6 +2631,7 @@ function watchVisibility(): void {
   globalThis.window?.addEventListener?.("focus", onVisibilityReturn);
   globalThis.window?.addEventListener?.("blur", () => reportVisibility());
   globalThis.window?.addEventListener?.("pagehide", () => reportVisibility({ visible: false, keepalive: true }));
+  for (const type of ["pointermove", "pointerdown", "keydown", "wheel", "touchmove"]) globalThis.window?.addEventListener?.(type, onInput, { capture: true, passive: true });
   subscribe(() => reportVisibility());
   onVisibilityReturn();
 }

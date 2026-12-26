@@ -58,6 +58,7 @@ describe("实时活动", () => {
   });
 
   it("跑满两分钟且没人在前台才开；离开前台后补开", async () => {
+    hob.runtime.push.attachClient("c1");
     hob.runtime.push.setVisibility("c1", true);
     job("t-1");
     await wait(3 * MINUTE);
