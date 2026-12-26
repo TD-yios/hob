@@ -3,7 +3,7 @@ name: hob-login
 description: 在云桌面的网页里登录、注册、改密码、开两步验证、加通行密钥，或者遇到浏览器自己弹出的窗口（授权、权限、认证）之前读：每一步怎么填、验证码从哪来、什么时候交给用户本人。
 metadata:
   title: 登录网站
-  checked: 2026-12-27 07:00
+  checked: 2026-12-27 06:12
   sources: server/src/login.ts server/src/login-flow.ts server/src/totp-setup.ts server/src/desktop-browser-ui.ts server/src/desktop-tools.ts
 ---
 
@@ -55,7 +55,7 @@ metadata:
 
 ## 什么时候交给用户本人
 
-用户说想自己登录、要用他的手机收码或扫码、确实没有别的安全走法时，用 `login` 的 `action: "self"`；过人机验证、选账号、确认付款这类要他亲手点的，用 `desktop_browser_ui` 的 `action: "handoff"`，`task` 写清要他做什么。他点「完成」以后你接着办。找不到入口先看相关的标签页，别急着交出去。
+用户说想自己登录、要用他的手机收码或扫码、确实没有别的安全走法时，用 `login` 的 `action: "self"`；过人机验证、选账号、确认付款这类要他亲手点的，用 `desktop_browser_ui` 的 `action: "handoff"`，`task` 写清要他做什么（需在断开自动化连接后触发零 CDP 原生刷新时传 `reload: true`，默认 `false` 以免打断正在填写的表单或验证码状态）。他点「完成」以后你接着办。找不到入口先看相关的标签页，别急着交出去。
 
 用户拒绝、取消，或者自己接管了云桌面，就停下来，让他来。
 
