@@ -44,6 +44,18 @@ export function mockChannels({ db, emit, L, scene }: {
       id: "feishu", name: L("飞书", "Feishu"), hasLogin: true, threads: true, config: [{ key: "appId", title: "App ID" }, { key: "secret", title: "App Secret", sensitive: true }],
       setup: L("1. 打开[飞书开放平台](https://open.feishu.cn/app)，点「创建企业自建应用」。\n2. 进「权限管理」，点「批量导入/导出权限」，把下面这段粘进去：\n\n   ```json\n   {\"scopes\":{\"tenant\":[\"im:message\",\"im:resource\",\"im:chat\"],\"user\":[]}}\n   ```\n\n3. 把 App ID 和 App Secret 抄到下面，点「下一步」。", "1. Open the [Feishu developer console](https://open.feishu.cn/app) and create a custom app.\n2. Under Permissions, select Batch import and paste this:\n\n   ```json\n   {\"scopes\":{\"tenant\":[\"im:message\",\"im:resource\",\"im:chat\"],\"user\":[]}}\n   ```\n\n3. Copy the App ID and App Secret into the fields below, then select Next."),
     },
+    {
+      id: "whatsapp", name: "WhatsApp",
+      config: [
+        { key: "phoneNumberId", title: "Phone number ID", description: L("在 Meta for Developers 的 WhatsApp API Setup 页面获取。", "Found on the WhatsApp API Setup page in Meta for Developers."), required: true },
+        { key: "token", title: "System User token", description: L("填写长期 System User access token，请勿使用临时测试令牌。", "Enter a long-lived System User access token rather than a temporary test token."), sensitive: true, required: true },
+        { key: "appSecret", title: "App Secret", description: L("在 Meta for Developers 的应用设置 → 基本设置中获取。", "Found under App Settings → Basic in Meta for Developers."), sensitive: true, required: true },
+      ],
+      setup: L(
+        "1. 打开 [Meta for Developers](https://developers.facebook.com/apps)，创建或选择一个应用，并添加 **WhatsApp** 产品。\n2. 在 **WhatsApp → API Setup** 复制 **Phone number ID**；在 **Business Settings → Users → System Users** 创建 System User，授予 WhatsApp 资产权限并生成长期 **System User access token**。\n3. 在 **应用设置 → 基本设置** 复制 **App Secret**，将三项填写到下方并保存。\n4. 保存后复制线路页显示的 Callback URL 和验证令牌，在 Meta 的 **WhatsApp → Configuration → Webhook** 中填写并订阅 `messages`。没有公网 HTTPS 地址时，请先在「设置 → 渠道」填写「Hob 的网址」。",
+        "1. Open [Meta for Developers](https://developers.facebook.com/apps), create or choose an app, and add the **WhatsApp** product.\n2. Copy the **Phone number ID** from **WhatsApp → API Setup**. Under **Business Settings → Users → System Users**, create a System User with WhatsApp asset access and generate a long-lived **System User access token**.\n3. Copy the **App Secret** from **App Settings → Basic**, then paste all three values below and save.\n4. After saving, copy the Callback URL and verify token shown on the line page into Meta under **WhatsApp → Configuration → Webhook**, and subscribe to `messages`. If Hob doesn't have a public HTTPS address yet, set Hob's URL under Settings → Channels first.",
+      ),
+    },
   ];
   const me = { userId: "10086", name: L("小林", "Sam"), chatId: "10086" };
   const pairing = () => ({ code: "7K4M9P2X", expiresAt: minutesAgo(-23 * 60), url: "https://chat.example.test/hob_inbox_bot?start=7K4M9P2X", qrSvg: QR });
@@ -54,6 +66,7 @@ export function mockChannels({ db, emit, L, scene }: {
     { id: "ln-hook", platform: "feishu", config: { appId: "cli_demo" }, secrets: { secret: true }, botName: L("家里的机器人", "Home bot"), owner: me, ...(db.groups.some((item) => item.id === "g-home") ? { node: { kind: "group", groupId: "g-home" } } : {}), createdAt: minutesAgo(3000), threads: true, webhook: "https://hob.example.test/api/channels/hook/ln-hook", status: { state: "online" } },
     { id: "ln-discord", platform: "discord", config: {}, secrets: { token: true }, botName: "@hob_studio_bot", owner: me, createdAt: minutesAgo(2000), threads: true, status: { state: "online" } },
     { id: "ln-slack", platform: "slack", config: {}, secrets: { botToken: true, appToken: true }, botName: "@hob_workspace", owner: me, createdAt: minutesAgo(1500), threads: true, status: { state: "online" } },
+    { id: "ln-wa", platform: "whatsapp", config: { phoneNumberId: "100200300400" }, secrets: { token: true, appSecret: true }, botName: "Hob Cloud", owner: me, createdAt: minutesAgo(900), webhook: "https://hob.example.test/api/channels/hook/ln-wa", status: { state: "online" } },
     { id: "ln-new", platform: "telegram", config: {}, secrets: { token: true }, botName: "@hob_inbox_bot", pairing: pairing(), createdAt: minutesAgo(1), status: { state: "online" } },
   ];
   const logins = new Map<string, { platform: string; lineId?: string; polls: number; card?: string }>();

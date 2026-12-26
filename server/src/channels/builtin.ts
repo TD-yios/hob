@@ -4,6 +4,14 @@ import { feishuPlatform } from "./feishu.ts";
 import { slackPlatform } from "./slack.ts";
 import { telegramPlatform } from "./telegram.ts";
 import { weixinPlatform } from "./weixin.ts";
+import { whatsappPlatform } from "./whatsapp.ts";
 import type { ChannelPlatform } from "./types.ts";
 
-export const BUILTIN_PLATFORMS: readonly ChannelPlatform[] = [telegramPlatform(), discordPlatform(), slackPlatform(), feishuPlatform(), weixinPlatform()];
+export const BUILTIN_PLATFORMS: readonly ChannelPlatform[] = [
+  telegramPlatform(),
+  discordPlatform(),
+  slackPlatform(),
+  feishuPlatform(),
+  weixinPlatform(),
+  whatsappPlatform(),
+];

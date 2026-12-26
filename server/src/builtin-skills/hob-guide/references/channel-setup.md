@@ -70,6 +70,20 @@
 - 也能把它拉进别的群：点它的名它才理，而且只理你。
 - 机器人的名字和头像在开放平台里改，Hob 改不了；群的名字会跟着接的助手、群变。
 
+### WhatsApp
+
+走官方 WhatsApp Business Cloud API，需要公网 HTTPS 回调地址（不使用非官方扫码库）。
+
+1. 在 [Meta for Developers](https://developers.facebook.com/apps) 创建或选择应用，添加 **WhatsApp** 产品，并在 **API Setup** 复制 **Phone number ID**。
+2. 在 **Business Settings → Users → System Users** 创建 System User，授予 WhatsApp 资产权限并生成长期 **System User access token**；在 **应用设置 → 基本设置** 复制 **App Secret**。
+3. 把三项填入 Hob 保存。没有公网 HTTPS 地址时，先在「设置 → 渠道」填写「Hob 的网址」。
+4. 复制线路页显示的 Callback URL 和 Webhook 验证令牌，在 Meta 的 **WhatsApp → Configuration → Webhook** 中填写并订阅 `messages`。
+5. 在 WhatsApp 中向该号码发送 Hob 显示的配对码。
+
+- 支持私聊文字、图片、文件、贴纸、语音、按钮与列表选单、已读回执、正在输入和表情回应；不支持编辑已发消息、群聊和原生输入框。
+- 回复按钮最多 3 个且标题最多 20 字；超出时自动切换为最多 10 行的列表选单。
+- 对方超过 24 小时未发消息时，WhatsApp 只允许发送已审核的模板；Hob 会保留消息并等对方下次发消息后再发。
+
 ### 微信
 
 走微信官方给 AI 助手开的接口，助手在微信里是一个叫 ClawBot 的聊天。
