@@ -145,6 +145,8 @@ function fakeDiscord() {
     },
     submitModal: (modalCustomId: string, values: Record<string, { type: number; value?: unknown; values?: string[] }>, channelId = DM) => {
       const id = String(++ixSeq);
+      // 从按钮弹出来的，Discord 会带上按钮所在的那条消息
+      const from = fake.sent().findLast((c) => c.body?.components?.length)!;
       const components = Object.entries(values).map(([custom_id, item]) => ({
         type: 18,
         component: { type: item.type, custom_id, ...(item.values !== undefined ? { values: item.values } : { value: item.value }) },
@@ -155,6 +157,7 @@ function fakeDiscord() {
         token: `ixt-${id}`,
         channel_id: channelId,
         user: USER,
+        message: { id: from.id ?? from.path.split("/")[3], channel_id: channelId },
         data: { custom_id: modalCustomId, components },
       });
       return id;
@@ -428,7 +431,7 @@ it("服务器频道里只理点名、回复和命令，回复落回原频道或�
 });
 
 it("卡片弹窗、选单、按钮与斜杠命令：3 秒内应答并支持 ephemeral 提示", async () => {
-  await setup();
+  const lineId = await setup();
   hob!.faux.setResponses([
     text('<card title="预约"><input name="who" label="姓名" required /><choice name="slot" label="时段" options="上午|下午" /><toggle name="vip" label="加急" /><button submit variant="primary">确认预约</button></card>'),
     text("预约已登记"),
@@ -448,6 +451,10 @@ it("卡片弹窗、选单、按钮与斜杠命令：3 秒内应答并支持 ephe
   expect(fake.followups().at(-1)!.body).toMatchObject({ flags: 64 });
   expect(fake.followups().at(-1)!.body.content).toContain("姓名");
 
+  // Hob 重启以后，之前发出去的按钮照样弹窗
+  await hob!.runtime.channels.startLine(lineId);
+  await until(() => hob!.runtime.channels.live(lineId)?.status.state === "online");
+
   // 再次点按钮弹出弹窗并填完整提交
   fake.press("确认预约");
   await until(() => fake.callbacks().filter((c) => c.body?.type === 9).length === 2);
@@ -462,6 +469,15 @@ it("卡片弹窗、选单、按钮与斜杠命令：3 秒内应答并支持 ephe
   fake.slash("status");
   await until(() => fake.sent().some((c) => c.body?.content?.includes("Hob")));
   expect(fake.callbacks().some((c) => c.body?.type === 5)).toBe(true);
+});
+
+it("转义以后超长的用 Hob 那一份；名字就是网址的链接直接写网址", async () => {
+  const id = await setup();
+  const conn = hob!.runtime.channels.live(id)!.conn, words = ">".repeat(1200);
+  await conn.send({ chat: { chatId: DM }, text: words, blocks: [{ type: "text", spans: [{ text: words }] }] });
+  expect(fake.sent().at(-1)!.body.content).toBe(words);
+  await conn.send({ chat: { chatId: DM }, text: "", blocks: [{ type: "text", spans: [{ text: "https://a.example/x", href: "https://a.example/x" }, { text: " " }, { text: "说明", href: "https://a.example/y" }] }] });
+  expect(fake.sent().at(-1)!.body.content).toBe("https://a.example/x [说明](https://a.example/y)");
 });
 
 it("按钮超过 5 行时自动折叠成 String Select 选单并可点击触发", async () => {

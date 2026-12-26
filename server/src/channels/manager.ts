@@ -10,6 +10,8 @@ import type { HobRuntime } from "../runtime.ts";
 import { runInUserContext } from "../user-context.ts";
 import { bindChannelLine, channelBadgeForNode, createChannelOwnershipStore, supportsTopics, unbindArchivedAssistant, unbindArchivedGroup, type BindChannelResult } from "./binding.ts";
 import { BUILTIN_PLATFORMS } from "./builtin.ts";
+import { cardButtons, cardPlan, cardView } from "./card-chat.ts";
+import { findCard } from "./cards.ts";
 import { commandsFor } from "./commands.ts";
 import { replyDrafts } from "./content.ts";
 import { ChannelInbox } from "./inbox.ts";
@@ -20,7 +22,7 @@ import { ChannelOutbox } from "./outbox.ts";
 import { channelDeclaration, pluginChannel } from "./plugin.ts";
 import { qrSvg } from "./qr.ts";
 import { ChannelStore, type ChannelLine, type Destination } from "./store.ts";
-import type { ChannelButton, ChannelCapabilities, ChannelConnection, ChannelPlatform, ChannelStatus, ChannelWebhookRequest, ChannelWebhookResponse, ChatRef } from "./types.ts";
+import type { ChannelButton, ChannelCapabilities, ChannelConnection, ChannelForm, ChannelPlatform, ChannelStatus, ChannelWebhookRequest, ChannelWebhookResponse, ChatRef } from "./types.ts";
 
 /** 平台把消息推到这里：前缀加线路 id，后面的路径原样交给平台。不看登录，由平台自己验签。 */
 export const CHANNEL_HOOK_PATH = "/api/channels/hook/";
@@ -177,6 +179,7 @@ export class ChannelManager {
         state: this.store.state(lineId),
         get webhookUrl() { return manager.webhookUrl(lineId); },
         saveState(patch) { Object.assign(this.state, patch); inside(() => manager.store.patchState(lineId, patch))(); },
+        form: (messageId, token) => runInUserContext(this.runtime.context, () => this.formOf(live, messageId, token)),
         inbound: inside((event) => {
           const size = JSON.stringify(event).length + 500;
           if (queued + size > MAX_QUEUED) return this.tooMany(live);
@@ -190,6 +193,14 @@ export class ChannelManager {
     } catch (error) {
       if (current()) this.statusChanged(live, { state: "error", detail: error instanceof Error ? error.message : String(error) });
     }
+  }
+
+  private formOf({ line, caps }: ChannelLive, messageId: string, token: string): ChannelForm | undefined {
+    const post = this.store.postByMessage(line.id, messageId), id = token.replace(/\.[^.]*(\.\d+)?$/, "");
+    const card = post?.parts.some((part) => part.card === id) ? findCard(this, post, id) : undefined, view = card && cardView(card);
+    if (!card || !view || cardPlan(card, view, caps, Boolean(this.baseUrl())) !== "native") return undefined;
+    const button = cardButtons(card, view, "native", caps).flat().find((item) => item.token === token);
+    return button?.form && { title: view.title || button.label, submit: button.label, fields: button.form };
   }
 
   private async stopLine(lineId: string): Promise<void> {

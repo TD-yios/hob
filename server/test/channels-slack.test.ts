@@ -341,7 +341,7 @@ it("私聊、频道点名、重试去重、Block Kit 表格与 markdown 块、�
 });
 
 it("卡片按钮、确认框、弹窗（views.open）与斜杠命令", async () => {
-  await setup();
+  const lineId = await setup();
   hob!.faux.setResponses([
     text('<card title="行程"><input name="who" label="姓名" required /><choice name="way" label="方式" options="高铁|自驾" /><date name="day" label="日期" /><time name="at" label="时间" /><toggle name="ins" label="买保险" /><button submit variant="primary">确认提交</button></card>'),
     text("行程已确认"),
@@ -353,6 +353,13 @@ it("卡片按钮、确认框、弹窗（views.open）与斜杠命令", async () 
   await until(() => fake.calls.some((c) => c.method === "views.open"));
   const opened = fake.calls.find((c) => c.method === "views.open")!.body.view;
   expect(opened.blocks).toHaveLength(5);
+
+  // Hob 重启以后，之前发出去的按钮照样弹窗
+  await hob!.runtime.channels.startLine(lineId);
+  await until(() => hob!.runtime.channels.live(lineId)?.status.state === "online");
+  fake.press("确认提交");
+  await until(() => fake.calls.filter((c) => c.method === "views.open").length === 2);
+  expect(fake.calls.findLast((c) => c.method === "views.open")!.body.view).toEqual(opened);
 
   // 漏填必填项 → chat.postEphemeral 提示
   fake.submitModal(opened, {
@@ -380,6 +387,20 @@ it("卡片按钮、确认框、弹窗（views.open）与斜杠命令", async () 
   // 斜杠命令 /hob-status 映射到 /status
   fake.slash("/hob-status");
   await until(() => fake.posted().some((c) => c.body.text.includes("Hob")));
+});
+
+it("还原 Slack 改写过的文字；不在 Slack 上的文件不收，令牌不给别的网站", async () => {
+  const id = await setup();
+  hob!.faux.setResponses([text("看到了")]);
+  fake.say("a &lt; b &amp;&amp; c，见 <https://a.example/x>、<https://a.example/y|说明>、<mailto:lin@a.example|lin@a.example>，问 <@U9|小周> 和 <#C9|周末>", {
+    files: [{ id: "F_OUT", name: "外部.pdf", is_external: true, url_private: "https://files.elsewhere.example/a.pdf" }],
+  });
+  await until(() => fake.posted().some((c) => c.body.text.includes("看到了")));
+  const [said] = hob!.runtime.router.items("hob").items.filter((i) => i.kind === "user") as any[];
+  expect(said.text).toBe("a < b && c，见 https://a.example/x、说明 (https://a.example/y)、lin@a.example，问 @小周 和 #周末");
+  expect(said.attachments ?? []).toHaveLength(0);
+  for (const ref of ["https://files.elsewhere.example/a.pdf", "http://files.slack.com/a.pdf", "https://files.slack.com.elsewhere.example/a.pdf"])
+    await expect(hob!.runtime.channels.live(id)!.conn.download!(ref)).rejects.toThrow("不在 Slack 上");
 });
 
 it("话题串与流式输出：串内用 chat.startStream/appendStream/stopStream，顶层私聊回退 update", async () => {

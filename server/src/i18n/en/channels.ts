@@ -298,4 +298,5 @@ export const channelsEn: Record<string, TranslationEntry> = {
   "Slack 文件下载失败（{code}）。": "Slack file download failed ({code}).",
   "确认": "Confirm",
   "无法下载 Slack 文件，请确认应用具备 files:read 权限。": "Couldn't download the Slack file. Make sure the app has the files:read scope.",
+  "这个文件不在 Slack 上，无法下载。": "This file isn't stored on Slack, so it can't be downloaded.",
 };

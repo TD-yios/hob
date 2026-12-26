@@ -203,6 +203,13 @@ export interface ChannelWebhookResponse {
   body?: string;
 }
 
+export interface ChannelForm {
+  title: string;
+  /** 提交按钮上的字 */
+  submit: string;
+  fields: CardFieldNode[];
+}
+
 export interface ChannelLineContext {
   id: string;
   config: Record<string, string>; // 非敏感项
@@ -211,6 +218,8 @@ export interface ChannelLineContext {
   /** 外面能访问到 Hob 时才有 */
   webhookUrl?: string;
   saveState(patch: Record<string, unknown>): void;
+  /** fields.dialog 的平台：按下按钮后弹窗里填什么。按卡片现在的样子现算，重启以后、填过一半的都对；不用弹窗的按钮返回 undefined */
+  form(messageId: string, token: string): ChannelForm | undefined;
   inbound(event: ChannelInbound): void;
   status(status: ChannelStatus): void;
 }

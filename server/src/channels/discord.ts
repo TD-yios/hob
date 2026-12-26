@@ -10,7 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { CUSTOM_OPTION_VALUE } from "simple-intelligent-ui";
 import type { CardFieldNode } from "simple-intelligent-ui/render";
 import { t } from "../../../shared/i18n.ts";
-import { bullet, indent, plain } from "./blocks.ts";
+import { bullet, indent } from "./blocks.ts";
 import { bodyOf, PlatformError, request, stayConnected, unreachable } from "./net.ts";
 import type { ChannelBlock, ChannelButton, ChannelFile, ChannelInbound, ChannelMessage, ChannelPlatform, ChannelSpan, ChatRef } from "./types.ts";
 
@@ -185,7 +185,8 @@ function renderSpans(spans: readonly ChannelSpan[]): string {
     if (span.href) {
       const [, addr] = /^(?:mailto|tel):(.*)/i.exec(span.href) ?? [];
       if (addr) out = body.includes(addr) ? out : `${out} (${escapeMd(addr)})`;
-      else out = `[${out}](${span.href.replace(/\)/g, "%29")})`;
+      // 名字本身就是网址的，Discord 不认 [网址](网址) 这种写法
+      else out = body === span.href ? span.href : `[${out}](${span.href.replace(/\)/g, "%29")})`;
     }
     return `${before}${out}${after}`;
   }).join("").trim();
@@ -424,17 +425,12 @@ export function discordPlatform(root = "https://discord.com"): ChannelPlatform {
 
       /** threadId -> { parentId, name, archived } */
       const threads = new Map<string, { parentId: string; name?: string; archived?: boolean }>();
-      /** `${messageId}:${buttonToken}` -> { title, fields }（用于点击按钮时弹出 Modal） */
-      const forms = new Map<string, { title: string; fields: CardFieldNode[] }>();
-      /** modalNonce -> { messageId, token, fields } */
-      const modals = new Map<string, { messageId: string; token: string; fields: CardFieldNode[] }>();
       /** callbackId -> { interactionToken, expiresAt } */
       const callbacks = new Map<string, { interactionToken: string; expiresAt: number }>();
       /** draftId -> { id, text } */
       const drafts = new Map<string, { id: string; text: string }>();
       /** channelId -> last edit timestamp（控制改消息速率在 5 次 / 5 秒以内） */
       const lastEditAt = new Map<string, number>();
-      let modalSeq = 0;
 
       const online = () => {
         const notes: string[] = [];
@@ -455,15 +451,6 @@ export function discordPlatform(root = "https://discord.com"): ChannelPlatform {
       const failFatal = (error: Error) => {
         line.status({ state: "error", detail: error.message });
         fatal.abort();
-      };
-
-      const registerForms = (msgId: string, blocks: readonly ChannelBlock[], buttons: ChannelButton[][] | undefined) => {
-        if (!buttons) return;
-        const heading = blocks.find((block) => block.type === "text" && block.role === "heading");
-        const title = heading?.type === "text" ? plain(heading.spans) : "";
-        for (const button of buttons.flat()) {
-          if (button.token && button.form?.length) cappedSet(forms, `${msgId}:${button.token}`, { title: title || button.label, fields: button.form });
-        }
       };
 
       const resolveChat = async (channelId: string, channelType?: number): Promise<ChatRef> => {
@@ -593,12 +580,10 @@ export function discordPlatform(root = "https://discord.com"): ChannelPlatform {
           const msgId = ix.message ? messageId(ix.channel_id, ix.message.id) : "";
           const actionToken = ix.data?.component_type === 3 ? String(ix.data.values?.[0] ?? "") : String(ix.data?.custom_id ?? "");
           if (!actionToken) return;
-          const pending = forms.get(`${msgId}:${actionToken}`);
-          if (pending) {
+          const form = line.form(msgId, actionToken);
+          if (form) {
             // 带弹窗表单的按钮：必须直接以 type 9 (MODAL) 作为初始响应，不能先 deferred
-            const modalId = `m${++modalSeq}`;
-            cappedSet(modals, modalId, { messageId: msgId, token: actionToken, fields: pending.fields });
-            await ackInteraction(ixId, ixToken, { type: 9, data: buildModal(modalId, pending.title, pending.fields) });
+            await ackInteraction(ixId, ixToken, { type: 9, data: buildModal(actionToken, form.title, form.fields) });
             return;
           }
           await ackInteraction(ixId, ixToken, { type: 6 });
@@ -609,14 +594,11 @@ export function discordPlatform(root = "https://discord.com"): ChannelPlatform {
 
         if (ix.type === 5) {
           // MODAL_SUBMIT
-          const modalId = String(ix.data?.custom_id ?? "");
-          const entry = modals.get(modalId);
-          modals.delete(modalId);
+          const msgId = ix.message ? messageId(ix.channel_id, ix.message.id) : "", actionToken = String(ix.data?.custom_id ?? "");
           await ackInteraction(ixId, ixToken, { type: 6 });
-          if (!entry) return;
           cappedSet(callbacks, ixId, { interactionToken: ixToken, expiresAt: Date.now() + 14 * 60_000 });
-          const values = readModalValues(ix.data?.components ?? [], entry.fields);
-          line.inbound({ kind: "action", chat, from, messageId: entry.messageId, token: entry.token, values, callbackId: ixId });
+          const values = readModalValues(ix.data?.components ?? [], line.form(msgId, actionToken)?.fields ?? []);
+          line.inbound({ kind: "action", chat, from, messageId: msgId, token: actionToken, values, callbackId: ixId });
         }
       };
 
@@ -735,7 +717,8 @@ export function discordPlatform(root = "https://discord.com"): ChannelPlatform {
         const files: ChannelFile[] = [];
         const text = renderBlocks(message.blocks, files);
         if (message.file && files.length < MAX_ATTACHMENTS) files.push(message.file);
-        const content = text.length > MAX_TEXT ? clip(text, MAX_TEXT) : text;
+        // Hob 按它自己的 Markdown 量长度，这里的转义略多：超了就用 Hob 那一份，它一定放得下
+        const content = text.length > MAX_TEXT ? message.text : text;
         const components = renderComponents(message.buttons);
         const flags = FLAG_SUPPRESS_EMBEDS | (message.silent && !forEdit ? FLAG_SUPPRESS_NOTIFICATIONS : 0);
         const body: Record<string, unknown> = {
@@ -767,8 +750,6 @@ export function discordPlatform(root = "https://discord.com"): ChannelPlatform {
           try { socket?.close(1000); } catch { /* ignore */ }
           await receiving;
           drafts.clear();
-          forms.clear();
-          modals.clear();
           callbacks.clear();
           lastEditAt.clear();
         },
@@ -785,7 +766,6 @@ export function discordPlatform(root = "https://discord.com"): ChannelPlatform {
                   const edited = buildPayload(message, true);
                   await call("PATCH", `channels/${draftChannel}/messages/${draftMsgId}`, { body: edited.body, files: edited.files });
                   lastEditAt.set(draftChannel, Date.now());
-                  registerForms(open.id, message.blocks, message.buttons);
                   return { id: open.id };
                 } catch (error) {
                   if (!(error instanceof PlatformError)) throw error;
@@ -795,7 +775,6 @@ export function discordPlatform(root = "https://discord.com"): ChannelPlatform {
           }
           const sent = await call<{ id: string }>("POST", `channels/${channelId}/messages`, { body, files });
           const fullId = messageId(channelId, sent.id);
-          registerForms(fullId, message.blocks, message.buttons);
           return { id: fullId };
         },
         edit: async (id, message) => {
@@ -803,7 +782,6 @@ export function discordPlatform(root = "https://discord.com"): ChannelPlatform {
           const { body, files } = buildPayload(message, true);
           await call("PATCH", `channels/${channelId}/messages/${msgId}`, { body, files });
           lastEditAt.set(channelId, Date.now());
-          registerForms(id, message.blocks, message.buttons);
         },
         draft: async (id, message, shown) => {
           const open = drafts.get(id);

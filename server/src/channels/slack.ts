@@ -19,6 +19,8 @@ const MAX_TEXT = 10_000;
 const MAX_BLOCKS = 45;
 const MAX_FILE = 100_000_000;
 const DRAFT_MS = 10_000;
+/** 多久换一条新连接 */
+const RENEW_MS = 10 * 60_000;
 
 /** 测试凭据时必须具备的 Bot 权限 */
 const REQUIRED_SCOPES = ["chat:write", "im:history", "app_mentions:read", "files:read", "files:write", "reactions:write"];
@@ -498,6 +500,13 @@ const cappedAdd = (set: Set<string>, value: string, limit = 1000) => {
   set.add(value);
 };
 
+/** Slack 把 & < > 写成实体，把链接、人名、频道写成 <…>，还原成用户看到的样子 */
+const readText = (text: string): string => text.replace(/<([^<>|]+)(?:\|([^<>]*))?>/g, (_, target: string, label = "") => {
+  if (/^[@#!]/.test(target)) return target[0] === "!" ? label || `@${target.slice(1)}` : `${target[0]}${label || target.slice(1)}`;
+  const address = target.replace(/^(?:mailto|tel):/, "");
+  return !label || label === address ? address : `${label} (${address})`;
+}).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
 const normalizeSlash = (command: string, text: string): string => {
   const cmd = command.trim().toLowerCase(), args = text.trim();
   if (cmd === "/hob") return `/${args || "help"}`;
@@ -577,8 +586,6 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
       const seenEnvelopes = new Set<string>();
       const seenEvents = new Set<string>();
       const userNames = new Map<string, string>();
-      /** `${messageId}:${token}` -> { title, submit, fields } */
-      const forms = new Map<string, { title: string; submit: string; fields: CardFieldNode[] }>();
       /** callbackId -> { channelId, userId, threadTs } */
       const callbacks = new Map<string, { channelId: string; userId: string; threadTs?: string }>();
       /** draftId -> { id, streaming, text } */
@@ -592,6 +599,13 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
         fatal.abort();
       };
 
+      /** 取文件要带令牌，只能带给 Slack 自己：别处分享进来的文件（外部网盘、别人的应用）地址是任意网站 */
+      const onSlack = (address: unknown): boolean => {
+        if (typeof address !== "string" || !URL.canParse(address)) return false;
+        const url = new URL(address);
+        return url.origin === new URL(root).origin || (url.protocol === "https:" && url.hostname.endsWith(".slack.com"));
+      };
+
       const resolveUserName = async (userId: string): Promise<string | undefined> => {
         const cached = userNames.get(userId);
         if (cached !== undefined) return cached || undefined;
@@ -603,17 +617,6 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
         } catch {
           cappedSet(userNames, userId, "");
           return undefined;
-        }
-      };
-
-      const registerForms = (msgId: string, blocks: readonly ChannelBlock[], buttons: ChannelButton[][] | undefined) => {
-        if (!buttons) return;
-        const heading = blocks.find((b) => b.type === "text" && b.role === "heading");
-        const title = heading?.type === "text" ? plain(heading.spans) : "";
-        for (const button of buttons.flat()) {
-          if (button.token && button.form?.length) {
-            cappedSet(forms, `${msgId}:${button.token}`, { title: title || button.label, submit: button.label, fields: button.form });
-          }
         }
       };
 
@@ -663,8 +666,9 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
             } else if (mentionRe) {
               text = text.replace(mentionRe, "").trim();
             }
+            text = readText(text);
             const files = (ev.files ?? [])
-              .filter((f: any) => f.url_private_download || f.url_private)
+              .filter((f: any) => onSlack(f.url_private_download || f.url_private))
               .map((f: any) => ({
                 ref: String(f.url_private_download || f.url_private),
                 name: String(f.name || "file"),
@@ -703,7 +707,7 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
             if (!channelId || !msgTs) return;
             const fullMsgId = messageId(channelId, msgTs);
 
-            const pending = forms.get(`${fullMsgId}:${token}`);
+            const pending = line.form(fullMsgId, token);
             if (pending && payload.trigger_id) {
               const metadata = JSON.stringify({ c: channelId, ...(threadTs ? { r: threadTs } : {}), m: fullMsgId, t: token });
               await call("views.open", {
@@ -810,6 +814,7 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
           const finish = (error?: Error) => {
             if (settled) return;
             settled = true;
+            clearInterval(renew);
             runSignal.removeEventListener("abort", onAbort);
             for (const ws of [...activeSockets]) { try { ws.close(1000); } catch { /* ignore */ } }
             activeSockets.clear();
@@ -828,6 +833,26 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
             };
           };
 
+          // 先建立新连接并收到 hello，再关闭旧连接
+          const handoff = () => {
+            if (handoffInFlight || settled) return;
+            handoffInFlight = true;
+            void openSocket(onEnvelope).then((next) => {
+              handoffInFlight = false;
+              if (settled) { try { next.close(1000); } catch { /* ignore */ } return; }
+              const old = current;
+              current = next;
+              attachHandlers(next);
+              if (old && old !== next) { try { old.close(1000); } catch { /* ignore */ } }
+            }, () => {
+              handoffInFlight = false;
+              finish();
+            });
+          };
+          // Slack 的心跳在协议层，这里看不到：网断了但没收到关闭时会一直干等，所以隔一阵换一条新的
+          const renew = setInterval(handoff, RENEW_MS);
+          renew.unref();
+
           const onEnvelope = (ws: WebSocket, msg: any) => {
             // 3 秒内立即 ACK
             if (msg.envelope_id && ws.readyState === WebSocket.OPEN) {
@@ -838,20 +863,8 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
                 finish(new FatalSlackError("link_disabled", explain("link_disabled")));
                 return;
               }
-              // refresh_requested / warning：先建立新连接并收到 hello，再关闭旧连接
-              if (!handoffInFlight && !runSignal.aborted) {
-                handoffInFlight = true;
-                void openSocket(onEnvelope).then((next) => {
-                  const old = current;
-                  current = next;
-                  attachHandlers(next);
-                  handoffInFlight = false;
-                  if (old && old !== next) { try { old.close(1000); } catch { /* ignore */ } }
-                }, () => {
-                  handoffInFlight = false;
-                  finish();
-                });
-              }
+              // refresh_requested / warning
+              handoff();
               return;
             }
             if (msg.envelope_id) {
@@ -920,7 +933,6 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
           activeSockets.clear();
           await receiving;
           drafts.clear();
-          forms.clear();
           callbacks.clear();
         },
         send: async (message) => {
@@ -929,7 +941,6 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
           if (file) {
             const hasButtons = Boolean(buttons?.flat().length);
             const id = await uploadFile(chat, file, hasButtons ? rendered.blocks : [], message.text);
-            registerForms(id, blocks, buttons);
             return { id };
           }
 
@@ -949,7 +960,6 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
                     await call("chat.stopStream", { body: { channel: draftCh, ts: draftTs } });
                   }
                   await call("chat.update", { body: { channel: draftCh, ts: draftTs, text: rendered.fallback, blocks: rendered.blocks } });
-                  registerForms(open.id, blocks, buttons);
                   return { id: open.id };
                 } catch (error) {
                   if (!(error instanceof PlatformError)) throw error;
@@ -969,14 +979,12 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
             },
           });
           const fullId = messageId(data.channel || chat.chatId, data.ts);
-          registerForms(fullId, blocks, buttons);
           return { id: fullId };
         },
         edit: async (id, message) => {
           const [channel, ts] = splitId(id);
           const rendered = renderSlackBlocks(message.blocks, message.buttons);
           await call("chat.update", { body: { channel, ts, text: rendered.fallback, blocks: rendered.blocks } });
-          registerForms(id, message.blocks, message.buttons);
         },
         draft: async (id, message, shown) => {
           const open = drafts.get(id);
@@ -1060,6 +1068,7 @@ export function slackPlatform(root = "https://slack.com"): ChannelPlatform {
           });
         },
         download: async (ref) => {
+          if (!onSlack(ref)) throw new Error(t("这个文件不在 Slack 上，无法下载。"));
           const response = await request("Slack", ref, { headers: { authorization: `Bearer ${botToken}` }, repeat: true, timeout: 600_000 });
           if (!response.ok) throw new Error(t("Slack 文件下载失败（{code}）。", { code: String(response.status) }));
           if ((response.headers.get("content-type") ?? "").startsWith("text/html")) {
