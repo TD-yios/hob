@@ -27,7 +27,7 @@ const GUIDE_DIR = join(hobBuiltinSkillsDir(), "hob-guide");
 const REFERENCES_DIR = join(GUIDE_DIR, "references");
 
 /** 文档中以反引号出现的非工具名下划线标识符（如工具参数名 prop_art）。 */
-const KNOWN_NON_TOOL_TOKENS = new Set(["prop_art", "messaging_postbacks"]);
+const KNOWN_NON_TOOL_TOKENS = new Set(["prop_art", "messaging_postbacks", "group_add"]);
 
 const REQUIRED_SECTIONS = ["## 是什么", "## 在哪", "## 怎么用", "## 助手能代办什么", "## 常见情况"];
 
