@@ -815,7 +815,7 @@ function DesktopSection() {
                 <button className="hob-btn hob-btn-primary" disabled={busy || !view} onClick={() => void save()}>{t("保存")}</button>
               </div>
             </div>
-            <div className="note">{t("部署说明见")} <a href={currentLocale() === "en" ? "https://github.com/hob-bot/hob-bot/blob/main/docs/self-hosting.md#cloud-desktop" : "https://github.com/hob-bot/hob-bot/blob/main/docs/self-hosting.zh-CN.md#云桌面"} target="_blank" rel="noreferrer">{t("云桌面文档")}</a>{t("。测试连接会检查地址、令牌和云桌面是否可用。")}</div>
+            <div className="note">{t("部署说明见")} <a href={currentLocale() === "en" ? "https://github.com/hob-bot/hob-bot/blob/main/docs/self-hosting.md#cloud-desktop" : "https://github.com/hob-bot/hob-bot/blob/main/docs/self-hosting.zh-CN.md#%E4%BA%91%E6%A1%8C%E9%9D%A2"} target="_blank" rel="noreferrer">{t("云桌面文档")}</a>{t("。测试连接会检查地址、令牌和云桌面是否可用。")}</div>
           </Group>
         </>
       )}
