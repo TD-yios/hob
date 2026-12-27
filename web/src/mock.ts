@@ -862,7 +862,7 @@ export function desktopMockKeepDelayMs(): number {
 }
 
 const DESKTOP_HEALTH = {
-  version: "2.0.1",
+  version: "2.0.2",
   display: { width: 1280, height: 800 },
   screens: [{ id: "hob", running: true, browserRunning: true, viewers: 0, lastActiveAt: null }],
   maxScreens: 6,
@@ -7587,7 +7587,7 @@ export function createMock(scene: SceneId = "s1"): HobApi {
   const keys = new Set<string>(["anthropic", "my-proxy"]);
   let desktop: DesktopView = { ...clone(DESKTOP_VIEWS[desktopMockScene()]), ...DESKTOP_STATES[new URLSearchParams(globalThis.location?.search ?? "").get("desktop_state") ?? ""] };
   if (desktopMockScene() !== "none" && !desktopMockUpdate()) {
-    desktop = { ...desktop, version: "2.0.0", needsUpdate: false };
+    desktop = { ...desktop, version: "2.0.2", needsUpdate: false };
   }
 
   if (desktopMockMode() === "env" || desktopMockMode() === "legacy" || desktopMockMode() === "locale-only" || desktopMockMode() === "proxy-only") {
