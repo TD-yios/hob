@@ -5818,6 +5818,8 @@ export function createMock(scene: SceneId = "s1"): HobApi {
   // 图标（票 359）：打卡页自带图标，小店订单用的是预设、家庭账本是用户上传的照片；其余和服务端一样，是通用的「应用」预设
   const defaultIcon = (app: AppSummary): AppSummary["icon"] => ({ kind: "preset", name: DEFAULT_APP_ICON, color: appIconTint(app.id) });
   for (const app of appList) app.icon ??= defaultIcon(app);
+  // 换了一套助手和群的场景里，原来的群可能不在了
+  for (const app of appList) if (app.place?.groupId && !db.groups.some((group) => group.id === app.place?.groupId)) delete app.place;
   // 演示用的访问密钥（不是真密钥，只在 ?mock=1 里出现）
   const demoKeys = new Map<string, string>();
   // 打卡页、订单和库存盘点在各自助手的对话末尾有一张卡片：用户提一句，助手做好发出来
