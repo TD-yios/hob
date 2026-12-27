@@ -4,7 +4,7 @@
 
 # Hob Bot
 
-**Leave it to Hob.** Your 24/7 team of AI assistants.<br>
+**Leave it to Hob.** Your personal AI agent team, working 24/7.<br>
 Hand off email, research, websites and code, and get the finished work back.
 
 [![npm version](https://img.shields.io/npm/v/hob-bot?color=e8590c)](https://www.npmjs.com/package/hob-bot)
@@ -66,7 +66,7 @@ Connect a bot on Telegram, Slack, WhatsApp, Discord, LINE, Messenger, WeChat or 
 
 ### Different assistants for different work
 
-Give writing, travel or budgeting to assistants of their own, each with its own duties, rules, skills, memory and schedules. They hand work to one another. Put several in a group for a larger project, and they split it into topics and to-dos.
+Give writing, travel or budgeting to assistants of their own, each with its own duties, rules, skills and schedules. They hand work to one another. Put several in a group for a larger project, and they split it into topics and to-dos.
 
 ![A group topic where three assistants work on one project, with a question, job cards and to-do progress](docs/screenshots/en/chat.png)
 
