@@ -147,6 +147,26 @@ try {
       await save(await montage(panels), "home", panels);
     }
 
+    // 聊天渠道：设置里的渠道列表，只取右边那一块，平台标志才看得清
+    if (pick("channels")) {
+      const { page, context } = await open("readme-site-channels", false, "#/settings/channels");
+      await page.getByText("Messenger", { exact: false }).first().waitFor();
+      // 中文行高一点，底边跟着「添加线路」走
+      const last = await page.getByText(lang === "en" ? "Add line" : "添加线路", { exact: true }).first().boundingBox();
+      const clip = { x: 306, y: 14, width: 1120, height: Math.round(last.y + last.height + 40 - 14) };
+      const panels = [{ bytes: await page.screenshot({ type: "png", animations: "disabled", clip }), width: WIN.width, height: Math.round((WIN.width * clip.height) / clip.width) }];
+      await context.close();
+      await save(await montage(panels), "channels", panels);
+    }
+
+    // 编程助手：任务交给电脑上的 Claude Code，要批准的命令在对话里点
+    if (pick("agents")) {
+      const { page, context } = await open("readme-site-agent");
+      const panels = [await windowShot(page)];
+      await context.close();
+      await save(await montage(panels), "agents", panels);
+    }
+
     // 插件市场：官网那一页
     if (pick("plugins")) {
       const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 2, locale: lang === "en" ? "en-US" : "zh-CN" });

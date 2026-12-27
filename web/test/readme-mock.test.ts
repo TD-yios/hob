@@ -163,6 +163,8 @@ describe("README 演示场景", () => {
       "readme-site-desktop",
       "readme-site-home",
       "readme-site-phone",
+      "readme-site-channels",
+      "readme-site-agent",
       "readme-apps",
       "readme-site-cards",
       "readme-group-now",

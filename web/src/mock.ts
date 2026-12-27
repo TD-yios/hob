@@ -374,6 +374,8 @@ export const SCENE_UI: Record<
   "readme-site-home": { sel: null, panel: "now", collapsed: false, dark: false, mobile: "list" },
   "readme-site-cards": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "readme-site-phone": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "readme-site-channels": { sel: "hob", panel: "now", collapsed: true, dark: false, mobile: "chat" },
+  "readme-site-agent": { sel: "hob", panel: "now", collapsed: true, dark: false, mobile: "chat" },
   "readme-mobile-todos": { sel: null, gsel: "t-readme", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   image: { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "image-viewer": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
@@ -3055,9 +3057,9 @@ cp now.txt "$seen"`,
     ];
   }
 
-  if (scene.startsWith("job-agent")) {
+  if (scene.startsWith("job-agent") || scene === "readme-site-agent") {
     // 任务交给电脑上的编程助手做：卡片和详情都是原来的，只多写一句是谁在做
-    const asking = scene === "job-agent-ask";
+    const asking = scene === "job-agent-ask" || scene === "readme-site-agent";
     const hobEntry = assistants.find((a) => a.id === "hob");
     if (hobEntry) { hobEntry.busy = false; hobEntry.activity = undefined; }
     const agent = { id: "claude", name: "Claude Code", computer: "studio", model: "sonnet", modelName: "Sonnet 5.6" };

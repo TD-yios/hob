@@ -19,7 +19,7 @@
 
 ![请 Hob 比较三家摄影师的报价：后台任务读取邮件，对话里给出对比表格，发送回信前先请求确认](docs/screenshots/assistant.webp)
 
-可以直接使用 [Hob Cloud](https://app.hob-bot.com)，也可以免费部署在自己的电脑或服务器上，接你自己的模型 API Key。界面支持中文和英文。
+可以直接使用 [Hob Cloud](https://app.hob-bot.com)，也可以免费部署在自己的电脑或服务器上，接你自己的模型 API Key。在浏览器、手机、微信和 Telegram 等聊天软件，以及代码编辑器里，都可以和它对话。界面支持中文和英文。
 
 ## 可以交给它的事
 
@@ -30,6 +30,7 @@
 | 「往返里斯本的机票降到 4,000 元以下时告诉我」 | 按时检查票价，没有变化不打扰，降价后再通知你。 |
 | 「用这周的会议记录写一份周报」 | 按你平时的写法起草，有要改的地方直接说。 |
 | 「比较这三款投影仪，哪款适合白天用」 | 查参数和用户评价，给出结论和出处。 |
+| 「让 Claude Code 把博客项目里没通过的测试修好」 | 在你的电脑上运行 Claude Code，核对结果后告诉你改了什么。 |
 | 「做一个报名页面，收集姓名和人数」 | 写好页面、启动运行，并给你一个可以分享的链接。 |
 
 ## 用起来是什么样子
@@ -54,15 +55,35 @@
 
 ### 手机上随时联系
 
-把 Hob 添加到手机主屏幕，可以收早报、在需要你确认时收到通知，并与电脑端同步对话。也可以在微信、飞书、Telegram、Discord、Slack、WhatsApp、LINE 和 Messenger 里直接和它对话。
+把 Hob 添加到手机主屏幕，可以收早报、在需要你确认时收到通知，并与电脑端同步对话。
 
 ![手机上的 Hob：首页、早报和等待确认的回信](docs/screenshots/mobile.png)
+
+### 在常用的聊天软件里直接对话
+
+支持微信、飞书、Telegram、Discord、Slack、WhatsApp、LINE 和 Messenger。聊天软件和网页是同一份对话，记忆、规则和任务全部共用：路上在微信里交代，回到电脑前接着做。需要你确认的事可以直接在聊天里答复，表格和图表以图片送达，每个助手或群都可以有自己的机器人。接入时告诉 Hob 要用哪个聊天软件，按它发来的卡片操作即可。WhatsApp、LINE 和 Messenger 需要 Hob 有公网 HTTPS 地址。
+
+![设置里的渠道列表：微信、飞书、Telegram、Discord、Slack、WhatsApp、LINE 和 Messenger 各接入一个助手或群](docs/screenshots/channels.png)
 
 ### 不同的事交给不同的助手
 
 可以把写作、旅行或记账交给各自的助手，每个助手有独立的职责、规则、技能、记忆和定时任务，彼此可以转交工作。事情较大时，把几位助手拉进一个群，按话题和待办分工协作。
 
 ![群里的一个话题：三位助手协作推进项目，包含提问、任务卡和待办进度](docs/screenshots/chat.png)
+
+### 和编程助手、代码编辑器一起工作
+
+Hob 双向支持 [ACP（Agent Client Protocol）](https://agentclientprotocol.com)。
+
+**把任务交给编程助手。** 说一句「让 Claude Code 去修」，Claude Code、Codex、Antigravity CLI 或 pi 就会在你的 Mac 或 Linux 电脑上、指定的项目目录里完成任务，使用你在那台电脑上登录的账号，也可以指定模型。每一步都能在 Hob 里查看，随时补充说明或停止，也可以设为逐条批准命令。做完后 Hob 先核对结果，再向你汇报。每台电脑按需开启。
+
+![Claude Code 修好博客的一个问题，处理下一个时在对话里请求批准一条命令](docs/screenshots/agents.png)
+
+**在编辑器里使用 Hob。** Zed、JetBrains、T3 Code 等支持 ACP 的程序，可以直接和你的任意一个助手对话。在装有编辑器的电脑上用 npm 安装 Hob，运行一次 `hob login <你的 Hob 地址>`，再把 `hob acp` 添加为智能体。Zed 写在 `settings.json` 里：
+
+```json
+{ "agent_servers": { "Hob": { "command": "hob", "args": ["acp"] } } }
+```
 
 ### 持续运行的小应用
 
@@ -79,7 +100,6 @@
 ## 还有这些功能
 
 - **你自己的电脑**：在 macOS、Windows 或 Linux 上运行一条命令即可接入，助手可以使用那台电脑上的文件和程序，无需开放端口。
-- **编程助手**：可以把任务交给自己电脑上的 Claude Code、Codex、Antigravity CLI 或 pi，每台电脑按需开启。
 - **技能与记忆**：行之有效的做法可以沉淀为技能重复使用。记忆默认存在本机，也可以接入 Kioku 或 [Lore](https://github.com/FFatTiger/lore)。
 - **该找你时再找你**：按你关心的主题生成每日动态，提供可供挑选的灵感，助手也会主动跟进有下文的事。这些功能都可以按需关闭。
 - **知识库**：集中整理文件供助手检索，回答中的引用可以跳回原文。
@@ -88,7 +108,7 @@
 - **联网搜索与图像生成**：支持十余家搜索服务商，并支持通过 OpenAI 兼容接口生成图片。
 - **多人共用**：一台服务器支持多人使用，各自拥有独立的账号、数据和容器，支持邮箱、第三方账号或 OIDC 登录。部署方式见 [deploy/server](deploy/server)。
 - **远程访问**：可通过 Tailscale 或自己的反向代理从外网访问 Hob。默认关闭。
-- **自动化与集成**：支持[入站 Webhook](docs/webhooks.zh-CN.md)、`hob` 命令行工具，以及面向 Zed、JetBrains 等编辑器的 `hob acp`。
+- **自动化与集成**：支持[入站 Webhook](docs/webhooks.zh-CN.md)和 `hob` 命令行工具。
 - **用量统计**：按模型、助手和后台功能统计请求次数、token 和估算费用。
 
 ## 快速开始

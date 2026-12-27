@@ -1,7 +1,7 @@
 // 演示数据：官网截图用的一套（?mock=1&scene=readme-site-*）。几个助手、几件日常的事，中英文各一份。
 import type { Approval, AssistantSummary, CardRecord, Delegation, GroupItem, GroupSummary, Item, Job, Routine } from "../../shared/types.ts";
 
-export const SITE_SCENES = ["readme-site-chat", "readme-site-live", "readme-site-desktop", "readme-site-home", "readme-site-cards", "readme-site-phone"] as const;
+export const SITE_SCENES = ["readme-site-chat", "readme-site-live", "readme-site-desktop", "readme-site-home", "readme-site-cards", "readme-site-phone", "readme-site-channels", "readme-site-agent"] as const;
 
 type SiteDb = {
   assistants: AssistantSummary[]; groups: GroupSummary[]; groupItems: Record<string, GroupItem[]>; items: Record<string, Item[]>;
@@ -18,11 +18,13 @@ export function applySiteDemo(scene: string, db: SiteDb, L: (zh: string, en: str
     ["house", L("家务", "Household"), L("缴费、维修和提醒", "Bills, repairs, reminders"), "f-photo1:orange", L("净水器滤芯已下单，周四送到。", "Water filter ordered. It arrives Thursday."), at(1, 18, 20), false],
   ];
   const base = db.assistants.find((a) => a.id === "hob")!, apps = db.items.hob!;
+  const agentJobs = Object.values(db.jobs).filter((job) => job.agent), agentAsk = db.approvals["ap-agent"];
   db.assistants.splice(0, db.assistants.length, ...cast.map(([id, name, duty, sprite, text, when, pinned]): AssistantSummary => ({
     ...base, id, name, duty, sprite: sprite as AssistantSummary["sprite"], primary: id === "hob", pinned, hidden: false, notify: true, last: { text, at: when }, unread: id === "travel" ? 1 : 0, busy: false, activity: null, todos: undefined,
     suggestions: { hob: undefined, page: [L("把标题改得更具体一些", "Make the headline more specific")], travel: [L("降到 ¥1,200 以下时告诉我", "Tell me when it drops below $170")], bird: [L("第二款有哪些常见问题？", "What do owners complain about most?")] }[id],
   })));
-  db.groups.length = 0;
+  // 「渠道」那张图里有两个群也接着机器人，别的场景只有助手
+  db.groups.splice(0, db.groups.length, ...(scene === "readme-site-channels" ? ([["g-launch", L("新品发布", "Product launch")], ["g-trip", L("周末露营", "Camping weekend")]] as const).map(([id, name]): GroupSummary => ({ id, name, purpose: name, ownerId: "hob", members: ["hob", "page"], createdAt: at(9, 10), unread: 0, busy: [] })) : []));
   for (const map of [db.groupItems, db.items, db.jobs, db.approvals, db.delegations]) for (const key of Object.keys(map)) delete map[key];
 
   const job = (id: string, assistantId: string, title: string, minutes: number, patch: Partial<Job>): Job => (db.jobs[id] = {
@@ -113,6 +115,15 @@ export function applySiteDemo(scene: string, db: SiteDb, L: (zh: string, en: str
       { kind: "card", id: "c-2", at: ago(3), cardId: "c-places" },
       { kind: "question", id: "c-3", at: ago(1), approvalId: "ap-dinner" },
     ];
+  }
+  // 任务交给电脑上的编程助手：对话和任务用 mock.ts 里「job-agent-ask」那一份
+  if (scene === "readme-site-agent") {
+    for (const id of Object.keys(db.jobs)) delete db.jobs[id];
+    delete db.approvals["ap-reply"];
+    for (const job of agentJobs) db.jobs[job.id] = job;
+    if (agentAsk) db.approvals[agentAsk.id] = agentAsk;
+    db.items.hob = apps;
+    db.assistants[0]!.last = { text: L("Claude Code 要运行一条命令，等你确认。", "Claude Code wants to run a command and is waiting for you."), at: ago(1) };
   }
   // 录屏里主助手先什么都没做，用户说了以后任务和确认才出现（mock.ts 的 playSiteJob）
   if (scene === "readme-site-live") {

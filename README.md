@@ -18,7 +18,7 @@ works on websites and on your own computers, and asks you before anything import
 
 ![Hob is asked to compare three photography quotes: a job reads the emails, the answer comes back with a table, and Hob asks before sending the reply](docs/screenshots/en/assistant.webp)
 
-Use [Hob Cloud](https://app.hob-bot.com), or run Hob free on your own computer or server with your own model API keys. The interface is in English and Chinese.
+Use [Hob Cloud](https://app.hob-bot.com), or run Hob free on your own computer or server with your own model API keys. Talk to it in the browser, on your phone, in chat apps such as Telegram and Slack, or from your code editor. The interface is in English and Chinese.
 
 ## Things you can hand over
 
@@ -29,6 +29,7 @@ Use [Hob Cloud](https://app.hob-bot.com), or run Hob free on your own computer o
 | "Tell me when flights to Lisbon drop below $400" | Checks the price on a schedule and stays quiet until something changes. |
 | "Write a weekly report from this week's meeting notes" | Drafts it the way you usually write. Just say what to change. |
 | "Which of these three projectors works in daylight?" | Reads specs and owner reviews, then answers with its sources. |
+| "Have Claude Code fix the failing test in my blog repo" | Runs Claude Code on your computer, checks the result and tells you what changed. |
 | "Make a sign-up page that collects names and headcount" | Builds it, runs it and gives you a link to share. |
 
 ## What it's like to use
@@ -53,15 +54,35 @@ Home shows what waits for your answer, what is running, today's schedule and you
 
 ### It finds you on your phone
 
-Add Hob to your home screen for a morning brief, a notification when it needs you, and the same conversations as on your computer. You can also talk to it from Telegram, Discord, Slack, WhatsApp, LINE, Messenger, WeChat and Feishu.
+Add Hob to your home screen for a morning brief, a notification when it needs you, and the same conversations as on your computer.
 
 ![Hob on a phone: home, a morning brief, and a reply waiting for approval](docs/screenshots/en/mobile.png)
+
+### Talk to it in the chat apps you already use
+
+Connect a bot on Telegram, Slack, WhatsApp, Discord, LINE, Messenger, WeChat or Feishu. It is the same conversation as on the web, with the same memory, rules and jobs, so you can start something on the train and finish it at your desk. Questions and approvals can be answered in the chat, tables and charts arrive as pictures, and each assistant or group can have a bot of its own. To set one up, tell Hob which app you want and follow the card it sends. WhatsApp, LINE and Messenger need Hob to have a public HTTPS address.
+
+![Channel settings: Telegram, Slack, WhatsApp, Discord, LINE, Messenger, WeChat and Feishu bots, each connected to an assistant or a group](docs/screenshots/en/channels.png)
 
 ### Different assistants for different work
 
 Give writing, travel or budgeting to assistants of their own, each with its own duties, rules, skills, memory and schedules. They hand work to one another. Put several in a group for a larger project, and they split it into topics and to-dos.
 
 ![A group topic where three assistants work on one project, with a question, job cards and to-do progress](docs/screenshots/en/chat.png)
+
+### Works with your coding agents and your editor
+
+Hob supports the [Agent Client Protocol (ACP)](https://agentclientprotocol.com) both ways.
+
+**Hob puts coding agents to work.** Say "ask Claude Code to fix it", and Claude Code, Codex, Antigravity CLI or pi does the job in the project folder on your Mac or Linux computer, with your own account there. You can name the model. Every step shows in Hob, where you can add to the job, stop it, or approve commands one by one if you want to. Hob checks the result before it reports back. You switch each agent on per computer.
+
+![Claude Code fixed one issue in the blog and asks in the chat before running a command for the next](docs/screenshots/en/agents.png)
+
+**Your editor talks to Hob.** Zed, JetBrains IDEs, T3 Code and other ACP clients can open a chat with any of your assistants. On the computer with the editor, install Hob from npm, run `hob login <your Hob address>` once, then add `hob acp` as an agent. In Zed's `settings.json`:
+
+```json
+{ "agent_servers": { "Hob": { "command": "hob", "args": ["acp"] } } }
+```
 
 ### Small apps that stay up
 
@@ -78,7 +99,6 @@ More than 300 plugins connect Gmail, Slack, Notion, Google Calendar, GitHub, Str
 ## Also included
 
 - **Your own computers**: connect macOS, Windows or Linux with one command, and assistants can use the files and programs there. No port has to be opened.
-- **Coding agents**: hand a job to Claude Code, Codex, Antigravity CLI or pi on your own machine. You switch each one on per computer.
 - **Skills and memory**: an approach that worked can be saved as a skill and reused. Memory stays on your machine, or in Kioku or [Lore](https://github.com/FFatTiger/lore).
 - **Comes to you when it matters**: a daily feed on what you care about, ideas to pick from, and assistants that follow up on their own. Each can be switched off.
 - **Knowledge base**: keep files together, let assistants search them, and follow citations back to the source.
@@ -87,7 +107,7 @@ More than 300 plugins connect Gmail, Slack, Notion, Google Calendar, GitHub, Str
 - **Web search and images**: a dozen search providers, and image generation through an OpenAI-compatible API.
 - **Several people**: accounts, data and containers of their own on one server, with email, third-party sign-in or OIDC. See [deploy/server](deploy/server).
 - **Remote access**: reach Hob from anywhere through Tailscale or your own reverse proxy. Off by default.
-- **For automation**: [webhooks](docs/webhooks.md), the `hob` command line, and `hob acp` for editors such as Zed and JetBrains.
+- **For automation**: [webhooks](docs/webhooks.md) and the `hob` command line.
 - **Usage**: requests, tokens and estimated cost by model, assistant and background feature.
 
 ## Quick start

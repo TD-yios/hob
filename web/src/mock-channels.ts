@@ -170,6 +170,12 @@ export function mockChannels({ db, emit, L, scene }: {
     { kind: "user", id: "cv-4", at: minutesAgo(6), text: L("好", "OK"), via: "weixin" },
     { kind: "assistant", id: "cv-5", at: minutesAgo(5), text: L("收到", "Got it"), via: "weixin" },
   ];
+  // README 那张图：八个平台都接好，每个接一个助手或群，两种语言各自把当地常用的排在前面
+  if (scene === "readme-site-channels") {
+    const nodes: [OwnerNodeRef, string][] = [...db.assistants.map((item): [OwnerNodeRef, string] => [{ kind: "assistant", assistantId: item.id }, item.name]), ...db.groups.map((item): [OwnerNodeRef, string] => [{ kind: "group", groupId: item.id }, item.name])];
+    const order = L("weixin feishu telegram discord slack whatsapp line messenger", "telegram slack whatsapp discord line messenger weixin feishu").split(" ");
+    lines.splice(0, lines.length, ...order.map((platform, i): ChannelLineView => ({ ...lines.find((line) => line.platform === platform)!, waiting: undefined, botName: i ? `Hob ${nodes[i]![1]}` : L("Hob", "@sam_hob_bot"), node: nodes[i]![0], status: { state: "online" } })));
+  }
   if (scene.startsWith("channels-")) {
     badges(false);
     if (scene === "channels-via") db.items.planner = said;
