@@ -129,4 +129,26 @@ export function siteDesktopFrame(elapsed: number): { done: number; x: number; y:
   const ms = Math.max(0, elapsed), row = Math.min(7, 2 + Math.floor(ms / 2200)), clicked = ms % 2200 > 1100 && row < 7;
   return { done: Math.min(7, row + (clicked ? 1 : 0)), x: 1104, y: 338 + row * 56, at: row * 2 + (clicked ? 1 : 0), click: clicked };
 }
+export function siteDesktopBills(zh: boolean) {
+  const L = (a: string, b: string) => (zh ? a : b);
+  return {
+    tabTitle: L("我的账单 · 晴川电力", "Billing · Clearwater Power"),
+    address: L("my.qingchuan-power.example/bills", "my.clearwater.example/billing"),
+    brand: L("晴川电力", "Clearwater Power"),
+    navUsage: L("用电", "Usage"),
+    navBilling: L("账单", "Billing"),
+    navPayments: L("缴费", "Payments"),
+    navAccount: L("我的账户", "My account"),
+    heading: L("2026 年账单", "2026 bills"),
+    note: L("每月 3 日出上月账单", "A new bill is posted on the 3rd of each month"),
+    colMonth: L("月份", "Month"),
+    colUsage: L("用电量", "Usage"),
+    colAmount: L("金额", "Amount"),
+    downloaded: L("已下载", "Downloaded"),
+    downloadPdf: L("下载 PDF", "Download PDF"),
+    months: zh ? ["11 月", "10 月", "9 月", "8 月", "7 月", "6 月", "5 月", "4 月"] : ["November", "October", "September", "August", "July", "June", "May", "April"],
+    usage: [312, 286, 274, 401, 438, 335, 268, 251],
+    price: zh ? ["¥168.50", "¥154.40", "¥148.00", "¥216.50", "¥236.50", "¥180.90", "¥144.70", "¥135.50"] : ["$56.17", "$51.47", "$49.33", "$72.17", "$78.83", "$60.30", "$48.23", "$45.17"],
+  };
+}
 export const isSiteDesktop = () => new URLSearchParams(globalThis.location?.search ?? "").get("scene") === "readme-site-desktop";
