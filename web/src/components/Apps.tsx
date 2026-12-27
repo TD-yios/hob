@@ -3,7 +3,7 @@
 import { Fragment, memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { APP_ICON_PRESETS, APP_ICON_PRESET_NAMES, APP_ICON_TINTS, APP_ICON_TINT_IDS, DEFAULT_APP_ICON, appIconTint } from "../../../shared/app-icons.ts";
-import { t, currentLocale } from "../../../shared/i18n.ts";
+import { t, tIn, currentLocale } from "../../../shared/i18n.ts";
 import type { AppAccess, AppConfigFieldView, AppStats, AppStatus, AppSummary, AppUpdate, GroupSummary, PluginSourceView } from "../../../shared/types.ts";
 import { appAddress, canEmbed } from "../app-url.ts";
 import { copyText } from "../clipboard.ts";
@@ -619,7 +619,7 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
             </button>
           ) : app.web && running && !off ? (
             <a className="hob-btn app-open-go" href={app.url} target="_blank" rel="noreferrer">
-              <Icon name="out" size={15} />{narrow ? null : <span>{t("打开")}</span>}
+              <Icon name="out" size={15} />{narrow ? null : <span>{tIn("应用", "打开")}</span>}
             </a>
           ) : null}
           <button

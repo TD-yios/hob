@@ -151,7 +151,7 @@ describe("505 T8 防误操作与失败恢复", () => {
 
   it("H05: 手机缩略图直达全屏只看，桌面点缩略图展开侧栏（不再渲染灰框打断提示条）", async () => {
     const { context, page } = await openPage(
-      `${base}/?mock=1&scene=readme-desktop&desktop=ready&lang=zh-CN`,
+      `${base}/?mock=1&scene=readme-site-desktop&desktop=ready&lang=zh-CN`,
       { viewport: { width: 390, height: 844 }, locale: "zh-CN", isMobile: true, hasTouch: true },
     );
     try {
@@ -173,7 +173,7 @@ describe("505 T8 防误操作与失败恢复", () => {
       const desktopCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
       const desktopPage = await desktopCtx.newPage();
       await desktopPage.addInitScript(() => localStorage.setItem("hob.push-prompt-dismissed", "1"));
-      await desktopPage.goto(`${base}/?mock=1&scene=readme-desktop&desktop=ready&lang=zh-CN`, { waitUntil: "load" });
+      await desktopPage.goto(`${base}/?mock=1&scene=readme-site-desktop&desktop=ready&lang=zh-CN`, { waitUntil: "load" });
       await desktopPage.locator(".now-screen").waitFor();
       expect(await desktopPage.locator(".now-hit").getAttribute("aria-label")).toBe("在侧栏展开");
       await desktopPage.locator(".now-hit").click();

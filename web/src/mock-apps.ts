@@ -132,7 +132,7 @@ export function demoComputerApps(at: When, L: Say = (zh) => zh): AppSummary[] {
 /** 演示应用：带网页的（一个公开、一个凭访问密钥），和只在后台跑的（运行中、已停止、出错各一个）。
  * 多话题场景另加一个在话题里建的（票 333：右栏按会话分）；「照片去重」是偶尔用一次的，不随 Hob 启动。 */
 export function demoApps(at: When, ago: Ago, scene = "", L: Say = (zh) => zh): AppSummary[] {
-  const idleDay = scene === "home-idle-day";
+  const idleDay = scene === "home-idle-day" || scene.startsWith("readme-site-"); // 名字也要英文的场景
   const I = (zh: string, en: string) => (idleDay ? L(zh, en) : zh);
   return [
     { id: "daka", name: L("每日打卡", "Daily check-in"), summary: L("三件每天做的事，点一下记今天，月底看格子。", "Three things a day: tap to mark today, see the month as a grid."), assistantId: "hob", status: "running", since: at(3, 21, 40), autostart: true, web: { access: "private" }, url: `${MOCK_APPS_BASE}/daka/`, visitsToday: 4, icon: { kind: "image", url: "mock/app-icons/daka.svg" } },
