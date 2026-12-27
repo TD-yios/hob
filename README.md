@@ -4,8 +4,8 @@
 
 # Hob Bot
 
-**Leave it to Hob.** A team of AI assistants that finishes the job. It reads your email, does the research,<br>
-works on websites and on your own computers, and asks you before anything important.
+**Leave it to Hob.** Your 24/7 team of AI assistants.<br>
+Hand off email, research, websites and code, and get the finished work back.
 
 [![npm version](https://img.shields.io/npm/v/hob-bot?color=e8590c)](https://www.npmjs.com/package/hob-bot)
 [![Docker image](https://img.shields.io/badge/docker-ghcr.io%2Fhob--bot%2Fhob-2496ed)](https://github.com/hob-bot/hob-bot/pkgs/container/hob)
