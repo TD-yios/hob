@@ -1911,7 +1911,7 @@ export class RouterManager {
       }
       state.turnAnswered = false;
     }
-    // 一轮结束：有副作用的调用里没办成、后来也没办成的，各留一行提示
+    // 一轮结束：有副作用的调用里没办成、后来也没办成，助手又没有收尾回复的，各留一行提示
     if (event.type === "agent_end") {
       void this.flushTurnFailures(state).catch((error) => console.error("写失败提示失败：", error));
       if (!state.place.groupId) setTimeout(() => this.syncSessionHead(assistantId, state.place), 0);
@@ -2073,7 +2073,11 @@ export class RouterManager {
       if (text) {
         state.turnSilent = saysNoReply(text);
         const shown = stripNoReply(text);
-        if (shown && !state.turnSilent) state.turnLastText = replyPlainText(shown);
+        if (shown && !state.turnSilent) {
+          state.turnLastText = replyPlainText(shown);
+          // 助手看过失败的结果才写的收尾回复：没办成的由它自己说，步骤里也看得到，不再另起一行
+          if (event.message.stopReason === "stop") state.turnCalls = undefined;
+        }
       }
       if (!state.place.groupId && state.memoryTurn && !state.memoryTurn.skip) {
         if (event.message.stopReason === "error" || event.message.stopReason === "aborted") {
@@ -2192,7 +2196,7 @@ export class RouterManager {
   }
 
   /**
-   * 这一轮里有副作用、又没办成的调用：一个工具一行（同一个对象失败多次也只留一行）。
+   * 这一轮里有副作用、又没办成，助手后来也没再开口的调用：一个工具一行（同一个对象失败多次也只留一行）。
    * 工具报错的原文是写给模型的（怎么改、下一步做什么），不给用户看；原因由助手在回复里说。
    */
   private async flushTurnFailures(state: RouterState): Promise<void> {

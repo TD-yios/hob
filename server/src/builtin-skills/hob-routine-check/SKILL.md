@@ -3,7 +3,7 @@ name: hob-routine-check
 description: 给定时任务写检查脚本（create_routine、update_routine 的 check）之前读：输出怎么处理、怎么记住上次看到哪里、脚本里怎么调你的工具、存之前怎么验。
 metadata:
   title: 写检查脚本
-  checked: 2026-12-27 08:57
+  checked: 2026-12-27 15:20
   sources: server/src/router-tools.ts server/src/routines.ts server/src/script-tools.ts
 ---
 
@@ -15,7 +15,7 @@ metadata:
 
 - 没有输出：这次什么都不做。
 - 有输出：then 为 notify，把输出原样发到对话提醒用户，不叫醒你，任务内容不会执行；then 为 job，把输出和任务内容一起交给你处理。要看了输出再判断、再动手的，填 job。
-- 非零退出算检查失败。
+- 非零退出算检查失败。到执行时间第一次失败会隔 30 秒自动再跑一次，还失败才算：对话里只提示用户检查未成功，报错原文记进你的会话。
 - 每次有输出都会这样处理一次，不看上一次的处理完没有：同一件事连着输出几次，就会处理几次。只该处理一次的，在状态文件里记下已经输出过的，下次跳过。
 
 ## 记住上次看到哪里

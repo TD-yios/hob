@@ -84,6 +84,7 @@ describe("定时任务：具体时间点和一次就停", () => {
 
   it("once 加检查：没变化、检查失败都不停，第一次有输出（notify）才停", async () => {
     const hob = makeHob();
+    hob.runtime.routines.checkRetryMs = 10;
     try {
       const routine = hob.runtime.routines.create({ assistantId: "hob", name: "盯新文件", instruction: "看看新文件", schedules: ["*/10 * * * *"], once: true, check: { script: "true", then: "notify" } });
       await hob.runtime.routines.fire(routine.id);

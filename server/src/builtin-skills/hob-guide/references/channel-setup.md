@@ -46,7 +46,7 @@
 3. 在 **OAuth & Permissions** 点 **Install to Workspace** 安装到工作区，复制 **Bot User OAuth Token**（`xoxb-` 开头）。
 4. 把两个令牌填到 Hob 里保存；在 Slack 侧栏 Apps 中打开机器人，私聊发送配对码。
 
-- 私聊和频道里都支持用话题串（`thread_ts`）对应 Hob 话题；频道里 `@机器人` 它才理，而且只理你。
+- 私聊和频道里都支持用话题串对应 Hob 话题；频道里 `@机器人` 它才理，而且只理你。
 - 表格用 Slack 原生表格块显示，卡片表单点按钮后弹出 Slack 弹窗（支持输入、单选、多选、开关、日期和时间），回复在话题串里支持流式边写边显示。
 - 斜杠命令在应用清单里预置为 `/hob-help`、`/hob-status`、`/hob-model` 等（避免与 Slack 内置命令冲突）。Slack 不允许在话题串里发斜杠命令，要在外面的输入框里发；在话题串里用按钮和选单。
 - 连不上 Slack 的网络要在「设置 → 通用设置」里填代理。
@@ -75,7 +75,7 @@
 走官方 WhatsApp Business Cloud API，需要公网 HTTPS 回调地址（不使用非官方扫码库）。
 
 1. 在 [Meta for Developers](https://developers.facebook.com/apps) 创建或选择应用，添加 **WhatsApp** 产品，并在 **API Setup** 复制 **Phone number ID**。
-2. 在 **Business Settings → Users → System Users** 创建 System User，授予 WhatsApp 资产权限并生成长期 **System User access token**；在 **应用设置 → 基本设置** 复制 **App Secret**。
+2. 在 **Business Settings → Users → System Users** 创建 System User，授予 WhatsApp 资产权限并生成长期 **System User access token**；在 Meta 后台该应用的 **App settings → Basic** 复制 **App Secret**。
 3. 把三项填入 Hob 保存。没有公网 HTTPS 地址时，先在「设置 → 渠道」填写「Hob 的网址」。
 4. 复制线路页显示的 Callback URL 和 Webhook 验证令牌，在 Meta 的 **WhatsApp → Configuration → Webhook** 中填写并订阅 `messages`。
 5. 在 WhatsApp 中向该号码发送 Hob 显示的配对码。
@@ -102,7 +102,7 @@
 走官方 Messenger Platform Send API，需要公网 HTTPS 回调地址。
 
 1. 在 [Meta for Developers](https://developers.facebook.com/apps) 创建或选择应用，添加 **Messenger** 产品，并将 Page 连接到应用。
-2. 在 **Messenger → Settings** 为该 Page 生成 **Page access token**；在 **应用设置 → 基本设置** 复制 **App Secret**。
+2. 在 **Messenger → Settings** 为该 Page 生成 **Page access token**；在 Meta 后台该应用的 **App settings → Basic** 复制 **App Secret**。
 3. 把两项填入 Hob 并保存。没有公网 HTTPS 地址时，先在「设置 → 渠道」填写「Hob 的网址」。
 4. 复制线路页显示的 Callback URL 和验证令牌，在 Meta 的 **Webhooks** 中为该 Page 填写并订阅 `messages` 和 `messaging_postbacks`。
 5. 在 Messenger 中向该 Page 发送 Hob 显示的配对码。

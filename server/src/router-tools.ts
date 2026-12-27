@@ -348,7 +348,7 @@ export function buildRouterTools(
   const trialFact = async (routine: Routine): Promise<string> => {
     if (!routine.check) return "";
     const result = await routines.trial(routine);
-    if (result.outcome === "failed") return `\n检查脚本试跑失败：${result.reason}。到执行时间也会这样失败。脚本按 bash 执行，用别的语言写的，要在脚本里调用解释器，比如 python3 - <<'EOF' … EOF；要用的文件还没写好的，写好后再用 update_routine 改一次脚本，会再试跑。${routineCheckSkillHint()}`;
+    if (result.outcome === "failed") return `\n检查脚本试跑失败：${result.reason}${result.detail ? `\n${result.detail}\n` : "。"}到执行时间也会这样失败。脚本按 bash 执行，用别的语言写的，要在脚本里调用解释器，比如 python3 - <<'EOF' … EOF；要用的文件还没写好的，写好后再用 update_routine 改一次脚本，会再试跑。${routineCheckSkillHint()}`;
     if (result.outcome === "hit") return `\n检查脚本试跑有输出（第一次跑应该只记下现状、不输出）：${result.output}\n${routineCheckSkillHint()}`;
     return "\n检查脚本试跑通过，已记下现状。";
   };

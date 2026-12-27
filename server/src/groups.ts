@@ -40,6 +40,7 @@ import type { Destination } from "./channels/store.ts";
 import { CWD_IMMUTABLE, isWorkspaceCwdChanged, normalizeWorkspaceCwdInput, topicCwdLockedByGroup, validateWorkspaceCwd } from "./workspace.ts";
 import { publicCardRecord } from "./cards.ts";
 import { groupNodeOf, lockedByParent, nodeOf, resolveCwd, resolveReplyMode } from "./ownership.ts";
+import { sanitizeErrorSummary } from "./text.ts";
 
 /** 一条用户消息引出的助手回合上限：挡来回 @ 的死循环，不是限制正常协作。 */
 export const MAX_WAVE_TURNS = 20;
@@ -1336,7 +1337,7 @@ export class GroupManager {
       if (reviewing && !wave.skipHandoverOwnerNotify && assistantId !== group.ownerId && !outcome?.error && (!turn.silent || turn.lastId)) wave.handoverReviewEpoch = epoch;
     } catch (error) {
       // 中途出错：已经写好的那几段照常留着（和单聊一致），再写失败原因
-      const message = error instanceof Error ? error.message : String(error);
+      const message = sanitizeErrorSummary(error, { fallback: t("操作失败，请稍后重试。") });
       const failure = t("回复失败：{error}。@{name} 发送一条消息即可重试。", { error: message, name: this.nameOf(assistantId) });
       this.note(gid, assistantId, failure, "info");
       this.runtime.channels.outbox.text(groupNodeOf(group), failure, this.replyTo(gid, assistantId));
