@@ -14,6 +14,7 @@ import { ScriptToolCredentials } from "./script-tools.ts";
 import { setLocale, type Locale } from "../../shared/i18n.ts";
 import "./i18n/en/index.ts";
 import type { Bus } from "./bus.ts";
+import { EventLog } from "./event-log.ts";
 import { DesktopService } from "./desktop.ts";
 import { createMemoryManager, type MemoryManager } from "./memory/registry.ts";
 import { KnowledgeStore } from "./knowledge.ts";
@@ -99,6 +100,8 @@ export interface HobRuntime {
   config: HobConfig;
   store: Store;
   bus: Bus;
+  /** 推给客户端的事件，带补发 */
+  events: EventLog;
   knowledge: KnowledgeStore;
   /** 本机生成的头像角色（avatars/<系列 id>/）和它们的登记表 */
   avatars: AvatarStore;
@@ -351,6 +354,7 @@ export function createRuntime(options: CreateRuntimeOptions): HobRuntime {
     config: options.config,
     store,
     bus,
+    events: new EventLog(bus),
     avatars,
     faces,
     avatarSeries,

@@ -1957,12 +1957,15 @@ async function loadBootstrap(reconnect = false) {
             emitConnection("open");
             reportVisibility({ force: true });
           },
-          onReconnect: () => {
+          onReconnect: (missed) => {
             set({ offline: null });
             emitConnection("reconnect");
             // 旧连接断开时服务端已把这页记成不可见，重连后强制再报一次，否则开着页面也会收到推送
             reportVisibility({ force: true });
-            void loadBootstrap(true);
+            if (!missed) return void loadBootstrap(true);
+            // 漏掉的都补来了；任务过程不补，开着的那一页自己重新取
+            const top = state.panelStack.at(-1);
+            if (top?.kind === "job" && missed.jobs.includes(top.id)) void loadTranscript(top.id);
           },
           onDown: (reason) => {
             set({ offline: reason });
@@ -1972,6 +1975,7 @@ async function loadBootstrap(reconnect = false) {
           },
         },
         CLIENT_ID,
+        boot.cursor,
       );
       watchVisibility();
     }

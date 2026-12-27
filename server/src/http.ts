@@ -20,7 +20,6 @@ import type {
   BackupSettings,
   ClaudeCodeSettings,
   Assistant,
-  HobEvent,
   ImageKeyView,
   AnswerApprovalBody,
   CardActionRequest,
@@ -116,7 +115,7 @@ import { sessionToken, validCookie } from "./auth/cookie.ts";
 import { isOpenSingleAuthPath, singleAuthRoutes } from "./auth/single.ts";
 import { assertCodeHere, forwardedPrefix, requestOrigin } from "./apps.ts";
 import { webhookError } from "./webhooks.ts";
-import { redactDeep, redactWebhookSecrets } from "../../shared/redact.ts";
+import { redactWebhookSecrets } from "../../shared/redact.ts";
 import { replyPlainText } from "simple-intelligent-ui";
 import type { WebhookInput, WebhookPatch } from "../../shared/webhooks.ts";
 import { WEBHOOK_MAX_BODY_BYTES, WEBHOOK_PATH_PREFIX } from "../../shared/webhooks.ts";
@@ -424,7 +423,8 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
 
   app.get("/api/bootstrap", (c) => {
     const version = options.webDir ? readWebVersion(options.webDir) : undefined;
-    return c.json({ ...router.bootstrap(), ...(version ? { webVersion: version } : {}) });
+    const cursor = runtime.events.cursor();
+    return c.json({ ...router.bootstrap(), cursor, ...(version ? { webVersion: version } : {}) });
   });
 
   app.get("/api/history/search", async (c) => {
@@ -4148,8 +4148,8 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       if (shutdownSignal?.aborted) return;
       await stream.write(": ok\n\n");
       const detach = runtime.push.attachClient(clientId);
-      const unsubscribe = bus.subscribe((event: HobEvent) => {
-        void stream.writeSSE({ data: JSON.stringify(redactDeep(event)) }).catch(() => undefined);
+      const unsubscribe = runtime.events.attach(null, (data) => {
+        void stream.writeSSE({ data }).catch(() => undefined);
       });
       const heartbeat = setInterval(() => {
         // 改过密码以后，别的设备已经连着的也要断开

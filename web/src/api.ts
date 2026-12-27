@@ -54,6 +54,7 @@ import type {
   DesktopScreensView,
   DesktopView,
   DesktopTestResult,
+  EventSync,
   HobEvent,
   EmbeddingSettings,
   EmbeddingKeyView,
@@ -302,7 +303,8 @@ export interface EventHandlers {
   onEvent(ev: HobEvent): void;
   /** 第一次真正连上（不是开始连）：这之后拉的快照不会漏掉推送 */
   onOpen?(): void;
-  onReconnect(): void;
+  /** 断过又连上了。missed 是漏掉的已经补来了（jobs 是过程有变化的任务）；没有就是补不了，要整个重新拉 */
+  onReconnect(missed?: { jobs: string[] }): void;
   onDown(reason: string): void;
 }
 
@@ -682,7 +684,7 @@ export interface HobApi {
   unsubscribePush(endpoint: string): Promise<PushView>;
   testPush(endpoint?: string): Promise<{ sent: number; removed: number; error?: string }>;
   visibility(clientId: string, visible: boolean, target: string | null, opts?: { keepalive?: boolean }): Promise<void>;
-  events(handlers: EventHandlers, clientId?: string): () => void;
+  events(handlers: EventHandlers, clientId?: string, cursor?: string): () => void;
 }
 
 export const realApi: HobApi = {
@@ -1258,9 +1260,10 @@ export const realApi: HobApi = {
       ...json({ clientId, visible, target }),
       ...(opts?.keepalive ? { keepalive: true } : {}),
     }),
-  events: ({ onEvent, onOpen, onReconnect, onDown }, clientId) => {
-    const query = clientId ? `?clientId=${encodeURIComponent(clientId)}` : "";
-    const url = wsUrl(`api/events/ws${query}`);
+  events: ({ onEvent, onOpen, onReconnect, onDown }, clientId, cursor = "") => {
+    const query = `?clientId=${encodeURIComponent(clientId ?? "")}`;
+    let epoch = "";
+    let syncTimer: ReturnType<typeof setTimeout> | undefined;
     let closed = false;
     let wasDown = false;
     let opened = false;
@@ -1270,20 +1273,27 @@ export const realApi: HobApi = {
     let useSse = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const connected = () => {
+    // missed：断开这段时间漏掉的事件，服务端补来的；没有就是补不了，要整个重新拉
+    const connected = (missed?: EventSync) => {
+      clearTimeout(syncTimer);
       const first = !opened;
       opened = true;
       delay = 1000;
+      for (const event of missed?.events ?? []) onEvent(event);
       if (wasDown) {
         wasDown = false;
-        onReconnect();
+        onReconnect(missed && { jobs: missed.jobs ?? [] });
       } else if (first) onOpen?.();
     };
 
     const deliver = (data: unknown) => {
       if (typeof data !== "string") return;
       try {
-        onEvent(JSON.parse(data) as HobEvent);
+        const { seq, ...event } = JSON.parse(data) as (HobEvent | EventSync) & { seq?: number };
+        if (event.type === "synced") epoch = event.epoch;
+        if (seq !== undefined) cursor = `${epoch}.${seq}`;
+        if (event.type === "synced") connected(event.replayed ? event as EventSync : undefined);
+        else onEvent(event);
       } catch {
         /* 坏事件丢弃，不影响其他事件 */
       }
@@ -1324,10 +1334,13 @@ export const realApi: HobApi = {
 
     const connect = () => {
       if (closed) return;
-      const ws = new WebSocket(url);
+      const ws = new WebSocket(wsUrl(`api/events/ws${query}&since=${cursor}`));
+      let open = false;
       socket = ws;
+      // 连上后服务端先补漏掉的，补完才算接上；服务端退回了不会补的旧版本就按没补上算
       ws.onopen = () => {
-        if (!closed && socket === ws) connected();
+        open = true;
+        syncTimer = setTimeout(() => { if (!closed && socket === ws) connected(); }, 2000);
       };
       ws.onmessage = (e) => {
         if (!closed && socket === ws) deliver(e.data);
@@ -1335,7 +1348,8 @@ export const realApi: HobApi = {
       ws.onclose = () => {
         if (closed || socket !== ws) return;
         socket = null;
-        if (!opened) {
+        clearTimeout(syncTimer);
+        if (!opened && !open) {
           connectSse();
           return;
         }
@@ -1353,13 +1367,18 @@ export const realApi: HobApi = {
       if (useSse) connectSse();
       else connect();
     };
+    // 手机上切回来时可能正等着十几秒后的下一次重试，不等了
+    const onVisible = () => { if (document.visibilityState === "visible") onOnline(); };
     globalThis.addEventListener?.("online", onOnline);
+    globalThis.document?.addEventListener?.("visibilitychange", onVisible);
     connect();
 
     return () => {
       closed = true;
       clearTimeout(timer);
+      clearTimeout(syncTimer);
       globalThis.removeEventListener?.("online", onOnline);
+      globalThis.document?.removeEventListener?.("visibilitychange", onVisible);
       const current = socket;
       socket = null;
       current?.close();

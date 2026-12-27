@@ -3082,6 +3082,23 @@ export interface Bootstrap {
   webVersion?: string;
   /** 动态未读数（侧栏/标签栏红点用，启动时不拉全量动态列表） */
   feedUnreadCount?: number;
+  /** 这份数据取到事件的哪里（`<epoch>.<seq>`）：连实时事件时带上，之后的变化从这里接着补 */
+  cursor?: string;
+}
+
+/**
+ * 实时连接带了 `since` 时收到的第一条：断开这段时间漏掉的事件，按先后排好。
+ * `replayed` 是 false 时补不全（隔太久、服务重启过、第一次连），要重新取快照。
+ */
+export interface EventSync {
+  type: "synced";
+  epoch: string;
+  /** 之后每条事件也带 `seq`；游标是 `<epoch>.<最后收到的 seq>` */
+  seq: number;
+  replayed: boolean;
+  events?: HobEvent[];
+  /** 这段时间过程有变化的任务：`job_step` 不补，打开着的任务页重新取 */
+  jobs?: string[];
 }
 
 export type HobEvent =

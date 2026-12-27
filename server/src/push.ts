@@ -235,7 +235,9 @@ function isTransient(error: unknown, status: number | undefined): boolean {
 
 function describeFailure(error: unknown, status: number | undefined, reason: string): string {
   if (status) return t("推送服务拒绝（{status}{reason}）", { status, reason: reason ? ` ${reason}` : "" });
-  return t("无法连接推送服务（{reason}）", { reason: error instanceof Error ? error.message : String(error) });
+  // fetch 只说 "fetch failed"，真正的原因在 cause 里
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : "";
+  return t("无法连接推送服务（{reason}）", { reason: cause || (error instanceof Error ? error.message : String(error)) });
 }
 
 /** 判断本身出错时按还需要推处理：多推一条比漏掉一条糟得轻。 */
