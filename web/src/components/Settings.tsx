@@ -3682,7 +3682,9 @@ function ModelsHome({ view, providerNames = {} }: { view: ModelsView; providerNa
             </span>
           </div>
         </div>
-        <div className="note">{t("按现在的选择，最多等待约 {wait}；等待从 2 秒起翻倍，到单次最长等待为止。对方给 Retry-After 时按服务端规则处理；额度用完、密钥失效、参数不对和内容被拒绝等错误不会重试。", { wait: retryWaitText(models.retry?.maxRetries ?? 5, models.retry?.maxAgentDelayMs ?? 30_000) })}</div>
+        <div className="note">{(models.retry?.maxRetries ?? 5) === 0
+          ? t("按现在的设置，不会自动重试。额度用完、密钥失效等错误也不会重试。")
+          : t("按现在的设置，最多等待约 {wait}。额度用完、密钥失效等错误不会重试。", { wait: retryWaitText(models.retry?.maxRetries ?? 5, models.retry?.maxAgentDelayMs ?? 30_000) })}</div>
       </Group>
 
       <Group>

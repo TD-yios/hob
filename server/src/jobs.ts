@@ -7,6 +7,7 @@ import { basename, dirname, extname, join, posix, resolve } from "node:path";
 import { userDb } from "./db.ts";
 import { SessionLog } from "./session-log.ts";
 import { SessionManager, type AgentSession } from "@earendil-works/pi-coding-agent";
+import { isRetryableAssistantError } from "@earendil-works/pi-ai";
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { commandSummary } from "../../shared/command.ts";
 import { t } from "../../shared/i18n.ts";
@@ -59,7 +60,7 @@ import { combinedSkills, recordSkillUse, usableAssistantSkills } from "./assista
 import { backgroundSettings } from "../../shared/background.ts";
 import { jobReopenNote, type EventDetails, type JobReopenKind } from "./router.ts";
 import type { HobRuntime } from "./runtime.ts";
-import { modelCallFailureText, retryFailureSuffix, sanitizeModelErrorMessage, showPath } from "./text.ts";
+import { modelCallFailureText, retryActivityLabel, retryFailureModelNote, retryFailureText, sanitizeModelErrorMessage, showPath } from "./text.ts";
 import { monthDayText, monthDayTimeText } from "./time.ts";
 import { SEDIMENT_PROMPT_HEAD, STEP_EVENT_LIMIT, JOB_REMINDER_LEAD, browserCommandLabel, browserToolLabel, contextPercentOf, deriveSteps, reminderStep, replyMs, textOfContent, toolStep, withOutput } from "./transcript.ts";
 import { registerAddPasskeyTool, registerAskTool, registerDesktopBrowserUiTool, registerDesktopScreenTool, registerFillNewPasswordTool, registerImageTool, registerLoginTool, registerReportTool, registerSave2faTool, registerSubmitAppReleaseTool } from "./worker-tools.ts";
@@ -181,6 +182,9 @@ interface WorkerState {
   turnErrorModel?: string;
   retryAttempts?: number;
   retryWaitedMs?: number;
+  retryTransient?: boolean;
+  /** 任务失败时给助手看的事实；与用户界面的 statusReason 分开。 */
+  modelFailureNote?: string;
   askedFollowUp: boolean;
   lastActivityAt: number;
   pausedMs: number;
@@ -262,13 +266,14 @@ export function sedimentHint(home: string, job: Job, skills: SkillName[] = usabl
 }
 
 /** 发给任务所属助手的结果事件。转交结束发给 Hob 的汇总用它不带提醒的那份（delegations.ts）。 */
-export function assistantJobResultEvent(home: string, job: Job, options: { prefix?: string; toolCount?: number; group?: Group; skills?: SkillName[]; sedimentHint?: boolean } = {}): string {
+export function assistantJobResultEvent(home: string, job: Job, options: { prefix?: string; toolCount?: number; group?: Group; skills?: SkillName[]; sedimentHint?: boolean; modelFailureNote?: string } = {}): string {
+  const eventJob = options.modelFailureNote ? { ...job, statusReason: options.modelFailureNote } : job;
   const skills = options.skills ?? combinedSkills(home, job.assistantId, options.group);
   const skillTitles = (job.skillsUsed ?? []).map((name) => skills.find((skill) => skill.name === name)?.title ?? name);
   const filesNote = job.files?.length ? `\n任务交来的文件：${job.files.join("、")}。` : "";
   // 设置里关掉「任务结束提示沉淀技能」就不再带这一句，任务本身照常结束
   const hint = options.sedimentHint === false ? undefined : sedimentHint(home, job, skills);
-  const text = jobResultEvent(job, options.prefix ?? jobResultHeader(job), skillTitles, options.toolCount ?? job.stats.reads + job.stats.commands + job.stats.edits, hint);
+  const text = jobResultEvent(eventJob, options.prefix ?? jobResultHeader(job), skillTitles, options.toolCount ?? job.stats.reads + job.stats.commands + job.stats.edits, hint);
   return `${text}${filesNote}`;
 }
 
@@ -1217,14 +1222,17 @@ export class JobManager {
         const reason = sanitizeModelErrorMessage(event.errorMessage, { providerId, knownSecrets });
         worker.retryAttempts = Math.max(worker.retryAttempts ?? 1, event.attempt + 1);
         worker.retryWaitedMs = (worker.retryWaitedMs ?? 0) + event.delayMs;
+        worker.retryTransient = true;
         worker.lastActivityAt = Date.now();
-        const delay = event.delayMs >= 60_000 ? t("{n} 分钟", { n: Math.round(event.delayMs / 60_000) }) : t("{n} 秒", { n: Math.max(1, Math.round(event.delayMs / 1000)) });
+        const line = retryActivityLabel(reason, event.delayMs, event.attempt + 1);
         const current = this.store.job(running.id);
         if (current) {
-          const line: ActivityLine = { at: new Date().toISOString(), verb: "说", text: t("模型服务暂时不可用：{reason}，{delay}后第 {attempt} 次重试", { reason, delay, attempt: event.attempt }) };
-          this.store.saveJob({ ...current, activity: [...current.activity, line].slice(-ACTIVITY_LIMIT) });
-          this.bus.emit({ type: "activity", jobId: running.id, line, stats: current.stats });
+          const next = { ...current, retrying: line };
+          this.store.saveJob(next);
+          worker.job = next;
+          this.bus.emit({ type: "job", job: next });
         }
+        this.emitJobContext(worker);
         return;
       }
       if (event.type === "compaction_start") {
@@ -1305,6 +1313,7 @@ export class JobManager {
         if (failed) {
           worker.retryAttempts ??= 1;
           worker.retryWaitedMs ??= 0;
+          worker.retryTransient ??= isRetryableAssistantError(event.message);
         }
         if (worker.job.agent) {
           worker.turnError = failed
@@ -1339,6 +1348,16 @@ export class JobManager {
       }
       if (event.type === "message_start" || event.type === "agent_start") {
         worker.lastActivityAt = Date.now();
+        if (event.type === "agent_start" && worker.job.retrying) {
+          const current = this.store.job(running.id);
+          if (current) {
+            const next = { ...current };
+            delete next.retrying;
+            this.store.saveJob(next);
+            worker.job = next;
+            this.bus.emit({ type: "job", job: next });
+          }
+        }
         if (event.type === "message_start" && event.message.role === "user") {
           // 补的那句被任务读到了：id 和 transcript 推导出来的一样，前端拿它换掉「等待读取」那行
           const text = textOfContent(event.message.content).trim();
@@ -1415,17 +1434,18 @@ export class JobManager {
     this.bus.emit({ type: "job_step", jobId, step: redactDeep(step) });
   }
 
-  /** 任务会话的上下文比例和压缩态：工具推进、压缩开始和结束时推给前端。 */
+  /** 任务会话的上下文、压缩态和重试态：工具推进、压缩或重试时推给前端。 */
   private emitJobContext(worker: WorkerState): void {
     this.bus.emit({ type: "job-context", jobId: worker.job.id, ...this.contextOfWorker(worker) });
   }
 
   /** 任务会话当前的上下文用量：会话开着才有；拿不到就不带字段，不显示假数字。 */
-  private contextOfWorker(worker: WorkerState): { contextPercent?: number; compacting?: boolean } {
+  private contextOfWorker(worker: WorkerState): { contextPercent?: number; compacting?: boolean; retrying?: string } {
     const contextPercent = contextPercentOf(worker.session?.getContextUsage());
     return {
       ...(contextPercent !== undefined ? { contextPercent } : {}),
       ...(worker.compacting ? { compacting: true } : {}),
+      ...(worker.job.retrying ? { retrying: worker.job.retrying } : {}),
     };
   }
 
@@ -1514,7 +1534,11 @@ export class JobManager {
       return;
     }
     if (worker.askedFollowUp) {
-      await this.finish(worker.job.id, worker.turnError ? "failed" : "stuck", undefined, worker.turnError ? `${modelCallFailureText(worker.turnError, worker.turnErrorModel)}${worker.retryAttempts ? ` ${retryFailureSuffix(worker.retryAttempts, worker.retryWaitedMs ?? 0)}` : ""}` : "未提交结果");
+      await this.finish(worker.job.id, worker.turnError ? "failed" : "stuck", undefined, worker.turnError
+        ? worker.retryAttempts && worker.retryAttempts > 1
+          ? retryFailureText(worker.turnError, worker.turnErrorModel, worker.retryAttempts, worker.retryWaitedMs ?? 0, false)
+          : modelCallFailureText(worker.turnError, worker.turnErrorModel)
+        : "未提交结果");
       return;
     }
     worker.askedFollowUp = true;
@@ -1597,7 +1621,10 @@ export class JobManager {
         : latestJob;
       // 会话马上要关：最后的上下文比例记在任务上，做完以后详情页照样显示
       const contextPercent = contextPercentOf(worker?.session?.getContextUsage());
-      await this.settle(settledJob, status, { summary, reason, files, lastText: worker?.lastText, publishedUrl, contextPercent });
+      const modelFailureNote = worker?.turnError
+        ? retryFailureModelNote(worker.turnError, worker.turnErrorModel, worker.retryAttempts ?? 1, worker.retryWaitedMs ?? 0, Boolean(worker.retryTransient))
+        : undefined;
+      await this.settle(settledJob, status, { summary, reason, files, lastText: worker?.lastText, publishedUrl, contextPercent, modelFailureNote });
 
       if (worker?.session) {
         worker.session.dispose();
@@ -1614,7 +1641,7 @@ export class JobManager {
   private async settle(
     job: Job,
     status: JobStatus,
-    options: { summary?: string; reason?: string; files?: string[]; lastText?: string; publishedUrl?: string; contextPercent?: number },
+    options: { summary?: string; reason?: string; files?: string[]; lastText?: string; publishedUrl?: string; contextPercent?: number; modelFailureNote?: string },
   ): Promise<void> {
     const endedAt = new Date().toISOString();
     // 报告原样保留（不压成一行、不截断）：任务详情和 report.md 要完整的；但落盘前统一脱敏 Webhook 密钥
@@ -1643,6 +1670,7 @@ export class JobManager {
     );
     const next: Job = {
       ...job,
+      retrying: undefined,
       status,
       endedAt,
       reportPath,
@@ -1712,13 +1740,13 @@ export class JobManager {
         this.store.saveRoutine(updated);
         this.bus.emit({ type: "routine", routine: updated });
         const resultsHint = backgroundSettings(this.runtime.settings.settings.general).sedimentHint;
-        void this.notifyAssistant(next, assistantJobResultEvent(this.runtime.home, next, { prefix: `定时任务「${routine.name}」`, toolCount, group: next.groupId ? this.store.group(next.groupId) : undefined, skills: resultSkills, sedimentHint: resultsHint }) + unheard, {
+        void this.notifyAssistant(next, assistantJobResultEvent(this.runtime.home, next, { prefix: `定时任务「${routine.name}」`, toolCount, group: next.groupId ? this.store.group(next.groupId) : undefined, skills: resultSkills, sedimentHint: resultsHint, modelFailureNote: options.modelFailureNote }) + unheard, {
           routine: { id: routine.id, name: routine.name, jobId: job.id },
           ...resultDetails,
         }).catch((error) => console.error("发送定时任务结果失败：", error));
       }
     } else if (assistant) {
-      const text = assistantJobResultEvent(this.runtime.home, next, { toolCount, group: next.groupId ? this.store.group(next.groupId) : undefined, skills: resultSkills, sedimentHint: backgroundSettings(this.runtime.settings.settings.general).sedimentHint }) + unheard;
+      const text = assistantJobResultEvent(this.runtime.home, next, { toolCount, group: next.groupId ? this.store.group(next.groupId) : undefined, skills: resultSkills, sedimentHint: backgroundSettings(this.runtime.settings.settings.general).sedimentHint, modelFailureNote: options.modelFailureNote }) + unheard;
       if (delegationId) {
         void this.runtime.router.relay(job.assistantId, text, delegationId, resultDetails).catch((error: unknown) => {
           this.runtime.delegations.turnEnded(delegationId, error instanceof Error ? error.message : String(error), true);

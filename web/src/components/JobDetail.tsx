@@ -378,7 +378,7 @@ function RoundBodyView({ part, last, index }: RoundProps) {
   ) : null;
 
   if (!ended) {
-    const now_ = nowOf(rows);
+    const now_ = job.retrying || ctx?.retrying ? { label: job.retrying ?? ctx?.retrying ?? t("正在思考") } : nowOf(rows);
     return (
       <>
         {running ? (

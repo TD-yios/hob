@@ -391,12 +391,45 @@ export function modelCallFailureText(raw: string | undefined, modelName?: string
   return forReply ? t("未能回复：{detail}。可重新发送。", { detail }) : detail;
 }
 
-export function retryFailureSuffix(attempts: number, waitedMs: number): string {
-  const seconds = Math.max(0, Math.round(waitedMs / 1000));
-  const waited = seconds >= 60 ? t("{n} 分钟", { n: Math.round(seconds / 60) }) : t("{n} 秒", { n: seconds });
-  const fact = attempts > 1 ? t("；引擎将这类错误视为通常暂时的服务或网络故障") : t("；引擎没有将这类错误判为可重试");
-  return t("（共尝试 {attempts} 次，等待 {waited}）{fact}", { attempts, waited, fact });
+export function retryActivityLabel(reason: string | undefined, delayMs: number, attempt: number): string {
+  const status = reason?.match(/\b(401|403|429|500|502|503|504|520|524|525)\b/)?.[1];
+  const shortReason = status ? t("模型服务返回 {status}", { status }) : (reason ?? "模型服务出错").split(/\r?\n|。(?=\S)/, 1)[0];
+  if (delayMs >= 60_000) {
+    return t("{n} 分钟后重试（第 {attempt} 次）· {reason}", { n: Math.max(1, Math.round(delayMs / 60_000)), attempt, reason: shortReason });
+  }
+  return t("{n} 秒后重试（第 {attempt} 次）· {reason}", { n: Math.max(1, Math.round(delayMs / 1000)), attempt, reason: shortReason });
 }
+
+function retryWaitText(waitedMs: number): string {
+  const seconds = Math.max(0, Math.round(waitedMs / 1000));
+  return seconds >= 60 ? t("{n} 分钟", { n: Math.round(seconds / 60) }) : t("{n} 秒", { n: seconds });
+}
+
+/** 放弃多次重试时给用户看的收尾；一次就失败仍沿用原来的详细提示。 */
+export function retryFailureText(raw: string | undefined, modelName: string | undefined, attempts: number, waitedMs: number, forReply: boolean): string {
+  const name = modelName?.trim() || t("模型");
+  const status = raw?.match(/\b(401|403|429|500|502|503|504|520|524|525)\b/)?.[1];
+  const modelError = status ? t("{model} 返回 {status}", { model: name, status }) : t("{model} 调用失败", { model: name });
+  const retries = Math.max(1, attempts - 1);
+  const detail = t("{error}，重试 {attempts} 次仍未成功（共等待约 {waited}）。可以重新发送，或换一个模型。", {
+    error: modelError,
+    attempts: retries,
+    waited: retryWaitText(waitedMs),
+  });
+  return forReply ? t("未能回复：{detail}", { detail }) : detail;
+}
+
+/** 只给助手看的事实记录，不复用用户提示里的措辞。 */
+export function retryFailureModelNote(raw: string | undefined, modelName: string | undefined, attempts: number, waitedMs: number, transient: boolean): string {
+  return [
+    `模型：${modelName?.trim() || "未知"}`,
+    `错误：${raw?.trim() || "模型服务出错"}`,
+    `请求次数：${attempts}`,
+    `累计等待：${retryWaitText(waitedMs)}`,
+    `判断：${transient ? "临时性的服务或网络错误" : "需要有人处理的错误（例如更换密钥、检查额度或修正请求参数）"}`,
+  ].join("；");
+}
+
 
 export type OverflowCompactionReason =
   | "timeout"

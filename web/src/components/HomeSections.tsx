@@ -202,7 +202,7 @@ export function AssistantRow({
 /** 进行中的任务：哪个助手的、在哪个群（话题），正在做哪一步（最近一行活动）。 */
 function liveText(job: Job, owner: AssistantSummary | undefined, groups: GroupSummary[]): string {
   const last = job.activity.at(-1);
-  return [owner?.name, placeText(groups, job.groupId), last ? activityParts(last).join(" ") : ""].filter(Boolean).join(" · ");
+  return [owner?.name, placeText(groups, job.groupId), job.retrying ?? (last ? activityParts(last).join(" ") : "")].filter(Boolean).join(" · ");
 }
 
 /**
@@ -244,13 +244,14 @@ function JobRow({
   onClick: () => void;
 }) {
   const s = useAppSelect(pickJobs, shallow);
+  const status = job.retrying ? { ...JOB_STATUS.running, text: job.retrying } : jobStatusMeta(job, s.jobs);
   return (
     <button className="list-row home-row job" onClick={onClick}>
       <Face owner={owner} size={size} moving={moving} />
       <span className="nm">{job.routineId ? <Icon name="clock" size={14} /> : null}<AgentTag agent={job.agent} named={false} />{job.title}</span>
       <span className="tm">{time}</span>
       <span className="pv">{plainText(text)}</span>
-      <StatusTag meta={jobStatusMeta(job, s.jobs)} />
+      <StatusTag meta={status} />
     </button>
   );
 }

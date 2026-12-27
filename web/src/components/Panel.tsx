@@ -224,7 +224,7 @@ function GroupPanel({ g, topic, mobile }: { g: GroupSummary; topic?: GroupSummar
     if (topic || !fromGroupId || fromGroupId === g.id) return "";
     return s.groups.find((item) => item.id === fromGroupId)?.name ?? "";
   };
-  const doing = (id: string) => jobs.filter((job) => job.groupId && ids.includes(job.groupId) && job.assistantId === id && (job.status === "running" || job.status === "queued" || job.status === "waiting")).length;
+  const doing = (id: string) => jobs.filter((job) => job.groupId && ids.includes(job.groupId) && job.assistantId === id && (job.status === "running" || job.status === "queued" || job.status === "waiting"));
   const [adding, setAdding] = useState(false);
   const [ending, setEnding] = useState(false);
   const [view, setView] = useState<ModelsView | null>(null);
@@ -340,7 +340,9 @@ function GroupPanel({ g, topic, mobile }: { g: GroupSummary; topic?: GroupSummar
           </div>
         ) : <span className="gm-title">{t("成员")}</span>}
         {members.map((m) => {
-          const count = doing(m.id);
+          const memberJobs = doing(m.id);
+          const count = memberJobs.length;
+          const retrying = memberJobs.find((job) => job.retrying)?.retrying;
           const speaking = busy.has(m.id);
           const statusText = count ? t("进行中 {n}", { n: count }) : speaking ? t("正在发言") : "";
           const effective = resolved?.value?.memberModels[m.id];
@@ -363,7 +365,7 @@ function GroupPanel({ g, topic, mobile }: { g: GroupSummary; topic?: GroupSummar
                 </span>
                 <span className="gm-info">
                   <strong>{m.name}</strong>
-                  <small>{m.id === g.ownerId ? t("群主 · {duty}", { duty: m.duty }) : m.duty}</small>
+                  <small>{retrying ?? (m.id === g.ownerId ? t("群主 · {duty}", { duty: m.duty }) : m.duty)}</small>
                 </span>
                 {statusText ? <span className="sr-only">{statusText}</span> : null}
               </button>

@@ -26,6 +26,8 @@ const sampleFiles = [
   "shared/project.ts",
 ];
 const pendingFiles = [
+  // 官网里的双语 SVG mock 页面使用 L(中文, English) 成对写入，不走应用词条表。
+  "web/src/components/DesktopMockScreen.tsx",
 ];
 
 function sourceFiles(dir: string): string[] {

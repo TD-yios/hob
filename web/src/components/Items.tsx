@@ -356,7 +356,7 @@ const JobCard = memo(function JobCard({ job: current, round, fresh, itemId, join
   // 只有正在跑的任务卡跟着定时 tick 刷新用时，已结束的任务不重画
   useAppSelect((s) => (running ? s.tick : 0));
   const last = running ? job.activity?.at(-1) : undefined;
-  const step = last && activityParts(last).join(" ").trim();
+  const step = job.retrying ?? (last && activityParts(last).join(" ").trim());
   const bad = job.status === "stuck" || job.status === "failed";
   const reason = jobReason(job);
   const owner = useAppSelect((s) => {
@@ -368,6 +368,7 @@ const JobCard = memo(function JobCard({ job: current, round, fresh, itemId, join
     () => (job.status === "queued" && job.after?.length === 1 && waitTitle ? ({ [job.after[0]!]: { title: waitTitle } } as Record<string, Job>) : ({} as Record<string, Job>)),
     [job.status, job.after, waitTitle],
   );
+  const statusMeta = job.retrying ? { ...JOB_STATUS.running, text: job.retrying } : jobStatusMeta(job, waitJobs);
 
   // 沉淀状态：每一轮显示自己那一份；沉淀被接着说停下时这一行淡出
   const kept = useRef<SedimentStatus | undefined>(undefined);
@@ -400,11 +401,11 @@ const JobCard = memo(function JobCard({ job: current, round, fresh, itemId, join
           {own ? <span className={`jav jico ${job.status}`}>{jobStatusIcon(job.status, 17, 2)}</span> : owner ? <span className="jav"><Avatar assistantId={owner.id} sprite={owner.sprite} size={36} /></span> : null}
           <span className="jt">{job.routineId ? <Icon name="clock" size={14} /> : null}{job.title}</span>
           <span className="stline">
-            <StatusTag meta={jobStatusMeta(job, waitJobs)} card animated swapped={swapped}>
-              {running ? ` · ${fmtElapsed(job.startedAt ?? job.createdAt)}` : took(job) ? ` · ${t("用时 {duration}", { duration: took(job)! })}` : null}
-              {job.agent ? <> · <AgentTag agent={job.agent} /></> : null}
+            <StatusTag meta={statusMeta} card animated swapped={swapped}>
+              {!job.retrying && running ? ` · ${fmtElapsed(job.startedAt ?? job.createdAt)}` : !job.retrying && took(job) ? ` · ${t("用时 {duration}", { duration: took(job)! })}` : null}
+              {!job.retrying && job.agent ? <> · <AgentTag agent={job.agent} /></> : null}
               {/* 在跑的任务正在做哪一步，和右栏「正在做」同一句 */}
-              {step ? <span className="jstep"> · {step}</span> : null}
+              {!job.retrying && step ? <span className="jstep"> · {step}</span> : null}
             </StatusTag>
           </span>
           {running ? <StopJobButton jobId={job.id} /> : <Icon name="chev" size={16} className="jgo" />}

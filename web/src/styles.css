@@ -14825,7 +14825,7 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .run-sum { margin-top: 24px; }
 .run-sum-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); min-width: 0; }
 .run-sum-what { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-base); line-height: 20px; }
-.run-sum-what > b { flex: none; font-weight: 500; }
+.run-sum-what > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .run-sum-obj { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
 .run-sum-obj.mono { font: var(--fs-sm) var(--mono, ui-monospace, monospace); }
 .run-sum-time { flex: none; font-size: var(--fs-base); line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); }

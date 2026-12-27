@@ -624,7 +624,7 @@ export function PlaceJobs({ ids, where = true }: { ids: string[]; where?: boolea
       {jobs.map((job) => {
         const a = s.assistants.find((x) => x.id === job.assistantId);
         const place = s.groups.find((g) => g.id === job.groupId);
-        const parts = [a?.name ?? job.assistantId, where ? (place?.parentId ? t("「{name}」", { name: place.name }) : t("综合")) : "", `${JOB_STATUS[job.status].text} ${fmtElapsed(job.startedAt ?? job.createdAt)}`].filter(Boolean);
+        const parts = [a?.name ?? job.assistantId, where ? (place?.parentId ? t("「{name}」", { name: place.name }) : t("综合")) : "", job.retrying ?? `${JOB_STATUS[job.status].text} ${fmtElapsed(job.startedAt ?? job.createdAt)}`].filter(Boolean);
         return (
           <button key={job.id} className="gm-row" onClick={() => openJob(job.id)}>
             {a ? <Avatar assistantId={a.id} sprite={a.sprite} size={30} /> : null}

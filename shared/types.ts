@@ -1393,6 +1393,8 @@ export interface JobTranscript {
   steps: JobStep[];
   /** 任务会话当前用掉的上下文窗口比例（0–100 整数）；任务没在跑或拿不到用量时不带 */
   contextPercent?: number;
+  /** 任务会话当前正在等待模型重试的短状态 */
+  retrying?: string;
   /** 任务会话正在压缩上下文 */
   compacting?: boolean;
 }
@@ -1460,6 +1462,8 @@ export interface Job {
   instruction: string;
   status: JobStatus;
   statusReason?: string; // stuck/failed 的原因
+  /** 当前正在等待模型重试的短状态；请求开始或任务结束后清除，不作为失败原因。 */
+  retrying?: string;
   createdAt: Iso;
   startedAt?: Iso;
   endedAt?: Iso;
@@ -3114,7 +3118,7 @@ export type HobEvent =
   | { type: "router-activity"; assistantId: string; topicId?: string; activity: RouterActivity | null }
   | { type: "turn"; assistantId: string; topicId?: string; itemId?: string; jobId?: string; answer?: true } // 助手开始回应一件事：itemId 是读到的用户消息，jobId 是交回情况的任务，answer 是用户答了提问或点了卡片；都没有是别的事
   | { type: "activity"; jobId: string; line: ActivityLine; stats: Job["stats"] }
-  | { type: "job-context"; jobId: string; contextPercent?: number; compacting?: boolean } // 任务会话的上下文比例和压缩态：工具推进、压缩开始和结束时推
+  | { type: "job-context"; jobId: string; contextPercent?: number; compacting?: boolean; retrying?: string } // 任务会话的上下文、压缩和重试状态
   | { type: "approval"; approval: Approval }
   | { type: "app"; app: AppSummary } // 新建或变化（地址、状态、谁能打开）
   | { type: "app_removed"; id: string }
