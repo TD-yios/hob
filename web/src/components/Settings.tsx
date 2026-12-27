@@ -3496,6 +3496,13 @@ function ModelUseEditor({ entry, info, update, collapsible = false }: { entry: R
   return collapsible ? <Disclosure className="model-use-disclosure" label={t("用途说明")} count={scoreSummary(initial.scores)} open onToggle={() => setExpanded(false)}>{content}</Disclosure> : content;
 }
 
+function retryWaitText(maxRetries: number, maxDelayMs: number): string {
+  let total = 0;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) total += Math.min(2_000 * 2 ** (attempt - 1), maxDelayMs);
+  if (total >= 60_000) return t("{n} 分钟", { n: Math.round(total / 60_000) });
+  return t("{n} 秒", { n: Math.round(total / 1_000) });
+}
+
 function backgroundCategoryLabel(category: BackgroundModelCategory): string {
   switch (category) {
     case "assist":
@@ -3647,6 +3654,35 @@ function ModelsHome({ view, providerNames = {} }: { view: ModelsView; providerNa
         <div className="lbl">{t("任务的思考档")}</div>
         <Seg items={[{ key: "auto", label: t("助手按任务选择") }, { key: "fixed", label: t("固定使用默认档") }]} value={models.thinkingChoice ?? "auto"} onChange={(thinkingChoice) => save({ thinkingChoice })} />
         <div className="note">{t("按任务选择时，助手会给简单的活用低档、复杂的活用高档；固定时一律使用上面设置的默认档。")}</div>
+      </Group>
+
+      <Group>
+        <div className="lbl">{t("模型出错时")}</div>
+        <div className="group-card settings-card">
+          <div className="mline">
+            <span className="k">{t("重试次数")}</span>
+            <span className="vals">
+              <ValuePick
+                value={String(models.retry?.maxRetries ?? 5)}
+                label={t("重试次数")}
+                options={[0, 3, 5, 10, 20].map((value) => ({ value: String(value), text: value === 0 ? t("不重试") : t("{n} 次", { n: value }) }))}
+                onChange={(value) => save({ retry: { ...(models.retry ?? { maxRetries: 5, maxAgentDelayMs: 30_000 }), maxRetries: Number(value) as 0 | 3 | 5 | 10 | 20 } })}
+              />
+            </span>
+          </div>
+          <div className="mline">
+            <span className="k">{t("单次最长等待")}</span>
+            <span className="vals">
+              <ValuePick
+                value={String(models.retry?.maxAgentDelayMs ?? 30_000)}
+                label={t("单次最长等待")}
+                options={[{ value: "10000", text: t("10 秒") }, { value: "30000", text: t("30 秒") }, { value: "60000", text: t("1 分钟") }, { value: "300000", text: t("5 分钟") }]}
+                onChange={(value) => save({ retry: { ...(models.retry ?? { maxRetries: 5, maxAgentDelayMs: 30_000 }), maxAgentDelayMs: Number(value) as 10_000 | 30_000 | 60_000 | 300_000 } })}
+              />
+            </span>
+          </div>
+        </div>
+        <div className="note">{t("按现在的选择，最多等待约 {wait}；等待从 2 秒起翻倍，到单次最长等待为止。对方给 Retry-After 时按服务端规则处理；额度用完、密钥失效、参数不对和内容被拒绝等错误不会重试。", { wait: retryWaitText(models.retry?.maxRetries ?? 5, models.retry?.maxAgentDelayMs ?? 30_000) })}</div>
       </Group>
 
       <Group>

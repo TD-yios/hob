@@ -391,6 +391,13 @@ export function modelCallFailureText(raw: string | undefined, modelName?: string
   return forReply ? t("未能回复：{detail}。可重新发送。", { detail }) : detail;
 }
 
+export function retryFailureSuffix(attempts: number, waitedMs: number): string {
+  const seconds = Math.max(0, Math.round(waitedMs / 1000));
+  const waited = seconds >= 60 ? t("{n} 分钟", { n: Math.round(seconds / 60) }) : t("{n} 秒", { n: seconds });
+  const fact = attempts > 1 ? t("；引擎将这类错误视为通常暂时的服务或网络故障") : t("；引擎没有将这类错误判为可重试");
+  return t("（共尝试 {attempts} 次，等待 {waited}）{fact}", { attempts, waited, fact });
+}
+
 export type OverflowCompactionReason =
   | "timeout"
   | "structural_no_op"

@@ -595,11 +595,20 @@ export type CompactionMode = "smart" | "basic";
 /** 各后台分类单独选的模型：未设或 ref 为空则跟随默认模型（辅助跟随对话模型，动态跟随任务执行模型，整理跟随当前会话模型）。 */
 export type BackgroundModelSettings = Partial<Record<BackgroundModelCategory, ModelPick>>;
 
+export interface ModelRetrySettings {
+  /** 最多重试次数；未设置时使用 Hob 默认值。 */
+  maxRetries?: 0 | 3 | 5 | 10 | 20;
+  /** 单次等待上限（毫秒）；未设置时使用 Hob 默认值。 */
+  maxAgentDelayMs?: 10_000 | 30_000 | 60_000 | 300_000;
+}
+
 /** 设置 → 模型。 */
 export interface ModelSettings {
   roster: RosterEntry[]; // Hob 能用的模型
   conversation: ModelPick; // 对话（助手本身）
   work: ModelPick; // 任务执行（分派任务不指定就用它）
+  /** 模型服务暂时出错时的重试预算；旧设置没有时使用默认值。 */
+  retry?: ModelRetrySettings;
   /** 旧版推荐提问模型字段：并入 background.assist，保留兼容旧设置文件 */
   suggest?: ModelPick;
   /** 各后台分类单独选的模型：未设时辅助跟随对话模型，动态跟随任务执行模型，整理跟随当前会话模型 */

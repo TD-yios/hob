@@ -118,8 +118,8 @@ export interface MakeHobOptions {
   fetchImpl?: typeof fetch;
   /** 测试注入隔离环境变量（不污染 process.env） */
   env?: NodeJS.ProcessEnv;
-  /** 引擎的重试预算：失败用例把间隔调小，不干等十几秒 */
-  retry?: { maxRetries?: number; baseDelayMs?: number };
+  /** 引擎的重试预算：失败用例把间隔调小，不干等十几秒；传 null 测 Hob 的动态用户设置 */
+  retry?: { maxRetries?: number; baseDelayMs?: number } | null;
   /** 测试注入允许的订阅 OAuth 白名单（默认空集） */
   allowedSubscriptionOAuth?: ReadonlySet<string>;
   /** 压缩策略与超时覆盖（供单测控制超时等边界条件） */
@@ -217,7 +217,7 @@ export function makeHob(overrides: Partial<HobConfig> = {}, options: MakeHobOpti
     home,
     engineDir: join(home, "system", "engine"),
     nativeProviders: [faux.provider],
-    retry: options.retry ?? { maxRetries: 1, baseDelayMs: 5 },
+    ...(options.retry === null ? {} : { retry: options.retry ?? { maxRetries: 1, baseDelayMs: 5 } }),
     ...(options.allowedSubscriptionOAuth ? { allowedSubscriptionOAuth: options.allowedSubscriptionOAuth } : {}),
     ...(options.compaction ? { compaction: options.compaction } : {}),
   });

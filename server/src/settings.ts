@@ -7,6 +7,7 @@ import type {
   MemoryConfig,
   MemoryProvider,
   ModelPick,
+  ModelRetrySettings,
   ModelSettings,
   ProviderSettings,
   RemoteAccessMode,
@@ -73,6 +74,7 @@ const FILE = "system/settings.json";
 const THEMES: Theme[] = ["system", "light", "dark"];
 const DEFAULT_CONVERSATION_THINKING: ThinkingLevel = "low";
 const DEFAULT_WORK_THINKING: ThinkingLevel = "high";
+export const DEFAULT_MODEL_RETRY: Required<ModelRetrySettings> = { maxRetries: 5, maxAgentDelayMs: 30_000 };
 
 /** config.json 里搬过来的旧模型设置。 */
 export interface LegacyModels {
@@ -120,6 +122,7 @@ export function seedModels(legacy?: LegacyModels): ModelSettings {
       ref: work,
       thinking: isThinkingLevel(legacy?.workThinking) ? legacy!.workThinking! : DEFAULT_WORK_THINKING,
     },
+    retry: { ...DEFAULT_MODEL_RETRY },
   };
 }
 
@@ -131,7 +134,7 @@ export function defaultSettings(timezone = systemTimezone(), models: ModelSettin
   return {
     general: { theme: "system", timezone, avatarBackground: true, avatarSeries: DEFAULT_AVATAR_SERIES, proxy: "", noProxy: DEFAULT_NO_PROXY, aboutYou: { name: "", language: "", notes: "" }, proactive: { ...DEFAULT_PROACTIVE }, feed: { ...DEFAULT_FEED }, background: { ...DEFAULT_BACKGROUND } },
     providers: [],
-    models,
+    models: { ...models, retry: normalizeModelRetry(models.retry, DEFAULT_MODEL_RETRY) },
     image: { source: "off" },
     search: defaultSearch(),
     desktop: { url: "", enabled: false },
@@ -169,6 +172,13 @@ export function validScores(value: unknown): value is ModelScores {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const scores = value as Record<string, unknown>;
   return ["smart", "cost", "speed"].every((key) => typeof scores[key] === "number" && Number.isInteger(scores[key]) && (scores[key] as number) >= 0 && (scores[key] as number) <= 100);
+}
+
+function normalizeModelRetry(raw: unknown, fallback: Required<ModelRetrySettings>): Required<ModelRetrySettings> {
+  const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  const maxRetries = [0, 3, 5, 10, 20].includes(Number(input.maxRetries)) ? Number(input.maxRetries) as Required<ModelRetrySettings>["maxRetries"] : fallback.maxRetries;
+  const maxAgentDelayMs = [10_000, 30_000, 60_000, 300_000].includes(Number(input.maxAgentDelayMs)) ? Number(input.maxAgentDelayMs) as Required<ModelRetrySettings>["maxAgentDelayMs"] : fallback.maxAgentDelayMs;
+  return { maxRetries, maxAgentDelayMs };
 }
 
 /** 名单：去掉空的和重复的；角色必须在名单里，不在就退到角色的默认值。 */
@@ -234,10 +244,15 @@ function normalizeModels(raw: unknown, base: ModelSettings): ModelSettings {
   }
   const suggest = background.assist;
   const thinking = input.thinking === undefined ? undefined : normalizeThinking(input.thinking);
+  const retryFallback: Required<ModelRetrySettings> = {
+    maxRetries: base.retry?.maxRetries ?? DEFAULT_MODEL_RETRY.maxRetries,
+    maxAgentDelayMs: base.retry?.maxAgentDelayMs ?? DEFAULT_MODEL_RETRY.maxAgentDelayMs,
+  };
   return {
     roster,
     conversation,
     work,
+    retry: normalizeModelRetry(input.retry, retryFallback),
     ...(suggest !== undefined ? { suggest } : {}),
     ...(Object.keys(background).length ? { background } : {}),
     ...(input.thinkingChoice === "auto" || input.thinkingChoice === "fixed" ? { thinkingChoice: input.thinkingChoice } : {}),
@@ -659,6 +674,11 @@ export class SettingsStore {
     if (models.compaction !== undefined && models.compaction !== "smart" && models.compaction !== "basic") {
       throw new Error("压缩方式无效：可选值为 smart（智能压缩）或 basic（基础压缩）。");
     }
+    if (models.retry !== undefined) {
+      const retry = models.retry as Record<string, unknown>;
+      if (retry.maxRetries !== undefined && ![0, 3, 5, 10, 20].includes(Number(retry.maxRetries))) throw new Error("重试次数只能是 0、3、5、10 或 20 次。");
+      if (retry.maxAgentDelayMs !== undefined && ![10_000, 30_000, 60_000, 300_000].includes(Number(retry.maxAgentDelayMs))) throw new Error("单次最长等待只能是 10 秒、30 秒、1 分钟或 5 分钟。");
+    }
     if (Array.isArray(models.roster)) {
       for (const entry of models.roster) {
         if (entry?.scores !== undefined && !validScores(entry.scores)) throw new Error("模型分数须为 0–100 的整数。");
@@ -690,6 +710,7 @@ export class SettingsStore {
           background: nextBackground ?? {},
           thinkingChoice: models.thinkingChoice ?? current.models.thinkingChoice,
           compaction: models.compaction ?? current.models.compaction,
+          retry: models.retry ?? current.models.retry,
           ...((models.thinking ?? current.models.thinking) ? { thinking: models.thinking ?? current.models.thinking } : {}),
           sharedSeen: models.sharedSeen ?? current.models.sharedSeen,
         },

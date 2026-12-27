@@ -109,6 +109,8 @@ export interface PiHostOptions {
   configure?: (runtime: ModelRuntime) => Promise<void>;
   /** 引擎的重试预算：不给就是三次、间隔 2 秒起；测试把间隔调小，失败用例不用干等 */
   retry?: { maxRetries?: number; baseDelayMs?: number };
+  /** 引擎重试设置；没有传时沿用测试/调用方的 retry。运行时可现读用户设置，使已打开会话也生效。 */
+  retrySettings?: () => { maxRetries: number; maxAgentDelayMs: number; baseDelayMs?: number };
   /** 显式开放白名单内的订阅 OAuth 服务商（默认关闭；google-ai-ultra 与 anthropic 永远阻断） */
   allowedSubscriptionOAuth?: ReadonlySet<string>;
   /** 压缩策略与断路器/超时覆盖（默认按模型上下文窗口自适应）。 */
@@ -740,6 +742,10 @@ export class PiHost {
   readonly authPath: string;
   /** 他选的默认对话模型，由 runtime 接上 */
   defaultModel: () => string = () => "";
+  /** 测试/调用方显式传入的静态 retry 是否应优先于用户设置。 */
+  readonly hasExplicitRetry: boolean;
+  /** 当前用户的模型重试设置；运行时修改后已打开会话下一次调用即读取。 */
+  retrySettings?: PiHostOptions["retrySettings"];
   /** 服务商套进引擎（设 Key、注册兼容接口）；引擎建好、返回之前调一次。 */
   configure?: (runtime: ModelRuntime) => Promise<void>;
   /** OAuth 刷新失败时的回调（携带结构化错误码与代际，通知 ProviderService 记录状态）。 */
@@ -796,6 +802,8 @@ export class PiHost {
     this.memory = options.memory ?? memoryRegistry;
     this.modelsPath = options.modelsPath ?? join(this.engineDir, "models.json");
     this.authPath = join(this.engineDir, "auth.json");
+    this.retrySettings = options.retrySettings;
+    this.hasExplicitRetry = options.retry !== undefined;
     this.authStore = new EngineAuthStore(this.authPath, (providerId) =>
       checkOAuthAdmission(providerId, { allowedSubscriptionOAuth: options.allowedSubscriptionOAuth }).allowed,
     );
@@ -1581,6 +1589,12 @@ export class PiHost {
       ...(options.spillDir ? { spillDir: options.spillDir } : {}),
     };
     const settingsManager = SettingsManager.inMemory({ cacheWarming: "streaming", compaction: { enabled: true }, retry: { enabled: true, ...(this.options.retry ?? {}) } });
+    if (this.retrySettings) {
+      const dynamic = this.retrySettings;
+      const manager = settingsManager as unknown as { getRetrySettings: () => { enabled: boolean; maxRetries: number; baseDelayMs: number; maxAgentDelayMs: number }; getRetryEnabled: () => boolean };
+      manager.getRetrySettings = () => ({ enabled: true, baseDelayMs: 2_000, ...dynamic() });
+      manager.getRetryEnabled = () => true;
+    }
     applyCompactionPolicyToSettings(settingsManager, compactionOptions, options.compactionMode);
     const compactionGuard = new CompactionGuard(compactionOptions);
     compactionGuard.restoreFromEntries(manager.getEntries(), modelKeyOf(model));

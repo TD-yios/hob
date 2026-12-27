@@ -5434,6 +5434,7 @@ cp now.txt "$seen"`,
           roster: [{ ref: "openai/gpt-5", note: L("日常对话", "Everyday chat"), thinking: "low" }, { ref: "anthropic/claude-sonnet", note: L("整理资料", "Organizing docs"), thinking: "high" }],
           conversation: { ref: "openai/gpt-5", thinking: "low" },
           work: { ref: "anthropic/claude-sonnet", thinking: "high" },
+          retry: { maxRetries: 5, maxAgentDelayMs: 30_000 },
         } : {
           roster: [
             { ref: "faux/fast", note: "响应快、成本低，适合日常对话", thinking: "low" },
@@ -5442,6 +5443,7 @@ cp now.txt "$seen"`,
           ],
           conversation: { ref: "faux/fast", thinking: "low" },
           work: { ref: "faux/smart", thinking: "high" },
+          retry: { maxRetries: 5, maxAgentDelayMs: 30_000 },
         },
         image: (scene.startsWith("avatar-") || scene.startsWith("cast-") || Boolean(seriesParam)) && scene !== "avatar-nogen" ? { source: "openai", baseUrl: "http://127.0.0.1:8080/v1", model: "gpt-image-1" } : { source: "off" },
         search: [

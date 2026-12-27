@@ -59,7 +59,7 @@ import { combinedSkills, recordSkillUse, usableAssistantSkills } from "./assista
 import { backgroundSettings } from "../../shared/background.ts";
 import { jobReopenNote, type EventDetails, type JobReopenKind } from "./router.ts";
 import type { HobRuntime } from "./runtime.ts";
-import { modelCallFailureText, sanitizeModelErrorMessage, showPath } from "./text.ts";
+import { modelCallFailureText, retryFailureSuffix, sanitizeModelErrorMessage, showPath } from "./text.ts";
 import { monthDayText, monthDayTimeText } from "./time.ts";
 import { SEDIMENT_PROMPT_HEAD, STEP_EVENT_LIMIT, JOB_REMINDER_LEAD, browserCommandLabel, browserToolLabel, contextPercentOf, deriveSteps, reminderStep, replyMs, textOfContent, toolStep, withOutput } from "./transcript.ts";
 import { registerAddPasskeyTool, registerAskTool, registerDesktopBrowserUiTool, registerDesktopScreenTool, registerFillNewPasswordTool, registerImageTool, registerLoginTool, registerReportTool, registerSave2faTool, registerSubmitAppReleaseTool } from "./worker-tools.ts";
@@ -179,6 +179,8 @@ interface WorkerState {
   /** 这一轮最后一条模型回复是出错（连重试也放弃了）：没交结果时，原因要写它，不写「没交代」 */
   turnError?: string;
   turnErrorModel?: string;
+  retryAttempts?: number;
+  retryWaitedMs?: number;
   askedFollowUp: boolean;
   lastActivityAt: number;
   pausedMs: number;
@@ -1209,6 +1211,22 @@ export class JobManager {
       if (worker.stopped) return;
       // 几条命令会同时跑：这一批都结束了再收回凭据，先跑完的不影响别的
       if (event.type === "turn_end") { scriptRevokes.forEach((revoke) => revoke()); scriptRevokes.clear(); }
+      if (event.type === "auto_retry_start") {
+        const providerId = worker.session?.model?.provider;
+        const knownSecrets = providerId ? this.runtime.providers.collectKnownSecrets(providerId) : undefined;
+        const reason = sanitizeModelErrorMessage(event.errorMessage, { providerId, knownSecrets });
+        worker.retryAttempts = Math.max(worker.retryAttempts ?? 1, event.attempt + 1);
+        worker.retryWaitedMs = (worker.retryWaitedMs ?? 0) + event.delayMs;
+        worker.lastActivityAt = Date.now();
+        const delay = event.delayMs >= 60_000 ? t("{n} 分钟", { n: Math.round(event.delayMs / 60_000) }) : t("{n} 秒", { n: Math.max(1, Math.round(event.delayMs / 1000)) });
+        const current = this.store.job(running.id);
+        if (current) {
+          const line: ActivityLine = { at: new Date().toISOString(), verb: "说", text: t("模型服务暂时不可用：{reason}，{delay}后第 {attempt} 次重试", { reason, delay, attempt: event.attempt }) };
+          this.store.saveJob({ ...current, activity: [...current.activity, line].slice(-ACTIVITY_LIMIT) });
+          this.bus.emit({ type: "activity", jobId: running.id, line, stats: current.stats });
+        }
+        return;
+      }
       if (event.type === "compaction_start") {
         // 阈值压缩、溢出重试前的压缩都算：进行中状态行和详情页的上下文进度条都写明这一句；
         // 溢出重试可能连着压几次，活动流里同一句只留一条
@@ -1284,6 +1302,10 @@ export class JobManager {
         if (text) worker.lastText = text;
         // 调模型失败（重试成功的话下一条会把它清掉）：没交结果时代码要说这个原因，不说「没交代」
         const failed = event.message.stopReason === "error" || (event.message.stopReason === "aborted" && !!event.message.errorMessage);
+        if (failed) {
+          worker.retryAttempts ??= 1;
+          worker.retryWaitedMs ??= 0;
+        }
         if (worker.job.agent) {
           worker.turnError = failed
             ? redactSensitiveText(event.message.errorMessage ?? "编程助手执行出错", undefined, true)
@@ -1492,7 +1514,7 @@ export class JobManager {
       return;
     }
     if (worker.askedFollowUp) {
-      await this.finish(worker.job.id, worker.turnError ? "failed" : "stuck", undefined, worker.turnError ? modelCallFailureText(worker.turnError, worker.turnErrorModel) : "未提交结果");
+      await this.finish(worker.job.id, worker.turnError ? "failed" : "stuck", undefined, worker.turnError ? `${modelCallFailureText(worker.turnError, worker.turnErrorModel)}${worker.retryAttempts ? ` ${retryFailureSuffix(worker.retryAttempts, worker.retryWaitedMs ?? 0)}` : ""}` : "未提交结果");
       return;
     }
     worker.askedFollowUp = true;

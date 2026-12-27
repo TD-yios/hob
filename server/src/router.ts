@@ -76,6 +76,7 @@ import {
   modelCallFailureText,
   overflowCompactionFailureText,
   overflowCompactionModelNote,
+  retryFailureSuffix,
   sanitizeErrorSummary,
   sanitizeModelErrorMessage,
   truncatedReplyText,
@@ -363,6 +364,9 @@ interface RouterState {
   stalled: boolean;
   /** 这一轮是用户停的：没回出来不算失败 */
   stoppedByUser?: boolean;
+  /** 这一轮模型调用实际尝试了几次，以及等待重试的累计时长 */
+  retryAttempts?: number;
+  retryWaitedMs?: number;
   /** 这一轮最后一条模型回复是出错（连重试也放弃了）：这一轮收尾时写成一行给用户看 */
   turnError?: string;
   /** 这一轮出错时用的模型显示名 */
@@ -1744,6 +1748,21 @@ export class RouterManager {
    * 这样前端拿到的 id、时间、内容和 GET /items 推导出来的一样。
    */
   private onSessionEvent(state: RouterState, assistantId: string, event: AgentSessionEvent): void {
+    if (event.type === "auto_retry_start") {
+      const providerId = state.session?.model?.provider;
+      const knownSecrets = providerId ? this.runtime.providers.collectKnownSecrets(providerId) : undefined;
+      const reason = sanitizeModelErrorMessage(event.errorMessage, { providerId, knownSecrets });
+      state.retryAttempts = Math.max(state.retryAttempts ?? 1, event.attempt + 1);
+      state.retryWaitedMs = (state.retryWaitedMs ?? 0) + event.delayMs;
+      this.setActivity(state, {
+        state: "thinking",
+        label: t("模型服务暂时不可用：{reason}，{delay}后第 {attempt} 次重试", {
+          reason,
+          delay: event.delayMs >= 60_000 ? t("{n} 分钟", { n: Math.round(event.delayMs / 60_000) }) : t("{n} 秒", { n: Math.max(1, Math.round(event.delayMs / 1000)) }),
+          attempt: event.attempt,
+        }),
+      });
+    }
     if (event.type === "message_end" && event.message.role === "assistant") {
       // 这一次调模型没成（重试成功的话下一条会把这个清掉）
       const message = event.message;
@@ -1753,6 +1772,10 @@ export class RouterManager {
         void this.note(state, "info", t("{assistant} 无响应，已停止，可重新发送", { assistant: assistant?.name ?? state.assistantId }));
       }
       const failed = message.stopReason === "error" || (message.stopReason === "aborted" && !!message.errorMessage);
+      if (failed) {
+        state.retryAttempts ??= 1;
+        state.retryWaitedMs ??= 0;
+      }
       const truncated = isTinyLengthReply(message);
       const errorProviderId = state.session?.model?.provider ?? message.provider;
       const knownSecrets = errorProviderId ? this.runtime.providers.collectKnownSecrets(errorProviderId) : undefined;
@@ -2267,6 +2290,8 @@ export class RouterManager {
     state.stoppedByUser = undefined;
     state.turnError = undefined;
     state.turnErrorModel = undefined;
+    state.retryAttempts = undefined;
+    state.retryWaitedMs = undefined;
     state.overflowCompactionError = undefined;
     state.turnTruncated = undefined;
     if (state.running === 1 && !state.session?.isStreaming) this.setActivity(state, { state: "thinking", label: t("正在思考…") });
@@ -3591,9 +3616,12 @@ export class RouterManager {
       : truncated && !error
         ? truncatedReplyText(modelName, state.session?.model?.provider === SHARED_PROVIDER)
         : modelCallFailureText(error, modelName, true);
-    await this.note(state, "info", text);
+    const withRetry = error && state.retryAttempts
+      ? `${text} ${retryFailureSuffix(state.retryAttempts, state.retryWaitedMs ?? 0)}`
+      : text;
+    await this.note(state, "info", withRetry);
     // 单聊里这一行是卡片，不进模型上下文：另记一句面向模型的事实说明，下一轮它知道上一轮没有回出去。群里那行本来就在时间线上
-    const modelNote = showOverflow && overflowError ? overflowCompactionModelNote(overflowError, overflowKind) : text;
+    const modelNote = showOverflow && overflowError ? overflowCompactionModelNote(overflowError, overflowKind) : withRetry;
     if (!state.place.groupId) await this.remember(state.assistantId, modelNote, state.place).catch(() => undefined);
   }
 
