@@ -24,10 +24,15 @@ export interface AuthRoutesHost {
   extras?: AccountExtras;
 }
 
+/** 地址在不在表里；表里以 / 结尾的，下面的都算 */
+export const listsPath = (list: readonly string[] | undefined, path: string): boolean => Boolean(list?.some((one) => one.endsWith("/") ? path.startsWith(one) : path === one));
+
 /** 接别的实现时账号这里多出来的几处，见 gateway.ts 的 Hosted */
 export interface AccountExtras {
-  /** 多出来的地址。/api/auth/ 下面的不用登录，别的都要 */
+  /** 多出来的地址，写法见 listsPath。/api/auth/ 下面的不用登录，别的都要 */
   paths: string[];
+  /** 其中要收上传文件的，大小按上传的上限算 */
+  uploadPaths?: string[];
   routes: (app: Hono<AuthEnv>, accounts: Accounts) => void;
   /** 登录前（/api/auth/info）、登录后（/api/me）回答里多出来的几项；同名的盖掉原来的，can 是合在一起 */
   info: () => object;
@@ -118,7 +123,7 @@ export function authRoutes(host: AuthRoutesHost): Hono<AuthEnv> {
 
   // ---------- 不用登录 ----------
 
-  app.use(smallBody);
+  app.use((c, next) => listsPath(extras?.uploadPaths, c.req.path) ? next() : smallBody(c, next));
 
   app.get("/api/auth/info", (c) => c.json({
     mode: "multi", serverVersion: host.version, password: host.password !== false, signUp: host.signUp(), canResetPassword: host.mailReady && host.password !== false, cliLogin: true, providers: host.providers(),
@@ -238,7 +243,7 @@ export function authRoutes(host: AuthRoutesHost): Hono<AuthEnv> {
   // ---------- 要登录 ----------
 
   app.use("*", async (c, next) => {
-    if (c.req.path.startsWith("/api/auth/") && extras?.paths.includes(c.req.path)) return next();
+    if (c.req.path.startsWith("/api/auth/") && listsPath(extras?.paths, c.req.path)) return next();
     const identity = await accounts.identify(c.req.raw.headers);
     if (!identity) return fail(c, 401, "auth.required", t("未登录"));
     for (const cookie of identity.setCookies) c.header("set-cookie", cookie, { append: true });

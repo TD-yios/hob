@@ -156,7 +156,7 @@ import {
 import { PageHead, Group, PalettePicker, SaveRow, Seg, LinkRow, SetNavHead, SubBack, UpdateDot, availableVersion } from "./SettingsParts.tsx";
 import { MEMORY_PROVIDER_PANELS, getMemoryProviderPanel } from "./memory/registry.ts";
 import { AccountSection } from "./AccountSettings.tsx";
-import { hostedPage, useHostedNews } from "../hosted.tsx";
+import { hostedPages, useHostedPageNews } from "../hosted.tsx";
 import { AppsSettingsSection } from "./AppsSettings.tsx";
 import { ChannelsSection } from "./ChannelsSettings.tsx";
 import { ComputersSection } from "./ComputersSettings.tsx";
@@ -339,7 +339,8 @@ export function SettingsPage({ narrow, leaving }: { narrow: boolean; leaving: bo
   const visibleGroups = filterSettings(groups, navQuery);
   const current = s.section ?? (narrow ? null : "general");
   const updateVersion = canHost(s.me) ? availableVersion(s.update) : null;
-  const news = useHostedNews();
+  const pageNews = useHostedPageNews();
+  const hostedCurrent = hostedPages.find((page) => page.id === current);
   const desktopUpdate = s.desktop?.needsUpdate === true;
   const primary = (s.assistants ?? []).find((a) => a.primary);
   const canAskPrimary = Boolean(primary && hasConfiguredChatModel(s.settings?.settings?.models, s.me));
@@ -461,7 +462,7 @@ export function SettingsPage({ narrow, leaving }: { narrow: boolean; leaving: bo
                     <span className="setitem-label">
                       {item.label}
                       {item.id === "desktop" && desktopUpdate ? <UpdateDot label={t("云桌面需要更新")} /> : null}
-                      {item.id === "support" && news ? <UpdateDot label={news} /> : null}
+                      {pageNews[item.id] ? <UpdateDot label={pageNews[item.id]} /> : null}
                       {item.id === "about" && (updateVersion || desktopUpdate) ? <UpdateDot label={desktopUpdate && !updateVersion ? t("云桌面需要更新") : undefined} version={updateVersion ?? undefined} /> : null}
                     </span>
                     <Icon name="chev" size={15} className="setitem-chev" />
@@ -505,7 +506,7 @@ export function SettingsPage({ narrow, leaving }: { narrow: boolean; leaving: bo
                       <span className="navrow-label">
                         {item.label}
                         {item.id === "desktop" && desktopUpdate ? <UpdateDot label={t("云桌面需要更新")} /> : null}
-                        {item.id === "support" && news ? <UpdateDot label={news} /> : null}
+                        {pageNews[item.id] ? <UpdateDot label={pageNews[item.id]} /> : null}
                         {item.id === "about" && (updateVersion || desktopUpdate) ? <UpdateDot label={desktopUpdate && !updateVersion ? t("云桌面需要更新") : undefined} version={updateVersion ?? undefined} /> : null}
                       </span>
                     </button>
@@ -517,7 +518,7 @@ export function SettingsPage({ narrow, leaving }: { narrow: boolean; leaving: bo
         </nav>
       )}
       <div className="setmain" ref={main}>
-        {!narrow && !s.sub && canAskPrimary && primary && current !== "account" && current !== "multi-user" && current !== "support" && (canUseOwnKeys(s.me) || !isOwnKeySection(current)) ? (
+        {!narrow && !s.sub && canAskPrimary && primary && current !== "account" && current !== "multi-user" && !hostedCurrent && (canUseOwnKeys(s.me) || !isOwnKeySection(current)) ? (
           <div className="setmain-ask">
             <Avatar assistantId={primary.id} sprite={primary.sprite} size={36} />
             <div className="setmain-ask-copy">
@@ -541,8 +542,8 @@ export function SettingsPage({ narrow, leaving }: { narrow: boolean; leaving: bo
           <AccountSection />
         ) : current === "multi-user" ? (
           <MultiUserSection />
-        ) : current === "support" && hostedPage ? (
-          <hostedPage.Section />
+        ) : hostedCurrent ? (
+          <hostedCurrent.Section />
         ) : current === "rules" ? (
           <RulesSection />
         ) : current === "passwords" ? (

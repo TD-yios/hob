@@ -2,7 +2,7 @@
 // 从插件仓库目录（index.json + 插件/应用子目录）生成静态插件市场目录：
 //   index.json（format: 1）、index.json.sig（可选 Ed25519 base64 签名）、icons/<sha256>.<ext>、packages/.../*.zip
 // 同一份输入每次生成的包字节与文件名完全一致（固定时间戳、固定文件排序），不联网。
-// 用法：node scripts/build-market.mjs <插件仓库目录> <输出目录> [--key <Ed25519 私钥 PEM>]
+// 用法：node scripts/build-market.mjs <插件仓库目录> <输出目录> [--community <社区投稿目录>] [--key <Ed25519 私钥 PEM>]
 import { execFileSync } from "node:child_process";
 import { createHash, createPrivateKey, sign } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
@@ -236,7 +236,13 @@ export function buildMarket(repoDir, outDir, options = {}) {
   const more = [];
   const seenPlugins = new Set();
   // more：2.0.1 和更早的版本读不懂的插件，它们只认 plugins
-  const newer = sourceIndex.more ?? [];
+  // 社区投稿在另一个目录里，索引写法一样，只有 more 和 apps，每一项都写明由谁提供
+  const absCommunity = options.community ? resolve(options.community) : undefined;
+  const community = absCommunity ? JSON.parse(readFileSync(join(absCommunity, "index.json"), "utf8")) : {};
+  const submitted = new Set([...(community.more ?? []), ...(community.apps ?? [])]);
+  for (const item of submitted) if (!isObject(item) || !communityOf(item).community) throw new Error(`社区条目没有写由谁提供：${String(item?.id)}`);
+  const baseOf = (item) => submitted.has(item) ? absCommunity : absRepo;
+  const newer = [...(sourceIndex.more ?? []), ...(community.more ?? [])];
 
   for (const item of [...sourceIndex.plugins, ...newer]) {
     if (!isObject(item) || typeof item.id !== "string" || !VALID_ID.test(item.id)) {
@@ -245,8 +251,8 @@ export function buildMarket(repoDir, outDir, options = {}) {
     if (seenPlugins.has(item.id)) throw new Error(`重复的插件 id：${item.id}`);
     seenPlugins.add(item.id);
     const relPath = safeRelPath(item.path ?? item.id, "插件路径");
-    const entryDir = resolve(absRepo, relPath);
-    if (!entryDir.startsWith(absRepo + sep)) throw new Error(`插件路径越界：${relPath}`);
+    const base = baseOf(item), entryDir = resolve(base, relPath);
+    if (!entryDir.startsWith(base + sep)) throw new Error(`插件路径越界：${relPath}`);
 
     const manifestPath = join(entryDir, "plugin.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -299,15 +305,15 @@ export function buildMarket(repoDir, outDir, options = {}) {
 
   const apps = [];
   const seenApps = new Set();
-  for (const item of sourceIndex.apps ?? []) {
+  for (const item of [...(sourceIndex.apps ?? []), ...(community.apps ?? [])]) {
     if (!isObject(item) || typeof item.id !== "string" || !VALID_ID.test(item.id)) {
       throw new Error(`应用条目 id 无效：${String(item?.id)}`);
     }
     if (seenApps.has(item.id)) throw new Error(`重复的应用 id：${item.id}`);
     seenApps.add(item.id);
     const relPath = safeRelPath(item.path ?? `apps/${item.id}`, "应用路径");
-    const entryDir = resolve(absRepo, relPath);
-    if (!entryDir.startsWith(absRepo + sep)) throw new Error(`应用路径越界：${relPath}`);
+    const base = baseOf(item), entryDir = resolve(base, relPath);
+    if (!entryDir.startsWith(base + sep)) throw new Error(`应用路径越界：${relPath}`);
 
     const manifest = JSON.parse(readFileSync(join(entryDir, "app.json"), "utf8"));
     if (!isObject(manifest) || manifest.id !== item.id || typeof manifest.version !== "string" || !manifest.version) {
@@ -361,12 +367,15 @@ function parseCli(argv) {
   const positionals = [];
   let key;
   let updatedAt;
+  let community;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--key" && argv[i + 1]) {
       key = argv[++i];
     } else if (arg.startsWith("--key=")) {
       key = arg.slice("--key=".length);
+    } else if (arg === "--community" && argv[i + 1]) {
+      community = argv[++i];
     } else if (arg === "--updated-at" && argv[i + 1]) {
       updatedAt = argv[++i];
     } else if (arg.startsWith("--updated-at=")) {
@@ -378,17 +387,17 @@ function parseCli(argv) {
     }
   }
   if (positionals.length < 2) {
-    throw new Error("用法：node scripts/build-market.mjs <插件仓库目录> <输出目录> [--key <Ed25519 私钥 PEM>]");
+    throw new Error("用法：node scripts/build-market.mjs <插件仓库目录> <输出目录> [--community <社区投稿目录>] [--key <Ed25519 私钥 PEM>]");
   }
-  return { repoDir: positionals[0], outDir: positionals[1], key, updatedAt };
+  return { repoDir: positionals[0], outDir: positionals[1], key, updatedAt, community };
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname);
 if (isMain) {
   try {
-    const { repoDir, outDir, key, updatedAt } = parseCli(process.argv.slice(2));
-    const result = buildMarket(repoDir, outDir, { key, updatedAt });
-    console.log(`已生成市场目录：${result.plugins.length} 个插件、${result.apps.length} 个应用 → ${resolve(outDir)}`);
+    const { repoDir, outDir, ...options } = parseCli(process.argv.slice(2));
+    const result = buildMarket(repoDir, outDir, options);
+    console.log(`已生成市场目录：${result.plugins.length + result.more.length} 个插件、${result.apps.length} 个应用 → ${resolve(outDir)}`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

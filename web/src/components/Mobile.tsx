@@ -1,12 +1,12 @@
 // 手机（宽 < 768px）：底部标签栏（首页、对话、动态、应用、我）的三个根页 + 右栏内容的整页。
 import { asksUser } from "../../../shared/activity-text.ts";
-import { memo, useMemo, useRef, type ReactNode } from "react";
+import { Fragment, memo, useMemo, useRef, type ReactNode } from "react";
 import { t } from "../../../shared/i18n.ts";
 import { useLayerMotion } from "../motion.ts";
 import { conversations, pinList } from "../home.ts";
 import { Icon, type IconName } from "../icons.tsx";
 import { hasAccount } from "../account.ts";
-import { hostedPage, useHostedNews } from "../hosted.tsx";
+import { hostedPages, useHostedNews, useHostedPageNews } from "../hosted.tsx";
 import { openKnowledge, openPlugins, openSettings, openSettingsSection, openStars, setMobileTab, shallow, useAppSelect, type MobileTab, type PanelPage, type State } from "../store.ts";
 import { triggerCommandPalette } from "./CommandPalette.tsx";
 import { PhoneHome } from "./PhoneHome.tsx";
@@ -68,7 +68,7 @@ export const MobileList = memo(function MobileList() {
 /** 「我」：最上面是自己的账号（几个人一起用时才有），下面是电脑左栏底部那几项，照手机设置页的分组卡片排；插件和设置有新版本时带着小圆点。 */
 export function MobileMe() {
   const s = useAppSelect((st: State) => ({ update: st.update, pluginUpdates: st.pluginUpdates, desktop: st.desktop, me: st.me }), shallow);
-  const news = useHostedNews();
+  const pageNews = useHostedPageNews();
   const updateVersion = availableVersion(s.update);
   const desktopUpdate = s.desktop?.needsUpdate === true;
   const pluginUpdateCount = (s.pluginUpdates ?? []).length;
@@ -104,7 +104,7 @@ export function MobileMe() {
           <div className="set-mgroup-card">
             {item("plugin", t("插件"), () => openPlugins(), pluginUpdateCount ? <UpdateDot label={t("{n} 个插件有新版本", { n: pluginUpdateCount })} /> : null)}
             {item("gear", t("设置"), openSettings, updateVersion || desktopUpdate ? <UpdateDot label={desktopUpdate && !updateVersion ? t("云桌面需要更新") : undefined} version={updateVersion ?? undefined} /> : null)}
-            {hostedPage?.shown(s.me) ? item(hostedPage.icon, hostedPage.label(), () => openSettingsSection("support"), news ? <UpdateDot label={news} /> : null) : null}
+            {hostedPages.filter((page) => page.shown(s.me)).map((page) => <Fragment key={page.id}>{item(page.icon, page.label(), () => openSettingsSection(page.id), pageNews[page.id] ? <UpdateDot label={pageNews[page.id]} /> : null)}</Fragment>)}
           </div>
         </section>
       </div>

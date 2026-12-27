@@ -11,6 +11,7 @@ import { appUrl } from "../base-url.ts";
 import { prefersReducedMotion } from "../motion.ts";
 import { fmtWhen } from "../util.ts";
 import { canHost, hasAccount } from "../account.ts";
+import { MarketExtra } from "../hosted.tsx";
 import { addCustomPlugin, addPluginSource, cancelAppUpload, clearPluginInstallProgress, deletePluginSource, installLocalApp, refreshPluginSources, closePlugins, installMarketApp, installPlugin, updatePlugin, loadPluginCatalog, loadPlugins, openApp, openPlugins, uploadPluginZip, useApp, MOCK, type PluginPage } from "../store.ts";
 import type { AppUploadPreview } from "../../../shared/types.ts";
 import { DialogShell } from "./DialogShell.tsx";
@@ -492,7 +493,7 @@ export function Plugins({ narrow, leaving }: { narrow: boolean; leaving: boolean
     }
   };
   const check = <button className="hob-icon-btn" title={t("检查更新")} aria-label={t("检查更新")} disabled={checking} onClick={() => { setChecking(true); run(() => refreshPluginSources().finally(() => setChecking(false))); }}><Icon name={checking ? "spin" : "retry"} size={18} className={checking ? "spin" : undefined} /></button>;
-  const plus = <span className="plugin-head-actions">{check}{canHost(s.me) ? <button className="hob-icon-btn" title={t("添加插件源")} aria-label={t("添加插件源")} onClick={() => setSourceDialog(true)}><Icon name="plus" size={18} /></button> : null}</span>;
+  const plus = <span className="plugin-head-actions"><MarketExtra tab={typeFilter} />{check}{canHost(s.me) ? <button className="hob-icon-btn" title={t("添加插件源")} aria-label={t("添加插件源")} onClick={() => setSourceDialog(true)}><Icon name="plus" size={18} /></button> : null}</span>;
   const zipInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const uploadZip = async (file: File | undefined) => {

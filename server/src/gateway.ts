@@ -13,10 +13,10 @@ import { UserState } from "../../shared/user-state.ts";
 import type { SharedWay } from "../../shared/accounts.ts";
 import { AccountsUnavailable, Accounts, CLIENT_IP_HEADER, OWNER_ID, type Account, type AccountsMore, type Identity } from "./auth/accounts.ts";
 import { clientAddress } from "./auth/attempt-limit.ts";
-import { smtpMailer } from "./auth/mail.ts";
+import { smtpMailer, type Mailer } from "./auth/mail.ts";
 import { openKv } from "./shared-kv.ts";
 import { loginProviders } from "./auth/providers.ts";
-import { authRoutes, isAuthPath, type AccountExtras } from "./auth/routes.ts";
+import { authRoutes, isAuthPath, listsPath, type AccountExtras } from "./auth/routes.ts";
 import { MultiUser } from "./auth/multi-user.ts";
 import type { ManageHost } from "./auth/manage.ts";
 import { SharedModels } from "./auth/shared-models.ts";
@@ -77,6 +77,8 @@ export interface GatewayInside extends ManageHost {
   setWay: (what: SharedWay, on: boolean) => Promise<void>;
   /** 以主人的身份向他自己的服务发一条请求 */
   asOwner: (request: Request) => Promise<Response>;
+  /** 配了发信（HOB_SMTP_URL）时用来发邮件 */
+  sendMail?: Mailer["send"];
 }
 
 export interface Gateway {
@@ -147,6 +149,7 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
   sharePluginClients(home);
   const kv = await openKv();
   const smtpUrl = process.env.HOB_SMTP_URL?.trim();
+  const mailer = smtpUrl ? smtpMailer(smtpUrl, process.env.HOB_MAIL_FROM?.trim() || `Hob <no-reply@${publicUrl.hostname}>`) : undefined;
   const accounts = await Accounts.open({
     file: join(systemDir(home), "accounts.db"),
     pool: await remotePool(),
@@ -158,7 +161,7 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
     ...(listed ? { listed } : {}),
     providers,
     ...(hosted ? { more: hosted.accounts } : {}),
-    ...(smtpUrl ? { mail: smtpMailer(smtpUrl, process.env.HOB_MAIL_FROM?.trim() || `Hob <no-reply@${publicUrl.hostname}>`) } : {}),
+    ...(mailer ? { mail: mailer } : {}),
   });
 
   if (listed && password && !smtpUrl) console.warn("HOB_ALLOWED_EMAILS 现在只对第三方登录起作用：没配发信（HOB_SMTP_URL），没法确认用密码注册的人真有那个邮箱，他们照旧按注册方式来。");
@@ -366,7 +369,8 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
       if (!(await known(appUser))) return text(404, t("没有这个应用。"));
       return serveUser(appUser, async (user) => (await appsResponse(user.runtime, request, "apps", address)) ?? text(404, t("没有这个应用。")), `app:${appUser}`);
     }
-    if (Number(request.headers.get("content-length")) > (UPLOAD.test(url.pathname) ? holding.max : MAX_BODY)) return json(413, "too_large", t("内容过大，未接收。"));
+    const isUpload = UPLOAD.test(url.pathname) || listsPath(hosted?.extras.uploadPaths, url.pathname);
+    if (Number(request.headers.get("content-length")) > (isUpload ? holding.max : MAX_BODY)) return json(413, "too_large", t("内容过大，未接收。"));
 
     if (url.pathname === "/api/tls-check") return new Response(null, { status: (await mayIssue(url.searchParams.get("domain") ?? "")) ? 200 : 404 });
 
@@ -381,7 +385,7 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
     if (url.pathname.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(request.method) && origin && origin !== publicUrl.origin && !url.pathname.startsWith("/api/auth/callback/")) {
       return json(403, "auth.wrong_origin", t("请通过 {url} 访问 Hob，当前地址不支持登录和修改。", { url: publicUrl.origin }));
     }
-    if (isAuthPath(url.pathname) || hosted?.extras.paths.includes(url.pathname)) return auth.fetch(new Request(request, { headers }));
+    if (isAuthPath(url.pathname) || listsPath(hosted?.extras.paths, url.pathname)) return auth.fetch(new Request(request, { headers }));
     const forApps = url.pathname === "/apps-auth";
     if (!forApps && !url.pathname.startsWith("/api/")) return site.fetch(request);
 
@@ -455,6 +459,7 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
     await pool.acquire(OWNER_ID);
     // 先算好给大家用哪些模型，再让别人进来
     await hosted?.attach({ ...manage, home, version, publicUrl: publicUrl.origin, pool, owner: () => owner, config: () => config.multiUser!, save, refresh, sharedModels, sharedSearch, services, setWay,
+      ...(mailer ? { sendMail: mailer.send } : {}),
       asOwner: (request) => serveUser(OWNER_ID, async (user) => user.app.fetch(handOver(request, new Headers({ "content-type": "application/json" }), user, true))) });
     await own?.relist();
     // 上次停的时候手上有事的人，不等第一个整分钟

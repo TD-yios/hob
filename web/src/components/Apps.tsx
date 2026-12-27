@@ -7,6 +7,7 @@ import { t, currentLocale } from "../../../shared/i18n.ts";
 import type { AppAccess, AppConfigFieldView, AppStats, AppStatus, AppSummary, AppUpdate, GroupSummary, PluginSourceView } from "../../../shared/types.ts";
 import { appAddress, canEmbed } from "../app-url.ts";
 import { copyText } from "../clipboard.ts";
+import { AppPublishExtra } from "../hosted.tsx";
 import { Icon } from "../icons.tsx";
 import { MOCK_HOST, mockAppHtml } from "../mock-apps.ts";
 import { Avatar } from "../sprites.tsx";
@@ -563,6 +564,7 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
                 {app.published ? t("发布新版本") : t("发布到市场")}
               </button>
             ) : null}
+            {canPublish ? <AppPublishExtra app={app} /> : null}
           </span>
         </div>
       ) : null}
