@@ -8,7 +8,7 @@ Hob is a single Node process, and all of its data lives in `HOB_HOME` (`~/.hob` 
 
 ## Docker
 
-The image is `ghcr.io/hob-bot/hob` (amd64 and arm64) and data lives in the `hob-data` volume; in a source checkout, add `--build` to build the image locally. The port is bound to localhost; for direct LAN access change it to `"30148:30148"` in `compose.yaml`. Jobs and local-command plugin servers run inside the container, which includes git, curl, python3, ripgrep, fd, node and npx. To let jobs work on projects on the host, create `workspace/` (the container runs as uid 1000) and uncomment the `./workspace:/workspace` mount. The image has no uv: to use the keyless WebRouter web search, run `python3 -m pip install --user uv` once inside the Hob container; it lands in `/data/local/bin`, which is on `PATH` and kept in the volume.
+The image is `ghcr.io/hob-bot/hob` (amd64 and arm64) and data lives in the `hob-data` volume; in a source checkout, add `--build` to build the image locally. The port is bound to localhost; for direct LAN access change it to `"30148:30148"` in `compose.yaml`. Jobs and local-command plugin servers run inside the container, which includes git, curl, python3, ripgrep, fd, node, npx and uv (`uvx`), so the keyless WebRouter web search works out of the box. Additional tools you install land in `/data/local/bin`, which is on `PATH` and kept in the volume. To let jobs work on projects on the host, create `workspace/` (the container runs as uid 1000) and uncomment the `./workspace:/workspace` mount.
 
 ## Keep it running
 
