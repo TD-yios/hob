@@ -273,6 +273,7 @@ export function createRuntime(options: CreateRuntimeOptions): HobRuntime {
     maxAgentDelayMs: settings!.settings.models.retry?.maxAgentDelayMs ?? 30_000,
     baseDelayMs: 2_000,
   });
+  options.pi.retryExtraErrors = () => settings!.settings.models.retry?.extraErrors ?? [];
   applyNetworkProxy(settings.settings.general.proxy, settings.settings.general.noProxy);
   const sandbox = sandboxFor(options.home);
   if (sandbox.kind === "container") sandbox.timezone = () => settings.settings.general.timezone;

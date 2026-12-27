@@ -14,6 +14,7 @@ import {
   createAssistantMessageEventStream,
   isContextOverflow,
   type Api,
+  type AssistantMessage,
   type AuthOperationOptions,
   type Context,
   type Credential,
@@ -66,6 +67,7 @@ import {
   oauthFailureErrorCode,
   oauthReloginHint,
   redactSensitiveText,
+  isRetryableModelError,
   sanitizeModelErrorMessage,
   type OAuthFailureKind,
   plainError,
@@ -111,6 +113,8 @@ export interface PiHostOptions {
   retry?: { maxRetries?: number; baseDelayMs?: number };
   /** 引擎重试设置；没有传时沿用测试/调用方的 retry。运行时可现读用户设置，使已打开会话也生效。 */
   retrySettings?: () => { maxRetries: number; maxAgentDelayMs: number; baseDelayMs?: number };
+  /** 当前用户额外指定的模型错误名单；每次判断时现读。 */
+  retryExtraErrors?: () => readonly string[];
   /** 显式开放白名单内的订阅 OAuth 服务商（默认关闭；google-ai-ultra 与 anthropic 永远阻断） */
   allowedSubscriptionOAuth?: ReadonlySet<string>;
   /** 压缩策略与断路器/超时覆盖（默认按模型上下文窗口自适应）。 */
@@ -746,6 +750,8 @@ export class PiHost {
   readonly hasExplicitRetry: boolean;
   /** 当前用户的模型重试设置；运行时修改后已打开会话下一次调用即读取。 */
   retrySettings?: PiHostOptions["retrySettings"];
+  /** 当前用户额外指定的模型错误名单；运行时修改后下一次调用即读取。 */
+  retryExtraErrors?: PiHostOptions["retryExtraErrors"];
   /** 服务商套进引擎（设 Key、注册兼容接口）；引擎建好、返回之前调一次。 */
   configure?: (runtime: ModelRuntime) => Promise<void>;
   /** OAuth 刷新失败时的回调（携带结构化错误码与代际，通知 ProviderService 记录状态）。 */
@@ -803,6 +809,7 @@ export class PiHost {
     this.modelsPath = options.modelsPath ?? join(this.engineDir, "models.json");
     this.authPath = join(this.engineDir, "auth.json");
     this.retrySettings = options.retrySettings;
+    this.retryExtraErrors = options.retryExtraErrors;
     this.hasExplicitRetry = options.retry !== undefined;
     this.authStore = new EngineAuthStore(this.authPath, (providerId) =>
       checkOAuthAdmission(providerId, { allowedSubscriptionOAuth: options.allowedSubscriptionOAuth }).allowed,
@@ -1669,6 +1676,19 @@ export class PiHost {
       tools: [...options.tools, ...memoryTools, ...(copies ? ["copy_files"] : [])],
       customTools: toolFailureText(customTools),
     });
+    if (this.retryExtraErrors) {
+      const getExtraErrors = this.retryExtraErrors;
+      const retryableSession = session as unknown as {
+        _isRetryableError: (message: AssistantMessage) => boolean;
+      };
+      const originalIsRetryableError = retryableSession._isRetryableError.bind(session);
+      retryableSession._isRetryableError = (message) => {
+        if (originalIsRetryableError(message)) return true;
+        // The SDK deliberately sends context overflow to compaction instead of retrying it.
+        if (isContextOverflow(message, model.contextWindow)) return false;
+        return isRetryableModelError(message, getExtraErrors());
+      };
+    }
     activeSession = session;
     session.subscribe((event) => {
       if (event.type === "agent_start") repeatFailures.clear();

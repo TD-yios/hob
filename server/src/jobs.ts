@@ -7,7 +7,6 @@ import { basename, dirname, extname, join, posix, resolve } from "node:path";
 import { userDb } from "./db.ts";
 import { SessionLog } from "./session-log.ts";
 import { SessionManager, type AgentSession } from "@earendil-works/pi-coding-agent";
-import { isRetryableAssistantError } from "@earendil-works/pi-ai";
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { commandSummary } from "../../shared/command.ts";
 import { t } from "../../shared/i18n.ts";
@@ -60,7 +59,7 @@ import { combinedSkills, recordSkillUse, usableAssistantSkills } from "./assista
 import { backgroundSettings } from "../../shared/background.ts";
 import { jobReopenNote, type EventDetails, type JobReopenKind } from "./router.ts";
 import type { HobRuntime } from "./runtime.ts";
-import { modelCallFailureText, retryActivityLabel, retryFailureModelNote, retryFailureText, sanitizeModelErrorMessage, showPath } from "./text.ts";
+import { modelCallFailureText, isRetryableModelError, retryActivityLabel, retryFailureModelNote, retryFailureText, sanitizeModelErrorMessage, showPath } from "./text.ts";
 import { monthDayText, monthDayTimeText } from "./time.ts";
 import { SEDIMENT_PROMPT_HEAD, STEP_EVENT_LIMIT, JOB_REMINDER_LEAD, browserCommandLabel, browserToolLabel, contextPercentOf, deriveSteps, reminderStep, replyMs, textOfContent, toolStep, withOutput } from "./transcript.ts";
 import { registerAddPasskeyTool, registerAskTool, registerDesktopBrowserUiTool, registerDesktopScreenTool, registerFillNewPasswordTool, registerImageTool, registerLoginTool, registerReportTool, registerSave2faTool, registerSubmitAppReleaseTool } from "./worker-tools.ts";
@@ -1313,7 +1312,7 @@ export class JobManager {
         if (failed) {
           worker.retryAttempts ??= 1;
           worker.retryWaitedMs ??= 0;
-          worker.retryTransient ??= isRetryableAssistantError(event.message);
+          worker.retryTransient ??= isRetryableModelError(event.message, worker.session ? this.runtime.settings.settings.models.retry?.extraErrors ?? [] : []);
         }
         if (worker.job.agent) {
           worker.turnError = failed

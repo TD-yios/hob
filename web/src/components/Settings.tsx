@@ -3561,6 +3561,12 @@ function ModelsHome({ view, providerNames = {} }: { view: ModelsView; providerNa
   const { models, save, roles, feedback } = useModelSettings();
   const compactionMode = compactionModeOf(models);
   const compactionBasic = compactionMode === "basic";
+  const [extraErrorsDraft, setExtraErrorsDraft] = useState(() => (models.retry?.extraErrors ?? []).join(", "));
+  useEffect(() => setExtraErrorsDraft((models.retry?.extraErrors ?? []).join(", ")), [models.retry?.extraErrors]);
+  const saveExtraErrors = () => {
+    const extraErrors = extraErrorsDraft.split(/[,，\n]/).map((value) => value.trim()).filter(Boolean);
+    save({ retry: { ...(models.retry ?? { maxRetries: 5, maxAgentDelayMs: 30_000 }), extraErrors } });
+  };
   const byRef = new Map(view.models.map((model) => [model.ref, model]));
   const providerLabel = (providerId?: string) => (providerId ? providerNames[providerId] ?? providerId : "");
   const pickOptions = (current: string) => [
@@ -3681,10 +3687,16 @@ function ModelsHome({ view, providerNames = {} }: { view: ModelsView; providerNa
               />
             </span>
           </div>
+          <div className="mline retry-extra-row">
+            <span className="k">{t("额外重试的错误")}</span>
+            <span className="vals">
+              <div className="field"><input aria-label={t("额外重试的错误")} value={extraErrorsDraft} onChange={(event) => setExtraErrorsDraft(event.target.value)} onBlur={saveExtraErrors} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} placeholder={t("例如 529, 上游繁忙")} /></div>
+            </span>
+          </div>
         </div>
         <div className="note">{(models.retry?.maxRetries ?? 5) === 0
-          ? t("按现在的设置，不会自动重试。额度用完、密钥失效等错误也不会重试。")
-          : t("按现在的设置，最多等待约 {wait}。额度用完、密钥失效等错误不会重试。", { wait: retryWaitText(models.retry?.maxRetries ?? 5, models.retry?.maxAgentDelayMs ?? 30_000) })}</div>
+          ? t("按现在的设置，不会自动重试。限流、服务器错误、超时和网络中断会自动重试的规则在开启重试后生效；中转服务的报错无法识别时，可在此填写错误码或关键词，多条用逗号分隔。额度用完、密钥失效、参数不对和内容被拒绝等错误不会重试。")
+          : t("按现在的设置，最多等待约 {wait}；等待从 2 秒起翻倍，到单次最长等待为止。限流、服务器错误、超时和网络中断会自动重试。中转服务的报错无法识别时，可在此填写错误码或关键词，多条用逗号分隔。额度用完、密钥失效、参数不对和内容被拒绝等错误不会重试。", { wait: retryWaitText(models.retry?.maxRetries ?? 5, models.retry?.maxAgentDelayMs ?? 30_000) })}</div>
       </Group>
 
       <Group>

@@ -4,6 +4,7 @@ import { staff } from "../../shared/service.ts";
 import { containsSensitiveFragment, redactSensitiveText } from "../../shared/redact.ts";
 import type { ProviderOAuthErrorCode } from "../../shared/types.ts";
 import { admin } from "./quota.ts";
+import { isContextOverflow, isRetryableAssistantError, type AssistantMessage } from "@earendil-works/pi-ai";
 
 /** 左栏头像下的小字：去掉多余空白，超过 max 个字符按 Unicode 码点截断（不劈开代理对，不补省略号）。 */
 export function clampDuty(value: string, max = 8): string {
@@ -217,6 +218,25 @@ export function plainError(message: string, code = ""): Error {
 
 /** 是不是 plainError 写的那句 */
 export const isPlainError = (message: string | undefined): boolean => ownWords.has(message ?? "");
+
+/** 判断引擎或用户名单是否认为模型错误值得重试；不把 Hob 自己的提示和上下文溢出交给名单。 */
+export function isRetryableModelError(message: AssistantMessage, extraErrors: readonly string[] = []): boolean {
+  if (message.stopReason === "aborted" || isPlainError(message.errorMessage) || isContextOverflow(message)) return false;
+  if (isRetryableAssistantError(message)) return true;
+  const raw = message.errorMessage ?? "";
+  const lower = raw.toLowerCase();
+  return extraErrors.some((value) => {
+    if (typeof value !== "string") return false;
+    const needle = value.trim();
+    if (!needle) return false;
+    if (/^\d+$/.test(needle)) {
+      const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "i").test(raw);
+    }
+    return lower.includes(needle.toLowerCase());
+  });
+}
+
 
 /**
  * 统一的模型/传输层错误脱敏与受控摘要：

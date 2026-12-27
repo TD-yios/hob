@@ -74,7 +74,7 @@ const FILE = "system/settings.json";
 const THEMES: Theme[] = ["system", "light", "dark"];
 const DEFAULT_CONVERSATION_THINKING: ThinkingLevel = "low";
 const DEFAULT_WORK_THINKING: ThinkingLevel = "high";
-export const DEFAULT_MODEL_RETRY: Required<ModelRetrySettings> = { maxRetries: 5, maxAgentDelayMs: 30_000 };
+export const DEFAULT_MODEL_RETRY: Required<ModelRetrySettings> = { maxRetries: 5, maxAgentDelayMs: 30_000, extraErrors: [] };
 
 /** config.json 里搬过来的旧模型设置。 */
 export interface LegacyModels {
@@ -174,11 +174,26 @@ export function validScores(value: unknown): value is ModelScores {
   return ["smart", "cost", "speed"].every((key) => typeof scores[key] === "number" && Number.isInteger(scores[key]) && (scores[key] as number) >= 0 && (scores[key] as number) <= 100);
 }
 
+function normalizeExtraErrors(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const value of raw) {
+    if (typeof value !== "string") continue;
+    const clean = [...value.trim()].slice(0, 100).join("");
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
 function normalizeModelRetry(raw: unknown, fallback: Required<ModelRetrySettings>): Required<ModelRetrySettings> {
   const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
   const maxRetries = [0, 3, 5, 10, 20].includes(Number(input.maxRetries)) ? Number(input.maxRetries) as Required<ModelRetrySettings>["maxRetries"] : fallback.maxRetries;
   const maxAgentDelayMs = [10_000, 30_000, 60_000, 300_000].includes(Number(input.maxAgentDelayMs)) ? Number(input.maxAgentDelayMs) as Required<ModelRetrySettings>["maxAgentDelayMs"] : fallback.maxAgentDelayMs;
-  return { maxRetries, maxAgentDelayMs };
+  return { maxRetries, maxAgentDelayMs, extraErrors: normalizeExtraErrors(input.extraErrors ?? fallback.extraErrors) };
 }
 
 /** 名单：去掉空的和重复的；角色必须在名单里，不在就退到角色的默认值。 */
@@ -247,6 +262,7 @@ function normalizeModels(raw: unknown, base: ModelSettings): ModelSettings {
   const retryFallback: Required<ModelRetrySettings> = {
     maxRetries: base.retry?.maxRetries ?? DEFAULT_MODEL_RETRY.maxRetries,
     maxAgentDelayMs: base.retry?.maxAgentDelayMs ?? DEFAULT_MODEL_RETRY.maxAgentDelayMs,
+    extraErrors: base.retry?.extraErrors ?? DEFAULT_MODEL_RETRY.extraErrors,
   };
   return {
     roster,
@@ -678,6 +694,14 @@ export class SettingsStore {
       const retry = models.retry as Record<string, unknown>;
       if (retry.maxRetries !== undefined && ![0, 3, 5, 10, 20].includes(Number(retry.maxRetries))) throw new Error("重试次数只能是 0、3、5、10 或 20 次。");
       if (retry.maxAgentDelayMs !== undefined && ![10_000, 30_000, 60_000, 300_000].includes(Number(retry.maxAgentDelayMs))) throw new Error("单次最长等待只能是 10 秒、30 秒、1 分钟或 5 分钟。");
+      if (retry.extraErrors !== undefined) {
+        if (!Array.isArray(retry.extraErrors)) throw new Error("额外重试的错误必须是数组，最多 20 条，每条最多 100 个字符。");
+        if (retry.extraErrors.length > 20) throw new Error("额外重试的错误最多填写 20 条。");
+        for (const error of retry.extraErrors) {
+          if (typeof error !== "string") throw new Error("额外重试的错误必须是文字，最多 20 条，每条最多 100 个字符。");
+          if ([...error].length > 100) throw new Error("额外重试的错误每条最多 100 个字符。");
+        }
+      }
     }
     if (Array.isArray(models.roster)) {
       for (const entry of models.roster) {

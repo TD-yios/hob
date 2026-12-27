@@ -6,8 +6,10 @@ import { fauxAssistantMessage, fauxText } from "@earendil-works/pi-ai";
 import { makeHob, waitFor } from "./helpers.ts";
 import { SettingsStore } from "../src/settings.ts";
 import { userDb } from "../src/db.ts";
+import { isRetryableModelError, plainError } from "../src/text.ts";
 
 const failed503 = () => fauxAssistantMessage("", { stopReason: "error", errorMessage: "upstream API error (503): Service Unavailable" });
+const failedRelay = () => fauxAssistantMessage("", { stopReason: "error", errorMessage: "relay error 9001: 上游繁忙" });
 
 describe("模型错误重试设置", () => {
   it("fills defaults when an old settings file has no retry fields", () => {
@@ -15,13 +17,60 @@ describe("模型错误重试设置", () => {
     try {
       userDb(home).write("system/settings.json", { revision: 1, settings: { models: { roster: [], conversation: { ref: "", thinking: "low" }, work: { ref: "", thinking: "high" } } } });
       const store = new SettingsStore(home);
-      expect(store.settings.models.retry).toEqual({ maxRetries: 5, maxAgentDelayMs: 30_000 });
+      expect(store.settings.models.retry).toEqual({ maxRetries: 5, maxAgentDelayMs: 30_000, extraErrors: [] });
     } finally { rmSync(home, { recursive: true, force: true }); }
   });
   it("uses five retries and a 30-second per-retry cap by default", () => {
     const hob = makeHob();
     try {
-      expect(hob.runtime.settings.settings.models.retry).toEqual({ maxRetries: 5, maxAgentDelayMs: 30_000 });
+      expect(hob.runtime.settings.settings.models.retry).toEqual({ maxRetries: 5, maxAgentDelayMs: 30_000, extraErrors: [] });
+    } finally { hob.close(); }
+  });
+
+
+  it("retries an unrecognized relay error only when its code or phrase is listed", async () => {
+    const plain = makeHob();
+    try {
+      plain.faux.setResponses([failedRelay(), fauxAssistantMessage("不应重试")]);
+      await plain.runtime.router.send("hob", { text: "查一下状态" });
+      await plain.runtime.router.waitIdle("hob");
+      expect(plain.faux.state.callCount).toBe(1);
+    } finally { plain.close(); }
+
+    const listed = makeHob({}, { settings: { models: { retry: { maxRetries: 3, maxAgentDelayMs: 10_000, extraErrors: ["9001"] } } } });
+    try {
+      listed.faux.setResponses([failedRelay(), fauxAssistantMessage("重试成功")]);
+      await listed.runtime.router.send("hob", { text: "查一下状态" });
+      await listed.runtime.router.waitIdle("hob");
+      expect(listed.faux.state.callCount).toBe(2);
+      expect(listed.runtime.router.items("hob").items.some((item) => item.kind === "assistant" && item.text.includes("重试成功"))).toBe(true);
+    } finally { listed.close(); }
+  });
+
+  it("matches extra errors literally, case-insensitively, and keeps numeric codes independent", () => {
+    const error = (text: string) => fauxAssistantMessage("", { stopReason: "error", errorMessage: text });
+    expect(isRetryableModelError(error("relay 15290 request"), ["529"])).toBe(false);
+    expect(isRetryableModelError(error("RELAY BUSY"), ["busy"])).toBe(true);
+    expect(isRetryableModelError(error("relay [busy]"), ["[busy]"])).toBe(true);
+    expect(isRetryableModelError(error("relay error 529"), ["529"])).toBe(true);
+  });
+
+  it("lets an explicit quota entry retry, but never retries Hob or context-overflow messages from the list", () => {
+    const error = (text: string) => fauxAssistantMessage("", { stopReason: "error", errorMessage: text });
+    expect(isRetryableModelError(error("insufficient_quota"), [])).toBe(false);
+    expect(isRetryableModelError(error("insufficient_quota"), ["insufficient_quota"])).toBe(true);
+    expect(isRetryableModelError(plainError("服务暂时不可用"), ["服务暂时不可用"])).toBe(false);
+    expect(isRetryableModelError(error("prompt is too long: 210000 tokens > 200000 maximum"), ["too long"])).toBe(false);
+    expect(isRetryableModelError({ ...error("network error"), stopReason: "aborted" }, ["network"])).toBe(false);
+  });
+
+  it("reports how many retries failed", async () => {
+    const hob = makeHob({}, { retry: { maxRetries: 1, baseDelayMs: 1 } });
+    try {
+      hob.faux.setResponses([failed503(), failed503()]);
+      await hob.runtime.router.send("hob", { text: "查一下状态" });
+      await hob.runtime.router.waitIdle("hob");
+      await waitFor(() => hob.runtime.router.items("hob").items.some((item) => item.kind === "note" && item.text.includes("重试 1 次仍未成功")));
     } finally { hob.close(); }
   });
 
@@ -64,6 +113,31 @@ describe("模型错误重试设置", () => {
       expect(hob.faux.state.callCount).toBe(1);
     } finally { hob.close(); }
   });
+
+  it("normalizes the extra error list, enforces its save limits, and preserves it when another retry field changes", () => {
+    const home = mkdtempSync(join(tmpdir(), "hob-extra-errors-"));
+    try {
+      userDb(home).write("system/settings.json", {
+        revision: 1,
+        settings: {
+          models: {
+            roster: [],
+            conversation: { ref: "", thinking: "low" },
+            work: { ref: "", thinking: "high" },
+            retry: { maxRetries: 5, maxAgentDelayMs: 30_000, extraErrors: ["  529 ", "", "529", " upstream busy "] },
+          },
+        },
+      });
+      const store = new SettingsStore(home);
+      expect(store.settings.models.retry?.extraErrors).toEqual(["529", "upstream busy"]);
+      const revision = store.get().revision;
+      const saved = store.patch(revision, { models: { retry: { maxRetries: 3 } } });
+      expect(saved?.settings.models.retry?.extraErrors).toEqual(["529", "upstream busy"]);
+      expect(() => store.patch(saved!.revision, { models: { retry: { extraErrors: Array.from({ length: 21 }, (_, index) => String(index)) } } })).toThrow("20 条");
+      expect(() => store.patch(saved!.revision, { models: { retry: { extraErrors: ["x".repeat(101)] } } })).toThrow("最多 100 个字符");
+    } finally { rmSync(home, { recursive: true, force: true }); }
+  });
+
 
   it("reads changed retry settings in an already-open session", async () => {
     const hob = makeHob({}, { retry: null, settings: { models: { retry: { maxRetries: 0, maxAgentDelayMs: 10_000 } } } });

@@ -600,6 +600,8 @@ export interface ModelRetrySettings {
   maxRetries?: 0 | 3 | 5 | 10 | 20;
   /** 单次等待上限（毫秒）；未设置时使用 Hob 默认值。 */
   maxAgentDelayMs?: 10_000 | 30_000 | 60_000 | 300_000;
+  /** 引擎未识别、但用户希望重试的错误码或关键词。 */
+  extraErrors?: string[];
 }
 
 /** 设置 → 模型。 */

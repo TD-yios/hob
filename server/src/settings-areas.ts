@@ -1756,7 +1756,7 @@ const MODELS_AREA: SettingsArea = {
     { name: "suggest", label: "推荐提问模型（旧字段）", type: "object", description: "旧字段，等同于 background.assist（辅助模型）；推荐改用 background" },
     { name: "thinkingChoice", label: "任务思考档选择", type: "enum", description: "auto（按任务选择）或 fixed（固定默认档）", options: ["auto", "fixed"] },
     { name: "compaction", label: "压缩方式", type: "enum", description: "smart（智能压缩：提前压缩长对话，先精简旧工具结果，用整理模型写摘要，闲置时自动整理）或 basic（基础压缩：上下文快满时才压缩，保留最近对话，用内置写法写摘要，不提前精简也不闲置整理）；改动对所有会话立即生效", options: ["smart", "basic"] },
-    { name: "retry", label: "模型出错时", type: "object", description: "{ maxRetries: 0|3|5|10|20, maxAgentDelayMs: 10000|30000|60000|300000 }；等待从 2 秒起翻倍，到单次最长等待为止；额度用完、密钥失效、参数不对和内容被拒绝通常不重试" },
+    { name: "retry", label: "模型出错时", type: "object", description: "{ maxRetries: 0|3|5|10|20, maxAgentDelayMs: 10000|30000|60000|300000, extraErrors?: string[] }；等待从 2 秒起翻倍，到单次最长等待为止；额度用完、密钥失效、参数不对和内容被拒绝通常不重试；extraErrors 是额外重试的错误码或关键词，最多 20 条，每条最多 100 个字符" },
     { name: "roster", label: "可用模型名单", type: "array", description: "数组 [{ ref, note?, thinking?, scores?, scoresConfirmed? }]" },
     { name: "thinking", label: "自定义思考档", type: "object", description: "对象 { \"provider/modelId\": { off?: ..., low?: ..., ... } | null }，值为 null 表示恢复默认" },
   ],

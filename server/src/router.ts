@@ -2,7 +2,7 @@ import { asksUser } from "../../shared/activity-text.ts";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { guardProactiveTools, proactiveContactReason, proactiveToolGate } from "./proactive-tools.ts";
 import { pluginCommandToolsForAssistant, pluginToolDisplayNames, pluginToolsForAssistant, type PluginElicitationHandler } from "./plugin-host.ts";
-import { getSupportedThinkingLevels, isRetryableAssistantError } from "@earendil-works/pi-ai";
+import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { parseStreamingJson } from "@earendil-works/pi-ai/utils/json-parse";
 import { mkdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -79,6 +79,7 @@ import {
   retryActivityLabel,
   retryFailureModelNote,
   retryFailureText,
+  isRetryableModelError,
   sanitizeErrorSummary,
   sanitizeModelErrorMessage,
   truncatedReplyText,
@@ -1775,7 +1776,7 @@ export class RouterManager {
       if (failed) {
         state.retryAttempts ??= 1;
         state.retryWaitedMs ??= 0;
-        state.retryTransient ??= isRetryableAssistantError(message);
+        state.retryTransient ??= isRetryableModelError(message, this.runtime.settings.settings.models.retry?.extraErrors ?? []);
       }
       const truncated = isTinyLengthReply(message);
       const errorProviderId = state.session?.model?.provider ?? message.provider;
