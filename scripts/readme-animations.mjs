@@ -367,21 +367,22 @@ async function freezeFrames(browser, base, src, prefix) {
 }
 
 /** 用 marked 把两份 README 渲染成 HTML，1000px 整页截一张，看图片引用和新画面配不配。 */
-async function renderReadmes(browser) {
+async function renderReadmes(browser, base) {
   const page = await browser.newPage({ viewport: { width: CHECK_WIDTH, height: 1200 }, deviceScaleFactor: 1 });
   for (const [file, name] of [["README.zh-CN.md", "readme-zh"], ["README.md", "readme-en"]]) {
     const source = await readFile(resolve(file), "utf8");
     const body = await marked.parse(source);
-    await page.setContent(`<!doctype html><meta charset="utf-8"><style>
+    await page.setContent(`<!doctype html><meta charset="utf-8"><base href="${base}"><style>
       body { margin: 0; padding: 24px 0; width: ${CHECK_WIDTH}px; font: 16px/1.65 -apple-system,"Segoe UI","PingFang SC","Noto Sans SC",sans-serif; color: #1f2328; }
       .markdown-body { padding: 0 24px; }
       img { max-width: 100%; display: block; height: auto; }
+      [align="center"] img { display: inline-block; vertical-align: middle; }
       h1,h2,h3 { line-height: 1.3; } table { border-collapse: collapse; } th,td { border: 1px solid #d1d9e0; padding: 4px 10px; }
       code { background: #f6f8fa; padding: .2em .4em; border-radius: 6px; font-size: 85%; }
       pre code { display: block; padding: 12px; overflow: auto; }
       blockquote { margin: 0; padding: 0 1em; color: #59636e; border-left: .25em solid #d1d9e0; }
       [align="center"] { text-align: center; }
-    </style><div class="markdown-body">${body}</div>`);
+    </style><div class="markdown-body">${body}</div>`, { waitUntil: "networkidle" });
     await page.evaluate(async () => {
       await Promise.all([...document.images].map((img) => img.decode().catch(() => undefined)));
       // 远程徽章可能连不上，别等太久
@@ -408,7 +409,7 @@ try {
   try {
     browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox", "--disable-gpu"] });
     if (readme) {
-      await renderReadmes(browser);
+      await renderReadmes(browser, base);
       names.length = 0;
     }
     let stage = null;
