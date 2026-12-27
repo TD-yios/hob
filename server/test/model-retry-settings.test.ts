@@ -35,8 +35,8 @@ describe("模型错误重试设置", () => {
     try {
       hob.faux.setResponses([failed503(), failed503(), fauxAssistantMessage("完成")]);
       await hob.runtime.router.send("hob", { text: "查一下状态" });
-      await waitFor(() => activities.some((label) => label.includes("1 秒后重试（第 2 次）") && label.includes("模型服务返回 503")));
-      await waitFor(() => activities.some((label, index) => index > activities.findIndex((item) => item.includes("1 秒后重试（第 2 次）")) && label === "正在思考…"));
+      await waitFor(() => activities.some((label) => label.includes("1 秒后重试（第 1 次）") && label.includes("模型服务返回 503")));
+      await waitFor(() => activities.some((label, index) => index > activities.findIndex((item) => item.includes("1 秒后重试（第 1 次）")) && label === "正在思考…"));
       await hob.runtime.router.waitIdle("hob");
       expect(hob.runtime.router.summary(hob.runtime.store.assistant("hob")!).activity).toBeNull();
     } finally { off(); hob.close(); }
@@ -48,7 +48,7 @@ describe("模型错误重试设置", () => {
       hob.faux.setResponses([failed503(), fauxAssistantMessage("继续处理")]);
       const job = await hob.runtime.jobs.start("hob", { title: "查一下状态", instruction: "查一下状态" });
       await waitFor(() => Boolean(hob.runtime.store.job(job.id)?.retrying));
-      expect(hob.runtime.store.job(job.id)?.retrying).toBe("1 秒后重试（第 2 次）· 模型服务返回 503");
+      expect(hob.runtime.store.job(job.id)?.retrying).toBe("1 秒后重试（第 1 次）· 模型服务返回 503");
       await waitFor(() => hob.faux.state.callCount >= 2 && !hob.runtime.store.job(job.id)?.retrying);
       await hob.runtime.jobs.stop(job.id);
     } finally { hob.close(); }

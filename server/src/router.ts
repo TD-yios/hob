@@ -1760,7 +1760,7 @@ export class RouterManager {
       state.retryTransient = true;
       this.setActivity(state, {
         state: "thinking",
-        label: retryActivityLabel(reason, event.delayMs, event.attempt + 1),
+        label: retryActivityLabel(reason, event.delayMs, event.attempt),
       });
     }
     if (event.type === "message_end" && event.message.role === "assistant") {
@@ -3618,17 +3618,17 @@ export class RouterManager {
       : truncated && !error
         ? truncatedReplyText(modelName, state.session?.model?.provider === SHARED_PROVIDER)
         : modelCallFailureText(error, modelName, true);
-    const withRetry = error && state.retryAttempts && state.retryAttempts > 1
+    const withRetry = error && !showOverflow && state.retryAttempts && state.retryAttempts > 1
       ? retryFailureText(error, modelName, state.retryAttempts, state.retryWaitedMs ?? 0, true)
       : text;
     await this.note(state, "info", withRetry);
-    // 用户看到的说明和助手看到的事实分开；事实不作为用户消息显示。
+    // 单聊里这一行是卡片，不进模型上下文：另记一句面向模型的事实说明，下一轮它知道上一轮没有回出去。群里那行本来就在时间线上
     const modelNote = showOverflow && overflowError
       ? overflowCompactionModelNote(overflowError, overflowKind)
       : error
-        ? retryFailureModelNote(error, modelName, state.retryAttempts ?? 1, state.retryWaitedMs ?? 0, Boolean(state.retryTransient))
-        : undefined;
-    if (modelNote) await this.remember(state.assistantId, modelNote, state.place).catch(() => undefined);
+        ? `上一轮没有回复出去。${retryFailureModelNote(error, modelName, state.retryAttempts ?? 1, state.retryWaitedMs ?? 0, Boolean(state.retryTransient))}`
+        : text;
+    if (!state.place.groupId) await this.remember(state.assistantId, modelNote, state.place).catch(() => undefined);
   }
 
   private async fail(state: RouterState, error: unknown): Promise<void> {

@@ -2906,7 +2906,7 @@ cp now.txt "$seen"`,
 
   if (scene === "model-retry" || scene === "model-retry-failed") {
     const hob = assistants.find((a) => a.id === "hob")!;
-    const retryLabel = L("30 秒后重试（第 3 次）· 模型服务返回 503", "Retrying in 30s (attempt 3) · 503 from the model service");
+    const retryLabel = L("16 秒后重试（第 4 次）· 模型服务返回 503", "Retrying in 16s (retry 4) · 503 from the model service");
     hob.busy = scene === "model-retry";
     hob.activity = scene === "model-retry" ? { state: "thinking", label: retryLabel } : null;
     items.hob = [
@@ -5827,7 +5827,7 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     ["house", "stock", "把仓库里的货扫一遍记下来，月底和货架对一遍。", "做好了，不过应用端口没对外开放，现在从外面打不开；部署那边把 30149 映射出来就能用。"],
   ];
   // README 截图用的场景内容是挑过的，不往里加；卡片写法的演示（412）也只要卡片那一条回复
-  for (const [aid, appId, ask, reply] of scene.startsWith("readme") || scene.startsWith("job-agent") || scene === "job-cards" || scene === "setup-cards" || scene.startsWith("cards-380-") || scene.startsWith("inline-cards") || scene.startsWith("share-") || scene.startsWith("charts-") || scene.startsWith("card-states") || scene.startsWith("card-showcase-") || scene.startsWith("app-market-env-cards") || scene === "mermaid" || scene === "mermaid-dark" || scene === "card-icons" || scene === "login-cards-screens" || scene === "image-viewer" || scene === "desktop-delete-card" ? [] : appTalk) {
+  for (const [aid, appId, ask, reply] of scene.startsWith("readme") || scene.startsWith("job-agent") || scene.startsWith("model-retry") || scene === "job-cards" || scene === "setup-cards" || scene.startsWith("cards-380-") || scene.startsWith("inline-cards") || scene.startsWith("share-") || scene.startsWith("charts-") || scene.startsWith("card-states") || scene.startsWith("card-showcase-") || scene.startsWith("app-market-env-cards") || scene === "mermaid" || scene === "mermaid-dark" || scene === "card-icons" || scene === "login-cards-screens" || scene === "image-viewer" || scene === "desktop-delete-card" ? [] : appTalk) {
     const app = appList.find((entry) => entry.id === appId);
     if (!app) continue;
     app.itemId = `app-card-${appId}`;

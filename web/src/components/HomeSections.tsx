@@ -244,14 +244,13 @@ function JobRow({
   onClick: () => void;
 }) {
   const s = useAppSelect(pickJobs, shallow);
-  const status = job.retrying ? { ...JOB_STATUS.running, text: job.retrying } : jobStatusMeta(job, s.jobs);
   return (
     <button className="list-row home-row job" onClick={onClick}>
       <Face owner={owner} size={size} moving={moving} />
       <span className="nm">{job.routineId ? <Icon name="clock" size={14} /> : null}<AgentTag agent={job.agent} named={false} />{job.title}</span>
       <span className="tm">{time}</span>
       <span className="pv">{plainText(text)}</span>
-      <StatusTag meta={status} />
+      <StatusTag meta={jobStatusMeta(job, s.jobs)} />
     </button>
   );
 }

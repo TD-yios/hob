@@ -1224,7 +1224,7 @@ export class JobManager {
         worker.retryWaitedMs = (worker.retryWaitedMs ?? 0) + event.delayMs;
         worker.retryTransient = true;
         worker.lastActivityAt = Date.now();
-        const line = retryActivityLabel(reason, event.delayMs, event.attempt + 1);
+        const line = retryActivityLabel(reason, event.delayMs, event.attempt);
         const current = this.store.job(running.id);
         if (current) {
           const next = { ...current, retrying: line };
