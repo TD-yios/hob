@@ -12,6 +12,8 @@ export interface HostedPage {
   search: () => string;
   shown: (me: Me | null | undefined) => boolean;
   Section: () => ReactNode;
+  /** 写了就在电脑左侧竖栏的头像上面也放一格，值是格子下面的短名字 */
+  rail?: () => string;
 }
 export const hostedPages: HostedPage[] = [];
 
