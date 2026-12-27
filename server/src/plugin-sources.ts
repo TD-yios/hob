@@ -629,7 +629,8 @@ export class OfficialMarketCache {
     options: Pick<PluginSourcesOptions, "officialKeys" | "fallbackUrl" | "fetchImpl"> = {},
   ) {
     this.officialKeys = options.officialKeys;
-    this.fallbackUrl = options.fallbackUrl ?? OFFICIAL_FALLBACK_GIT_URL;
+    // 换了市场地址的，连不上时不退回我们的仓库：那不是他要的市场
+    this.fallbackUrl = options.fallbackUrl ?? (officialUrl === OFFICIAL_SOURCE_URL ? OFFICIAL_FALLBACK_GIT_URL : "");
     this.customFetch = options.fetchImpl;
   }
 
