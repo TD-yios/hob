@@ -97,6 +97,19 @@
 - 支持私聊和群聊（群里点名、回复消息或发 `/` 命令才会响应）、纯文字、按钮模板与 Flex 选单（最多 12 个按钮）、发送 PNG/JPEG 图片（通过 Hob 短期签名地址，10 分钟过期）和接收附件。
 - `replyToken` 只能用一次且约一分钟有效：50 秒内首条消息优先走免费的 reply，超期或同一轮后续消息直接走 push；月度额度用尽时会如实提示。
 
+### Messenger
+
+走官方 Messenger Platform Send API，需要公网 HTTPS 回调地址。
+
+1. 在 [Meta for Developers](https://developers.facebook.com/apps) 创建或选择应用，添加 **Messenger** 产品，并将 Page 连接到应用。
+2. 在 **Messenger → Settings** 为该 Page 生成 **Page access token**；在 **应用设置 → 基本设置** 复制 **App Secret**。
+3. 把两项填入 Hob 并保存。没有公网 HTTPS 地址时，先在「设置 → 渠道」填写「Hob 的网址」。
+4. 复制线路页显示的 Callback URL 和验证令牌，在 Meta 的 **Webhooks** 中为该 Page 填写并订阅 `messages` 和 `messaging_postbacks`。
+5. 在 Messenger 中向该 Page 发送 Hob 显示的配对码。
+
+- 支持私聊纯文字、图片和文件收发（发送单文件最多 25 MB）、按钮模板（最多 3 个）、Quick Replies（最多 13 个）和正在输入；不支持编辑已发消息、群聊、表情回应和原生输入框。
+- 超过 Messenger 24 小时会话窗口时，Hob 会保留消息并等对方再次发消息后再发。
+
 ### 微信
 
 走微信官方给 AI 助手开的接口，助手在微信里是一个叫 ClawBot 的聊天。

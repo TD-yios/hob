@@ -67,6 +67,17 @@ export function mockChannels({ db, emit, L, scene }: {
         "1. Open the [LINE Developers Console](https://developers.line.biz/console/), then create a Provider and a Messaging API channel.\n2. Copy the **Channel secret** under **Basic settings**, then select Issue under **Messaging API → Channel access token** to copy a long-lived **Channel access token**.\n3. Paste both values below and save. If Hob doesn't have a public HTTPS address yet, set Hob's URL under Settings → Channels first.\n4. After saving, Hob registers the Webhook URL automatically and tests connectivity. Confirm **Use webhook** is turned on in the LINE Developers Console.",
       ),
     },
+    {
+      id: "messenger", name: "Messenger",
+      config: [
+        { key: "pageToken", title: "Page access token", description: L("在 Meta for Developers 的 Messenger 设置中为 Page 生成。", "Generated for your Page under Messenger settings in Meta for Developers."), sensitive: true, required: true },
+        { key: "appSecret", title: "App Secret", description: L("在 Meta for Developers 的应用设置 → 基本设置中获取。", "Found under App Settings → Basic in Meta for Developers."), sensitive: true, required: true },
+      ],
+      setup: L(
+        "1. 打开 [Meta for Developers](https://developers.facebook.com/apps)，创建或选择一个应用，添加 **Messenger** 产品，并将 Page 连接到应用。\n2. 在 **Messenger → Settings** 为该 Page 生成 **Page access token**；在 **应用设置 → 基本设置** 复制 **App Secret**，将两项填写到下方并保存。\n3. 保存后复制线路页显示的 Callback URL 和验证令牌，在 Meta 的 **Webhooks** 中为该 Page 填写并订阅 `messages` 和 `messaging_postbacks`。没有公网 HTTPS 地址时，请先在「设置 → 渠道」填写「Hob 的网址」。",
+        "1. Open [Meta for Developers](https://developers.facebook.com/apps), create or choose an app, add the **Messenger** product, and connect your Page.\n2. Generate a **Page access token** for the Page under **Messenger → Settings**, copy the **App Secret** under **App Settings → Basic**, then paste both below and save.\n3. After saving, copy the Callback URL and verify token from the line page into Meta **Webhooks** for this Page and subscribe to `messages` and `messaging_postbacks`. If Hob doesn't have a public HTTPS address yet, set Hob's URL under Settings → Channels first.",
+      ),
+    },
   ];
   const me = { userId: "10086", name: L("小林", "Sam"), chatId: "10086" };
   const pairing = () => ({ code: "7K4M9P2X", expiresAt: minutesAgo(-23 * 60), url: "https://chat.example.test/hob_inbox_bot?start=7K4M9P2X", qrSvg: QR });
@@ -79,6 +90,7 @@ export function mockChannels({ db, emit, L, scene }: {
     { id: "ln-slack", platform: "slack", config: {}, secrets: { botToken: true, appToken: true }, botName: "@hob_workspace", owner: me, createdAt: minutesAgo(1500), threads: true, status: { state: "online" } },
     { id: "ln-wa", platform: "whatsapp", config: { phoneNumberId: "100200300400" }, secrets: { token: true, appSecret: true }, botName: "Hob Cloud", owner: me, createdAt: minutesAgo(900), webhook: "https://hob.example.test/api/channels/hook/ln-wa", status: { state: "online" } },
     { id: "ln-line", platform: "line", config: {}, secrets: { token: true, secret: true }, botName: "Hob LINE", owner: me, createdAt: minutesAgo(600), webhook: "https://hob.example.test/api/channels/hook/ln-line", status: { state: "online" } },
+    { id: "ln-msgr", platform: "messenger", config: {}, secrets: { pageToken: true, appSecret: true }, botName: "Hob Page", owner: me, createdAt: minutesAgo(300), webhook: "https://hob.example.test/api/channels/hook/ln-msgr", status: { state: "online" } },
     { id: "ln-new", platform: "telegram", config: {}, secrets: { token: true }, botName: "@hob_inbox_bot", pairing: pairing(), createdAt: minutesAgo(1), status: { state: "online" } },
   ];
   const logins = new Map<string, { platform: string; lineId?: string; polls: number; card?: string }>();

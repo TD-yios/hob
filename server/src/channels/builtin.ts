@@ -2,6 +2,7 @@
 import { discordPlatform } from "./discord.ts";
 import { feishuPlatform } from "./feishu.ts";
 import { linePlatform } from "./line.ts";
+import { messengerPlatform } from "./messenger.ts";
 import { slackPlatform } from "./slack.ts";
 import { telegramPlatform } from "./telegram.ts";
 import { weixinPlatform } from "./weixin.ts";
@@ -16,4 +17,5 @@ export const BUILTIN_PLATFORMS: readonly ChannelPlatform[] = [
   weixinPlatform(),
   whatsappPlatform(),
   linePlatform(),
+  messengerPlatform(),
 ];
