@@ -6,7 +6,7 @@ import { clientDeclaration } from "./plugin-config.ts";
 import { OFFICIAL_SOURCE } from "./plugin-sources.ts";
 import { readSecrets, writeSecret } from "./secrets.ts";
 
-interface PluginClient { clientId: string; clientSecret?: string; plugins?: string[] }
+interface PluginClient { clientId: string; clientSecret?: string; plugins?: string[]; updatedAt?: string }
 const KEY = "plugin-clients";
 let home: string | undefined;
 
@@ -27,7 +27,7 @@ export function signInApps(catalog: Listed[]): SignInAppView[] {
     app.plugins.push({ id: plugin.id, name: typeof displayName === "string" ? displayName : plugin.id, on: !all[id]?.plugins || all[id].plugins.includes(plugin.id) });
     found.set(id, app);
   }
-  for (const [id, { clientId, clientSecret }] of Object.entries(all)) found.set(id, { ...(found.get(id) ?? { id, plugins: [] }), clientId, hasSecret: Boolean(clientSecret) });
+  for (const [id, { clientId, clientSecret, updatedAt }] of Object.entries(all)) found.set(id, { ...(found.get(id) ?? { id, plugins: [] }), clientId, hasSecret: Boolean(clientSecret), ...(updatedAt ? { updatedAt } : {}) });
   return [...found.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 
@@ -36,7 +36,7 @@ export function saveSignInApp(id: string, input: Record<string, unknown>): boole
   const all = read(), text = (value: unknown) => typeof value === "string" ? value.trim() : "", clientId = text(input.clientId);
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || !clientId) return false;
   const clientSecret = text(input.clientSecret) || (all[id]?.clientId === clientId ? all[id].clientSecret : undefined);
-  all[id] = { clientId, ...(clientSecret ? { clientSecret } : {}), ...(Array.isArray(input.plugins) ? { plugins: input.plugins.map(text).filter(Boolean) } : {}) };
+  all[id] = { clientId, ...(clientSecret ? { clientSecret } : {}), ...(Array.isArray(input.plugins) ? { plugins: input.plugins.map(text).filter(Boolean) } : {}), updatedAt: new Date().toISOString() };
   write(all);
   return true;
 }

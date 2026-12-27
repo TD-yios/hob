@@ -72,7 +72,7 @@ describe("设置 → 多用户", () => {
     expect((await ask("PUT", `${PAGE}/sign-in-apps/photos`, owner, { clientSecret: "shh" })).status).toBe(400);
     expect((await ask("PUT", `${PAGE}/sign-in-apps/photos`, owner, { clientId: "app-1", clientSecret: "shh-secret" })).status).toBe(200);
     const saved = await view();
-    expect(saved.signInApps).toEqual([{ id: "photos", plugins: [], clientId: "app-1", hasSecret: true }]);
+    expect(saved.signInApps).toMatchObject([{ id: "photos", plugins: [], clientId: "app-1", hasSecret: true, updatedAt: expect.any(String) }]);
     expect(JSON.stringify(saved)).not.toContain("shh-secret");
     expect(JSON.stringify((await settings(mia.cookie)))).not.toContain("app-1");
     await ask("PUT", `${PAGE}/sign-in-apps/photos`, owner, { clientId: "app-1", plugins: [] });

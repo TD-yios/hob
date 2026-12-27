@@ -75,6 +75,8 @@ export interface GatewayInside extends ManageHost {
   sharedSearch: SharedSearch;
   services: SharedServices;
   setWay: (what: SharedWay, on: boolean) => Promise<void>;
+  /** 登录应用配置发生变化时，让用到它的连接重连 */
+  signInAppChanged: (id: string) => Promise<void>;
   /** 以主人的身份向他自己的服务发一条请求 */
   asOwner: (request: Request) => Promise<Response>;
   /** 配了发信（HOB_SMTP_URL）时用来发邮件 */
@@ -458,7 +460,7 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
     await accounts.ensureOwner({ email: config.multiUser!.ownerEmail, name: "Hob", passwordHash: config.passwordHash });
     await pool.acquire(OWNER_ID);
     // 先算好给大家用哪些模型，再让别人进来
-    await hosted?.attach({ ...manage, home, version, publicUrl: publicUrl.origin, pool, owner: () => owner, config: () => config.multiUser!, save, refresh, sharedModels, sharedSearch, services, setWay,
+    await hosted?.attach({ ...manage, home, version, publicUrl: publicUrl.origin, pool, owner: () => owner, config: () => config.multiUser!, save, refresh, sharedModels, sharedSearch, services, setWay, signInAppChanged,
       ...(mailer ? { sendMail: mailer.send } : {}),
       asOwner: (request) => serveUser(OWNER_ID, async (user) => user.app.fetch(handOver(request, new Headers({ "content-type": "application/json" }), user, true))) });
     await own?.relist();

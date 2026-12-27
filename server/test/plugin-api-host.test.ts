@@ -110,7 +110,7 @@ it("lets everyone on a shared server use the owner's sign-in app without seeing 
   expect(saveSignInApp("runs", { clientId: "" })).toBe(false);
   expect(saveSignInApp("runs", { clientId: "owner-id", clientSecret: "owner-secret" })).toBe(true);
   const listed = { id: "runs", source: "official", manifest };
-  expect(signInApps([listed, { ...listed, id: "copy", community: { publisher: "x" } }])).toEqual([{ id: "runs", clientId: "owner-id", hasSecret: true, plugins: [{ id: "runs", name: "Runs", on: true }] }]);
+  expect(signInApps([listed, { ...listed, id: "copy", community: { publisher: "x" } }])).toMatchObject([{ id: "runs", clientId: "owner-id", hasSecret: true, plugins: [{ id: "runs", name: "Runs", on: true }] }]);
 
   host.store.installBundled("runs", dir);
   await host.reload("runs");

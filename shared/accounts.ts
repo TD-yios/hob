@@ -96,7 +96,7 @@ export type SharedWay = (typeof SHARED_WAYS)[number];
 
 /** GET /api/multi-user?search=：设置里的「多用户」页，只有主人有。改动都回最新的一整份 */
 /** 服务方的登录应用：主人登记一次，用到它的插件大家点一下就能登录 */
-export interface SignInAppView { id: string; plugins: { id: string; name: string; on: boolean }[]; clientId?: string; hasSecret?: boolean }
+export interface SignInAppView { id: string; plugins: { id: string; name: string; on: boolean }[]; clientId?: string; hasSecret?: boolean; updatedAt?: string }
 
 export interface MultiUserView {
   signInApps: SignInAppView[];
