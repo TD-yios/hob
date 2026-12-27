@@ -211,7 +211,7 @@ export function authRoutes(host: AuthRoutesHost): Hono<AuthEnv> {
 
   // iPhone 上的「通过 Apple 登录」：App 直接拿到苹果签的身份，不用打开网页
   app.post("/api/auth/app/apple", async (c) => {
-    const input = await body<{ identityToken: string; nonce: string; name: string; device: Device }>(c);
+    const input = await body<{ identityToken: string; nonce: string; name: string; /** 旧版 App 不给 */ authorizationCode: string; device: Device }>(c);
     if (!host.providers().some((item) => item.id === "apple")) return fail(c, 400, "auth.unknown_provider", t("未启用此登录方式"));
     const headers = new Headers(c.req.raw.headers);
     extras?.appSignIn?.(headers, input);
@@ -219,6 +219,8 @@ export function authRoutes(host: AuthRoutesHost): Hono<AuthEnv> {
     const sent = await forward(c, "/sign-in/social", { provider: "apple", idToken: { token: text(input.identityToken, 8000), nonce: text(input.nonce), ...(name ? { user: { name: { firstName: name } } } : {}) } }, headers);
     // 这里的令牌是苹果给的，不是「链接失效」
     if (sent.result.status === 401) return fail(c, 401, "auth.failed", t("操作未完成，请重试"));
+    // 不等苹果回应：登录不因为它变慢
+    if (sent.ok && input.authorizationCode) void accounts.keepAppleGrant(text(input.authorizationCode, 2000));
     return appSignIn(c, sent, input.device);
   });
 

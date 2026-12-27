@@ -102,7 +102,11 @@ export function cookieOf(headers: Headers, name: string): string | undefined {
   return undefined;
 }
 
-const withoutTokens = <T extends object>(account: T): T => ({ ...account, ...Object.fromEntries(["accessToken", "refreshToken", "idToken"].filter((key) => key in account).map((key) => [key, null])) });
+/** 苹果的 refresh token 挪到 webGrant 里留着，注销时撤销授权要用；其余的都不留。 */
+const withoutTokens = <T extends object>(account: T, provider: unknown): T => ({
+  ...account, ...Object.fromEntries(["accessToken", "refreshToken", "idToken"].filter((key) => key in account).map((key) => [key, null])),
+  ...(provider === "apple" && "refreshToken" in account && account.refreshToken ? { webGrant: account.refreshToken } : {}),
+});
 
 function openDatabase(file: string | undefined): DatabaseSync {
   const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
@@ -191,6 +195,9 @@ export class Accounts {
         additionalFields: {
           email: { type: "string", required: false },
           usedAt: { type: "date", required: false, input: false },
+          // 苹果的 refresh token，只能拿来撤销授权（providers.ts）：网页登录得到的、App 登录得到的
+          webGrant: { type: "string", required: false, input: false, returned: false },
+          appGrant: { type: "string", required: false, input: false, returned: false },
         },
       },
       socialProviders: options.providers?.social ?? {},
@@ -217,12 +224,12 @@ export class Accounts {
             },
           },
         },
-        // 只用第三方认人，不替用户调它们的接口：令牌不留在库里
+        // 只用第三方认人，不替用户调它们的接口：令牌不留在库里，苹果的除外（withoutTokens）
         account: { create: { before: async (account) => {
           // 同一家里换了个人、用着同一个邮箱（离职的人的邮箱给了新人）：不能并进原来那个人的账号
           if (await accounts.hasProvider(account.userId, account.providerId)) throw new APIError("FORBIDDEN", { code: "account_not_linked", message: "another person of this provider is linked" });
-          return { data: withoutTokens(account) };
-        } }, update: { before: async (account) => ({ data: withoutTokens(account) }) } },
+          return { data: withoutTokens(account, account.providerId) };
+        } }, update: { before: async (account, context) => ({ data: withoutTokens(account, account.providerId ?? context?.params?.id) }) } },
         session: {
           create: {
             before: async (session) => {
@@ -436,8 +443,25 @@ export class Accounts {
     });
   }
 
+  /** App 上用苹果登录时一起给的 authorizationCode：换成 refresh token 记在那个人名下。换不成只记日志，登录照常。 */
+  async keepAppleGrant(code: string): Promise<void> {
+    try {
+      const grant = await this.options.providers?.apple?.exchange(code);
+      if (grant) await (await this.store()).updateMany({ model: "account", where: [{ field: "providerId", value: "apple" }, { field: "accountId", value: grant.sub }], update: { appGrant: grant.token } });
+    } catch (error) { console.error("没能记下苹果的登录授权，注销账号时将无法撤销：", error); }
+  }
+
+  /** 先取出来，等账号或绑定删掉以后再叫它去撤销。以前登录的没留下 refresh token，跳过；苹果没回应只记日志。 */
+  private async appleRevoker(userId: string): Promise<() => void> {
+    const apple = this.options.providers?.apple;
+    const rows = apple ? await (await this.store()).findMany<Row>({ model: "account", where: [{ field: "userId", value: userId }, { field: "providerId", value: "apple" }] }) : [];
+    return () => { for (const { webGrant: web, appGrant: app } of rows) void apple!.revoke({ web, app }).catch((error: unknown) => console.error(`没能撤销 ${userId} 的苹果登录授权：`, error)); };
+  }
+
   async unlink(userId: string, providerId: string): Promise<void> {
+    const revoke = providerId === "apple" ? await this.appleRevoker(userId) : undefined;
     await (await this.store()).deleteMany({ model: "account", where: [{ field: "userId", value: userId }, { field: "providerId", value: providerId }] });
+    revoke?.();
   }
 
   /** 关掉密码登录以后，以前设过的也当没有：改密码的入口不出现，注销时也不问 */
@@ -448,8 +472,10 @@ export class Accounts {
   /** 删掉账号本身；数据目录由网关收拾。 */
   async remove(id: string): Promise<void> {
     if (id === OWNER_ID) throw new Error("不能删除服务所有者");
+    const revoke = await this.appleRevoker(id);
     await this.endSessions(id);
     await this.ctx.internalAdapter.deleteUser(id);
+    revoke();
   }
 
   // ---------- 设备 ----------
