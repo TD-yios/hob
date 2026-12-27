@@ -408,7 +408,7 @@ describe("message_group topic follow-up", () => {
     const res = await tool.execute("mg-1", { groupId: group.id, topic: topic.id, note: "存储已经扩容 4 TB，可以继续迁移。" }, undefined, undefined, undefined as never);
 
     expect((res as { terminate?: boolean }).terminate).not.toBe(true);
-    expect(resultText(res)).toBe(`已转到群「数据迁移小组」的话题「备份迁移」（${topic.id}），群主「运维助手」接着办。有了结论会回到这里。`);
+    expect(resultText(res)).toBe(`已转到群「数据迁移小组」的话题「备份迁移」，群主「运维助手」接着办。有了结论会回到这里。\ntopic：${topic.id}`);
     const last = hob.runtime.store.groupItems(topic.id).at(-1);
     expect(last).toMatchObject({ kind: "user", text: "存储已经扩容 4 TB，可以继续迁移。", forwardedFrom: { assistantId: "hob" } });
     expect(deliverSpy).toHaveBeenCalledWith(
@@ -452,7 +452,7 @@ describe("message_group topic follow-up", () => {
     const deliverSpy = vi.spyOn(hob.runtime.groups, "deliverEvent").mockResolvedValue();
     const tool = buildRouterTools(hob.runtime, "hob").find((item) => item.name === "message_group")!;
     const res = await tool.execute("mg-reopen", { groupId: group.id, topic: topic.id, note: "请再补跑一次增量校验。" }, undefined, undefined, undefined as never);
-    expect(resultText(res)).toContain(`已转到群「数据迁移小组」的话题「备份迁移」（${topic.id}）`);
+    expect(resultText(res)).toContain(`topic：${topic.id}`);
     expect(deliverSpy).toHaveBeenCalledTimes(1);
 
     const reopened = hob.runtime.store.group(topic.id)!;
