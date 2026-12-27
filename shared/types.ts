@@ -371,6 +371,8 @@ export interface PluginView {
 }
 export interface PluginAvatarSeriesView { id: string; name: string; errors: string[] }
 export interface PluginsView { plugins: PluginView[]; migrationErrors: string[]; providerHost?: ProviderHostStatusView }
+/** 社区投稿的条目由谁提供；官方的没有这一项 */
+export interface CommunityView { publisher: string; verified?: boolean; contact?: string }
 export interface PluginSourceView { id: string; name: string; subtitle?: string; url: string; updatedAt?: string; error?: string; refreshing?: boolean; git?: boolean; official?: boolean }
 export type AppConfigValue = string | number | boolean | (string | number | boolean)[];
 export interface AppConfigFieldView {
@@ -461,6 +463,7 @@ export interface CatalogAppItem {
   installedAssistants: string[];
   /** 目录与清单的防 TOCTOU 快照摘要（与 install_market_app 确认卡复用同一快照函数） */
   snapshot?: string;
+  community?: CommunityView;
   error?: string;
 }
 /** 上传的应用 zip 暂存预览（POST /api/plugins/upload 认出应用时返回）：确认前只解压和校验，不运行任何东西。 */
@@ -475,7 +478,7 @@ export interface AppUploadPreview {
   manifest: AppManifestView;
 }
 export interface PluginCatalogView {
-  plugins: { id: string; version: string; manifest: Record<string, unknown>; installed: boolean; hasProviders?: boolean; source?: string; sourceName?: string; sourceSubtitle?: string; error?: string }[];
+  plugins: { id: string; version: string; manifest: Record<string, unknown>; installed: boolean; hasProviders?: boolean; source?: string; sourceName?: string; sourceSubtitle?: string; community?: CommunityView; error?: string }[];
   apps?: CatalogAppItem[];
   sources?: PluginSourceView[];
 }

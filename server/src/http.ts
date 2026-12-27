@@ -1614,7 +1614,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     }
     const pluginId = pendingPluginOAuthId(state, options.home);
     try {
-      const result = await completePluginOAuth(state, code, options.home, c.req.query("iss"));
+      const result = await completePluginOAuth(state, code, options.home, (id, service) => runtime.plugins.oauthTarget(id, service), c.req.query("iss"));
       await runtime.plugins.reload(result.id);
       return c.html('<!doctype html><html><head><meta charset="utf-8"></head><body>授权完成，可以关闭此窗口。<script>window.close()</script></body></html>');
     } catch (error) {
@@ -1963,7 +1963,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     }
   });
   app.delete("/api/plugins/:id/services/:service/oauth", async c => {
-    try { const id = c.req.param("id"); disconnectPluginOAuth(runtime.plugins.oauthTarget(id, c.req.param("service"))); await runtime.plugins.reload(id); return c.json(pluginView(id)); }
+    try { const id = c.req.param("id"); await disconnectPluginOAuth(runtime.plugins.oauthTarget(id, c.req.param("service"))); await runtime.plugins.reload(id); return c.json(pluginView(id)); }
     catch (error) { return c.json({ error: pluginError(error) }, 400); }
   });
   app.get("/api/plugins/:id/login/status", async c => {

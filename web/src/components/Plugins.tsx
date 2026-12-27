@@ -182,10 +182,10 @@ export function PluginRow({
 
 function PluginCard({ item, sourceLabel, update, onOpen, onInstall, onUpdate }: { item: CatalogPluginItem; sourceLabel?: string; update: boolean; onOpen?: () => void; onInstall: () => void; onUpdate: () => void }) {
   const name = pluginName(item.manifest, item.id);
-  const publisher = pluginPublisher(item.manifest);
+  const publisher = item.community?.publisher || pluginPublisher(item.manifest);
   const meta = [publisher, sourceLabel].filter(Boolean).join(" · ");
   const categories = pluginCategories(item.manifest, item.hasProviders).map(categoryName).join(" · ");
-  const unofficial = isUnofficialPlugin(item.manifest, item.hasProviders);
+  const unofficial = isUnofficialPlugin(item.manifest, item.hasProviders) || Boolean(item.community);
   const away = hasAccount(useApp().me) && needsOwnMachine(item.manifest, item.hasProviders);
   const button = (label: string, onClick: () => void) => <button type="button" className="hob-btn plugin-install" onClick={onClick}>{label}</button>;
   const head = (

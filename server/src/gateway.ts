@@ -30,6 +30,7 @@ import { systemDir, writeConfig, type HobConfig, type MultiUserConfig } from "./
 import { forgetRemote, remotePool } from "./db-remote.ts";
 import { serveWeb } from "./http.ts";
 import { guardGuestRequests } from "./network-proxy.ts";
+import { sharePluginClients, usesSignInApp } from "./plugin-clients.ts";
 import { handBackPluginOAuth, pluginOAuthClient } from "./plugin-oauth.ts";
 import { embeddingModel, shareEmbedding } from "./embedding.ts";
 import { shareImage } from "./image.ts";
@@ -143,6 +144,7 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
   // 接了别的实现时注册方式归它管，HOB_SIGN_UP 由它自己读
   const { mode: fixedSignUp, listed, allowed, password } = signUpRules(providers.views, hosted ? { ...process.env, HOB_SIGN_UP: undefined } : process.env);
   const signUp = () => fixedSignUp ?? (config.multiUser!.signUp === "open" ? "open" : "closed");
+  sharePluginClients(home);
   const kv = await openKv();
   const smtpUrl = process.env.HOB_SMTP_URL?.trim();
   const accounts = await Accounts.open({
@@ -191,7 +193,8 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
       if (id === OWNER_ID) {
         owner = runtime;
         if (own) runtime.multiUser = new MultiUser({
-          ...manage, allowed, sharing: own, shareable: () => sharedModels.shareable(), setWay, desktops: openDesktops,
+          ...manage, allowed, sharing: own, shareable: () => sharedModels.shareable(), setWay, desktops: openDesktops, signInAppChanged,
+          callbackUrl: `${publicUrl.origin}/api/plugins/oauth/callback`,
           way: (what) => ({ on: own.on(what), ready: what === "search" ? sharedSearch.providers().length > 0 : Boolean(services.config(what)) }),
         }, runtime);
         // 主人自己在设置里启用第一家搜索、换了向量模型时，别人开着的会话也要跟上
@@ -228,6 +231,15 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
         // 开着的页面重新取一遍：名单、用途说明、默认模型都可能变了
         runtime.bus.emit({ type: "settings", settings: runtime.settings.get() });
       });
+    }
+  };
+  /** 登录应用换了：正开着的人，用到它的插件重连一次。 */
+  const signInAppChanged = async (app: string): Promise<void> => {
+    for (const id of pool.loadedIds()) {
+      const runtime = await pool.peek(id);
+      if (!runtime) continue;
+      const { plugins } = runtime, using = plugins.store.list().filter((plugin) => { try { return usesSignInApp(plugins.store.files(plugin.id).manifest, app); } catch { return false; } });
+      for (const plugin of using) void runInUserContext(runtime.context, () => plugins.reload(plugin.id)).catch((error) => console.error(`插件 ${plugin.id} 没能重连：`, error));
     }
   };
   /** 记下谁什么时候来过，几分钟一次。 */

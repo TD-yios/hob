@@ -205,13 +205,20 @@ function writeHashedIcon(outDir, entryDir, iconRel) {
   return relOut;
 }
 
+/** 社区投稿的条目由谁提供；官方的没有这一项 */
+function communityOf(item) {
+  const from = item.community;
+  if (!isObject(from) || typeof from.publisher !== "string" || !from.publisher) return {};
+  return { community: { publisher: from.publisher, ...(from.verified === true ? { verified: true } : {}), ...(typeof from.contact === "string" ? { contact: from.contact } : {}) } };
+}
+
 export function buildMarket(repoDir, outDir, options = {}) {
   const absRepo = resolve(repoDir);
   const absOut = resolve(outDir);
   const indexPath = join(absRepo, "index.json");
   if (!existsSync(indexPath)) throw new Error(`找不到仓库索引：${indexPath}`);
   const sourceIndex = JSON.parse(readFileSync(indexPath, "utf8"));
-  if (!isObject(sourceIndex) || !Array.isArray(sourceIndex.plugins) || (sourceIndex.apps !== undefined && !Array.isArray(sourceIndex.apps))) {
+  if (!isObject(sourceIndex) || !Array.isArray(sourceIndex.plugins) || (sourceIndex.more !== undefined && !Array.isArray(sourceIndex.more)) || (sourceIndex.apps !== undefined && !Array.isArray(sourceIndex.apps))) {
     throw new Error("插件仓库 index.json 格式无效");
   }
 
@@ -226,9 +233,12 @@ export function buildMarket(repoDir, outDir, options = {}) {
 
   mkdirSync(absOut, { recursive: true });
   const plugins = [];
+  const more = [];
   const seenPlugins = new Set();
+  // more：2.0.1 和更早的版本读不懂的插件，它们只认 plugins
+  const newer = sourceIndex.more ?? [];
 
-  for (const item of sourceIndex.plugins) {
+  for (const item of [...sourceIndex.plugins, ...newer]) {
     if (!isObject(item) || typeof item.id !== "string" || !VALID_ID.test(item.id)) {
       throw new Error(`插件条目 id 无效：${String(item?.id)}`);
     }
@@ -275,11 +285,12 @@ export function buildMarket(repoDir, outDir, options = {}) {
     if (!existsSync(pkgPath)) writeAtomic(pkgPath, zip);
 
     const icon = writeHashedIcon(absOut, entryDir, hobExt?.icon);
-    plugins.push({
+    (newer.includes(item) ? more : plugins).push({
       id: item.id,
       manifest,
       ...(mcp !== undefined ? { mcp } : {}),
       ...(icon ? { icon } : {}),
+      ...communityOf(item),
       package: pkgRel,
       sha256,
       size: zip.length,
@@ -320,6 +331,7 @@ export function buildMarket(repoDir, outDir, options = {}) {
       id: item.id,
       manifest,
       ...(icon ? { icon } : {}),
+      ...communityOf(item),
       package: pkgRel,
       sha256,
       size: zip.length,
@@ -331,6 +343,7 @@ export function buildMarket(repoDir, outDir, options = {}) {
     name: typeof sourceIndex.name === "string" && sourceIndex.name.trim() ? sourceIndex.name.trim() : "Hob 官方",
     updatedAt: resolveUpdatedAt(absRepo, sourceIndex, options.updatedAt),
     plugins,
+    more,
     apps,
   };
   const indexBytes = Buffer.from(`${JSON.stringify(indexObj)}\n`, "utf8");

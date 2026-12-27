@@ -1102,4 +1102,6 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "请填写两步验证密钥，不是当前的验证码": "Enter the 2FA secret key, not the current code.",
   "两步验证密钥无效": "Invalid 2FA secret key.",
   "第 {n} 条：{reason}": "Item {n}: {reason}",
+  "需要更新 Hob 后才能使用": "Update Hob to use this plugin.",
+  "可不填，此服务器已提供登录应用。": "Optional. This server already provides a sign-in app.",
 };

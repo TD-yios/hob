@@ -5,14 +5,14 @@ metadata:
   title: 写插件
   requires: exec
   checked: 2026-12-27 07:00
-  sources: server/src/plugin-config.ts server/src/plugin-host.ts shared/plugin-hooks.ts server/src/plugin-hooks.ts server/src/channels/plugin.ts server/src/channels/types.ts
+  sources: server/src/plugin-config.ts server/src/plugin-api.ts server/src/plugin-oauth.ts server/src/plugin-host.ts shared/plugin-hooks.ts server/src/plugin-hooks.ts server/src/channels/plugin.ts server/src/channels/types.ts
 ---
 
 # 写插件
 
 插件给助手加工具：连一个外部服务、用一个本机程序。先用 `search_plugins` 找现成的；市场里没有，再自己写。只办一次的事用脚本就行；要网页、要一直替用户跑着的，做成应用。
 
-一个插件是一个文件夹，里面是清单 `plugin.json`、服务 `mcp.json`、图标和服务的程序。工具由 MCP 服务提供：服务可以是一个现成的网址，也可以是插件自带的程序。`example/` 里是一个完整能装的例子，复制出来改最快。
+一个插件是一个文件夹，里面是清单 `plugin.json`、服务 `mcp.json`、图标和服务的程序。工具由 MCP 服务提供：服务可以是一个现成的网址、一份描述 HTTP 接口的文件，或者插件自带的程序。`example/` 里是一个完整能装的例子，复制出来改最快。
 
 ## 清单 `plugin.json`
 
@@ -29,6 +29,7 @@ metadata:
 
 - **现成的网址**：`{ "mcpServers": { "main": { "url": "https://…/mcp", "headers": { "Authorization": "Bearer ${user_config.API_KEY}" } } } }`。
 - **自带的程序**：写 `command`、`args`、`env`，见 `example/mcp.json`。
+- **一个 HTTP 接口**：写 `"api": "api.json"`，在那份文件里列出每个工具发什么请求、留哪些字段，不用写程序。写法读 `references/api.md`。
 
 能用的变量：`${user_config.名字}` 是用户填的值，`${hob.plugin_root}` 是插件的文件夹，`${hob.plugin_data}` 是存数据的文件夹。更新插件会换掉插件的文件夹，要留下来的东西都存到后一个里。
 

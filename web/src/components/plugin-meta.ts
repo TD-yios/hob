@@ -12,7 +12,7 @@ export function pluginDescription(manifest: Record<string, unknown>, id: string)
 }
 
 export function categoryName(slug: string): string {
-  return ({ providers: t("供应商"), communication: t("沟通"), productivity: t("效率"), development: t("开发工具"), data: t("数据"), search: t("搜索"), design: t("设计"), media: t("媒体"), finance: t("财务"), home: t("家居"), other: t("其他") } as Record<string, string>)[slug] ?? slug;
+  return ({ providers: t("供应商"), communication: t("沟通"), productivity: t("效率"), development: t("开发工具"), data: t("数据"), search: t("搜索"), design: t("设计"), media: t("媒体"), social: t("社交"), reading: t("阅读与笔记"), health: t("运动与健康"), finance: t("财务"), travel: t("出行"), maps: t("天气与地图"), shopping: t("购物"), home: t("家居"), other: t("其他") } as Record<string, string>)[slug] ?? slug;
 }
 
 /** 这个服务能不能点「登录」。自己填的远程地址不会写明要登录，连一次被拒了才知道 */

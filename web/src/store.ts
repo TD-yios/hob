@@ -493,7 +493,7 @@ if (typeof document !== "undefined" && document.documentElement) document.docume
 // 演示数据也按界面语言出：mock 要在定好语言以后才建
 const api: HobApi = MOCK ? createMock(scene) : realApi;
 /** 设置里的「多用户」页自己管自己的数据，不进 store */
-export const multiUserApi: Pick<HobApi, "multiUser" | "patchMultiUser" | "patchMember" | "deleteMember" | "resetMember"> = api;
+export const multiUserApi: Pick<HobApi, "multiUser" | "patchMultiUser" | "patchMember" | "deleteMember" | "resetMember" | "saveSignInApp" | "deleteSignInApp"> = api;
 
 /** 群的置顶以前只记在浏览器里，现在记在服务器上：群列表到了就把还在这里的带上去，带完就清掉；没带成的下次再试。 */
 const GROUP_PREFS_KEY = "hob.groups.local";

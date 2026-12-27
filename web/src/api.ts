@@ -616,6 +616,9 @@ export interface HobApi {
   deleteMember(id: string): Promise<MultiUserView>;
   /** 配了发信就寄给本人，没配才给链接转交 */
   resetMember(id: string): Promise<{ url: string } | { sent: true }>;
+  /** plugins 不写就是用到它的都给；密钥不写就留着原来的 */
+  saveSignInApp(id: string, app: { clientId: string; clientSecret?: string; plugins?: string[] }): Promise<MultiUserView>;
+  deleteSignInApp(id: string): Promise<MultiUserView>;
   computers(): Promise<ComputersView>;
   pairComputer(address?: string): Promise<ComputerPairing>;
   patchComputer(id: string, body: { name?: string; assistants?: string[] | null; agents?: Record<string, CodingAgentAccess> }): Promise<ComputerView>;
@@ -1148,6 +1151,8 @@ export const realApi: HobApi = {
   patchMember: (id, patch) => req<MultiUserView>(`api/multi-user/users/${encodeURIComponent(id)}`, json(patch, "PATCH")),
   deleteMember: (id) => req<MultiUserView>(`api/multi-user/users/${encodeURIComponent(id)}`, { method: "DELETE" }),
   resetMember: (id) => req<{ url: string } | { sent: true }>(`api/multi-user/users/${encodeURIComponent(id)}/reset-link`, { method: "POST" }),
+  saveSignInApp: (id, app) => req<MultiUserView>(`api/multi-user/sign-in-apps/${encodeURIComponent(id)}`, json(app, "PUT")),
+  deleteSignInApp: (id) => req<MultiUserView>(`api/multi-user/sign-in-apps/${encodeURIComponent(id)}`, { method: "DELETE" }),
   computers: () => req<ComputersView>("api/computers"),
   pairComputer: (address) => req<ComputerPairing>("api/computers/pairings", address ? json({ address }) : { method: "POST" }),
   patchComputer: (id, body) => req<ComputerView>(`api/computers/${encodeURIComponent(id)}`, json(body, "PATCH")),

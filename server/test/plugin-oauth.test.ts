@@ -40,10 +40,10 @@ it("uses configured OAuth scope and authorization parameters and stores and refr
   expect(url.searchParams.get("prompt")).toBe("consent");
   // 登录中的状态在密钥文件里，Hob 重启（内存清空）也能完成；同一次登录不能完成两次
   expect(readFileSync(join(home, "system/secrets.json"), "utf8")).toContain("oauth-pending");
-  await completePluginOAuth(url.searchParams.get("state")!, "code", home);
+  await completePluginOAuth(url.searchParams.get("state")!, "code", home, () => target);
   expect(pluginOAuthLoggedIn(target)).toBe(true);
   expect(readFileSync(join(home, "system/secrets.json"), "utf8")).not.toContain("oauth-pending");
-  await expect(completePluginOAuth(url.searchParams.get("state")!, "code", home)).rejects.toThrow(/找不到这次登录/);
+  await expect(completePluginOAuth(url.searchParams.get("state")!, "code", home, () => target)).rejects.toThrow(/找不到这次登录/);
   const auth = pluginOAuthProvider(target);
   expect(await auth.token()).toBe("first");
   await auth.onUnauthorized!({ response: new Response("", { status: 401 }), serverUrl: new URL(target.url), fetch, token: "first" });
@@ -53,14 +53,14 @@ it("uses configured OAuth scope and authorization parameters and stores and refr
   allowRefresh = false;
   await expect(auth.onUnauthorized!({ response: new Response("", { status: 401 }), serverUrl: new URL(target.url), fetch, token: "refreshed" })).rejects.toThrow(/refresh rejected/);
   expect(pluginOAuthNeedsRelogin(target)).toBe(true);
-  disconnectPluginOAuth(target);
+  await disconnectPluginOAuth(target);
   expect(pluginOAuthNeedsRelogin(target)).toBe(false);
   expect(pluginOAuthLoggedIn(target)).toBe(false);
   const dynamic = { ...target, id: "dynamic", config: {} };
   const dynamicStart = await startPluginOAuth(dynamic, "http://localhost:31801/api/plugins/oauth/callback");
   const dynamicUrl = new URL(dynamicStart.authorizationUrl!);
   expect(dynamicUrl.searchParams.get("client_id")).toBe("dynamic-client");
-  await completePluginOAuth(dynamicUrl.searchParams.get("state")!, "code", home);
+  await completePluginOAuth(dynamicUrl.searchParams.get("state")!, "code", home, () => dynamic);
   expect(pluginOAuthLoggedIn(dynamic)).toBe(true);
 }, 30_000);
 
@@ -100,7 +100,7 @@ it("identifies with its own metadata address when the service does not register 
     const target = { home, id: how, service: "s", url: `${base}/mcp`, config: {} };
     const url = new URL((await startPluginOAuth(target, redirect)).authorizationUrl!);
     expect([url.searchParams.get("client_id"), url.searchParams.get("redirect_uri")]).toEqual([own, redirect]);
-    await completePluginOAuth(url.searchParams.get("state")!, "code", home);
+    await completePluginOAuth(url.searchParams.get("state")!, "code", home, () => target);
     const auth = pluginOAuthProvider(target), token = await auth.token();
     await auth.onUnauthorized!({ response: new Response("", { status: 401 }), serverUrl: new URL(target.url), fetch, token });
     expect(tokens.slice(-2).map(item => [item.get("grant_type"), item.get("client_id")])).toEqual([["authorization_code", own], ["refresh_token", own]]);
