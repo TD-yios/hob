@@ -79,7 +79,7 @@ export function registerChannelRoutes(app: Hono, { channels }: HobRuntime): void
       headers: { ...(type ? { "content-type": type } : {}), "content-security-policy": "sandbox; default-src 'none'", "x-content-type-options": "nosniff" },
     });
   };
-  // 平台临时拉取的单文件地址：带签名与时限，不看登录，也不允许列出别的文件。
+  // 平台来下载 Hob 要发的那一个文件（temp-files.ts）：不看登录，编号猜不出来，过期就没有
   const noStore = { "cache-control": "no-store" };
   app.get(`${CHANNEL_HOOK_PATH}:id/_file/:token`, (c) => {
     const file = channels.tempFiles.get(c.req.param("id")!, c.req.param("token")!);
@@ -95,7 +95,6 @@ export function registerChannelRoutes(app: Hono, { channels }: HobRuntime): void
       },
     });
   });
-  app.all(`${CHANNEL_HOOK_PATH}:id/_file`, () => new Response(null, { status: 404, headers: noStore }));
   app.all(`${CHANNEL_HOOK_PATH}:id/_file/*`, () => new Response(null, { status: 404, headers: noStore }));
 
   app.all(`${CHANNEL_HOOK_PATH}:id/*`, limit, hook);

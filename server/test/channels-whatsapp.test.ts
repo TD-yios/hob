@@ -178,6 +178,7 @@ async function until(check: () => unknown, seconds = 3): Promise<void> {
     if (tries > seconds * 100) throw new Error(`等不到：${check}\n${JSON.stringify(fake.calls.map((c) => [c.method, c.path, c.body?.type ?? c.body?.status])).slice(0, 1500)}`);
     await new Promise((done) => setTimeout(done, 10));
   }
+  await new Promise((done) => setTimeout(done, 60)); // 假服务器先收到，Hob 拿到回应才记下这条的编号
 }
 
 async function pushWebhook(lineId: string, messages: object[], extraHeaders: Record<string, string> = {}) {

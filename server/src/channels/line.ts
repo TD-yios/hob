@@ -424,15 +424,15 @@ export function linePlatform(root = LINE_API, dataRoot = root === LINE_API ? LIN
         let replyToken = takeFreshReplyToken(chatId, Date.now());
         for (let offset = 0; offset < messages.length; offset += MAX_MESSAGES_PER_CALL) {
           const slice = messages.slice(offset, offset + MAX_MESSAGES_PER_CALL);
+          const deliver = (kind: "reply" | "push", to: object) =>
+            call<{ sentMessages?: { id?: string }[] }>("POST", `/v2/bot/message/${kind}`, { body: { ...to, messages: slice }, repeat: false });
+          // 重新送来的事件带的 reply token 可能已经失效，这时没有发出去，改用 push
           const result = replyToken
-            ? await call<{ sentMessages?: { id?: string }[] }>("POST", "/v2/bot/message/reply", {
-              body: { replyToken, messages: slice },
-              repeat: false,
+            ? await deliver("reply", { replyToken }).catch((error: unknown) => {
+              if (error instanceof PlatformError && /reply token/i.test(String(error.reason))) return deliver("push", { to: chatId });
+              throw error;
             })
-            : await call<{ sentMessages?: { id?: string }[] }>("POST", "/v2/bot/message/push", {
-              body: { to: chatId, messages: slice },
-              repeat: false,
-            });
+            : await deliver("push", { to: chatId });
           replyToken = undefined;
           const sentId = result?.sentMessages?.at(-1)?.id;
           if (!sentId) {

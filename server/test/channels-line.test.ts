@@ -162,6 +162,7 @@ async function until(check: () => unknown, seconds = 3): Promise<void> {
     if (tries > seconds * 100) throw new Error(`等不到：${check}\n${JSON.stringify(fake.calls.map((c) => [c.method, c.path])).slice(0, 1500)}`);
     await new Promise((done) => setTimeout(done, 10));
   }
+  await new Promise((done) => setTimeout(done, 60)); // 假服务器先收到，Hob 拿到回应才记下这条的编号
 }
 
 async function pushEvents(lineId: string, events: object[]) {
@@ -373,6 +374,15 @@ it("replyToken 规则：50 秒内首条走 reply、第二条起直走 push；超
   expect(fake.sentCalls().map((c) => c.path)).toEqual(["/v2/bot/message/reply", "/v2/bot/message/push"]);
   expect(fake.sentCalls()[0]!.body.replyToken).toBe("rt-fresh-2");
 
+  // 没过期但平台说这个 replyToken 用不了：这条没有发出去，改走 push
+  fake.calls.length = 0;
+  fake.reply["/v2/bot/message/reply"] = () => ({ status: 400, body: { message: "Invalid reply token" } });
+  await pushEvents(id, [{ type: "message", webhookEventId: `wh-r2b-${evtSeq++}`, replyToken: "rt-used", timestamp: clock, source: { type: "user", userId: "U_USED" }, message: { id: "91013", type: "text", text: "重新送来的" } }]);
+  await new Promise((r) => setTimeout(r, 20));
+  await conn.send({ chat: { chatId: "U_USED" }, text: "照样送到", blocks: [{ type: "text", spans: [{ text: "照样送到" }] }] });
+  expect(fake.sentCalls().map((c) => c.path)).toEqual(["/v2/bot/message/reply", "/v2/bot/message/push"]);
+  delete fake.reply["/v2/bot/message/reply"];
+
   // 2. 超过 50 秒：直接走 push，不先试 reply
   fake.calls.length = 0;
   await pushEvents(id, [{
@@ -494,7 +504,7 @@ it("长文带按钮不截断、按钮名超长加「…」、Flex 5+ 按钮与�
   expect((hob!.runtime.channels.store.state(id) as { seen: string[] }).seen).toHaveLength(500);
 });
 
-it("LINE 发图走通用临时签名文件地址：不登录可取、过期取不到、改一个字符取不到、不能列出别的文件、最多留 20 个", async () => {
+it("LINE 发图走短期文件地址：不登录可取、过期取不到、改一个字符取不到、不能列出别的文件、最多留 20 个", async () => {
   let clock = 1_700_000_000_000;
   const id = await setup({ now: () => clock });
   const app = createApp(hob!.runtime, { home: hob!.home });
@@ -518,17 +528,10 @@ it("LINE 发图走通用临时签名文件地址：不登录可取、过期取�
   expect(okRes.headers.get("content-type")).toBe("image/png");
   expect(Buffer.from(await okRes.arrayBuffer()).equals(PNG)).toBe(true);
 
-  // 2. 改 token 里任意一个字符（开头、中间过期时间、结尾签名）均返回 404
+  // 2. 编号差一个字符就取不到
   const token = parsedUrl.pathname.split("/").at(-1)!;
   const flipChar = (str: string, idx: number) => `${str.slice(0, idx)}${str[idx] === "a" ? "b" : "a"}${str.slice(idx + 1)}`;
-  const [partId, partExp, partSig] = token.split(".") as [string, string, string];
-  for (const tampered of [
-    `${flipChar(partId, 0)}.${partExp}.${partSig}`,
-    `${partId}.${partExp.slice(0, -1)}${partExp.endsWith("0") ? "1" : "0"}.${partSig}`,
-    `${partId}.${partExp}.${flipChar(partSig, partSig.length - 1)}`,
-  ]) {
-    expect((await app.request(`/api/channels/hook/${id}/_file/${tampered}`)).status).toBe(404);
-  }
+  expect((await app.request(`/api/channels/hook/${id}/_file/${flipChar(token, 0)}`)).status).toBe(404);
   // 换一条线路编号也取不到
   expect((await app.request(`/api/channels/hook/ln-other/_file/${token}`)).status).toBe(404);
 
