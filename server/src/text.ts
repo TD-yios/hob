@@ -219,24 +219,16 @@ export function plainError(message: string, code = ""): Error {
 /** 是不是 plainError 写的那句 */
 export const isPlainError = (message: string | undefined): boolean => ownWords.has(message ?? "");
 
-/** 判断引擎或用户名单是否认为模型错误值得重试；不把 Hob 自己的提示和上下文溢出交给名单。 */
+/** 引擎或用户的名单认为值得重试。Hob 自己的提示、上下文超长和用户停止不归名单管。 */
 export function isRetryableModelError(message: AssistantMessage, extraErrors: readonly string[] = []): boolean {
   if (message.stopReason === "aborted" || isPlainError(message.errorMessage) || isContextOverflow(message)) return false;
   if (isRetryableAssistantError(message)) return true;
-  const raw = message.errorMessage ?? "";
-  const lower = raw.toLowerCase();
-  return extraErrors.some((value) => {
-    if (typeof value !== "string") return false;
-    const needle = value.trim();
-    if (!needle) return false;
-    if (/^\d+$/.test(needle)) {
-      const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "i").test(raw);
-    }
-    return lower.includes(needle.toLowerCase());
-  });
+  const text = (message.errorMessage ?? "").toLowerCase();
+  // 纯数字当错误码，只认独立出现的；其余按原样包含
+  return extraErrors.some((entry) => /^\d+$/.test(entry)
+    ? new RegExp(`(?<![a-z0-9])${entry}(?![a-z0-9])`).test(text)
+    : text.includes(entry.toLowerCase()));
 }
-
 
 /**
  * 统一的模型/传输层错误脱敏与受控摘要：

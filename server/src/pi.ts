@@ -1676,19 +1676,9 @@ export class PiHost {
       tools: [...options.tools, ...memoryTools, ...(copies ? ["copy_files"] : [])],
       customTools: toolFailureText(customTools),
     });
-    if (this.retryExtraErrors) {
-      const getExtraErrors = this.retryExtraErrors;
-      const retryableSession = session as unknown as {
-        _isRetryableError: (message: AssistantMessage) => boolean;
-      };
-      const originalIsRetryableError = retryableSession._isRetryableError.bind(session);
-      retryableSession._isRetryableError = (message) => {
-        if (originalIsRetryableError(message)) return true;
-        // The SDK deliberately sends context overflow to compaction instead of retrying it.
-        if (isContextOverflow(message, model.contextWindow)) return false;
-        return isRetryableModelError(message, getExtraErrors());
-      };
-    }
+    const retryable = session as unknown as { _isRetryableError: (message: AssistantMessage) => boolean };
+    const engineRetryable = retryable._isRetryableError.bind(session);
+    retryable._isRetryableError = (message) => engineRetryable(message) || isRetryableModelError(message, this.retryExtraErrors?.());
     activeSession = session;
     session.subscribe((event) => {
       if (event.type === "agent_start") repeatFailures.clear();

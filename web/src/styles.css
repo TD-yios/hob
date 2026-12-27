@@ -6873,20 +6873,10 @@ a.lbl-aside {
     line-height: 1.45;
   }
 }
-.mline.retry-extra-row {
-  gap: var(--sp-5);
-}
-@media (max-width: 600px) {
-  .mline.retry-extra-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--sp-2);
-    padding: var(--sp-3) 0 var(--sp-5);
-  }
-  .mline.retry-extra-row .vals {
-    width: 100%;
-  }
-}
+/* 输入框和上面两行的取值一样靠右 */
+.mline.retry-extra-row { gap: var(--sp-5); }
+.mline.retry-extra-row .field { display: flex; align-items: center; }
+.mline.retry-extra-row input { text-align: right; }
 /* 可用模型的一行：整行可点进详情。名称、默认角色、能力图标、箭头；下面是用途说明 */
 .model-row { flex-direction: column; align-items: stretch; gap: var(--sp-1); padding-left: 0; padding-right: 0; }
 .mtop {
@@ -6994,13 +6984,6 @@ a.lbl-aside {
   justify-content: flex-end;
   gap: var(--sp-7);
   min-width: 0;
-}
-.mline.retry-extra-row .vals {
-  flex: 1;
-}
-.mline.retry-extra-row .field,
-.mline.retry-extra-row input {
-  width: 100%;
 }
 .mline.danger {
   width: 100%;
