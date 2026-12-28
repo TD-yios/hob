@@ -60,7 +60,7 @@ describe("手机底部标签栏", () => {
     const pages = [
       ["首页", ".mtabpage.mhome main.ph"],
       ["对话", ".mtabpage:not([hidden]) .mlist"],
-      ["动态", ".feedpage"],
+      ["发现", ".feedpage"],
       ["应用", ".mtabpage.mapps .setpage.apps-page"],
       ["我", ".mme .setitem"],
     ] as const;
@@ -145,8 +145,8 @@ describe("手机底部标签栏", () => {
     expect(homeText).not.toContain("读书方法论");
     expect(homeText).not.toContain("山里白天 18 度");
 
-    // 底部动态角标保持未读数，不被首页预览清掉
-    const badgeBefore = (await page.locator(".mtab", { hasText: "动态" }).locator(".tab-count").innerText()).trim();
+    // 底部「发现」角标保持未读数，不被首页预览清掉
+    const badgeBefore = (await page.locator(".mtab", { hasText: "发现" }).locator(".tab-count").innerText()).trim();
     expect(Number(badgeBefore)).toBeGreaterThan(0);
 
     // 3 条继续上次与第 1 条动态预览卡都在 390×844 首屏底栏之上完整可见
@@ -158,10 +158,10 @@ describe("手机底部标签栏", () => {
     });
     expect(fits).toBe(true);
 
-    // 点动态预览切到动态标签页并定位到对应完整卡片
+    // 点动态预览切到「发现」并定位到对应完整卡片
     await page.locator('main.ph .hs-feed-card[data-feed-preview="feed-fish"]').click();
     await page.waitForSelector('.mtabpage.mfeed:not([hidden]) .feed-card[data-feed-id="feed-fish"]');
-    expect(await page.locator(".mtab.on .mtab-label").innerText()).toBe("动态");
+    expect(await page.locator(".mtab.on .mtab-label").innerText()).toBe("发现");
 
     // 回到首页点已完成任务进它的对话，停在任务卡上，不开详情
     await openTab("首页");
