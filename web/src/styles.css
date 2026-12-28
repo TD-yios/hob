@@ -11051,7 +11051,8 @@ main.home { align-items: flex-start; }
   z-index: var(--z-base);
   display: flex;
   gap: var(--sp-1);
-  width: min(320px, calc(100% - 48px));
+  /* 和首页输入框、页面内容同宽，左右各留 18px */
+  width: min(420px, calc(100% - 36px));
   height: 64px;
   padding: var(--sp-2);
   border-radius: var(--r-pill);
@@ -11877,7 +11878,8 @@ main.home { align-items: flex-start; }
   display: flex;
   align-items: center;
   gap: var(--sp-5);
-  width: 100%;
+  width: min(420px, 100%);
+  margin: 0 auto;
   height: 48px;
   padding: 0 var(--sp-7) 0 var(--sp-5);
   border-radius: var(--r-pill);
