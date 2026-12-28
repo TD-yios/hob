@@ -42,12 +42,13 @@ export function hasHardwareGpu({
  * - Hardware GPU present: reach it through Vulkan.
  * - Software-only container: Mesa llvmpipe, the renderer an ordinary Linux desktop without a GPU uses.
  *   SwiftShader stays as the fallback only: it is slower, and sites such as Cloudflare keep asking a person
- *   to verify again and again when they see it.
+ *   to verify again and again when they see it. Pages are composited on the CPU: doing that through llvmpipe
+ *   gains nothing, and under gVisor it loses the WebGL context right after a page creates one.
  */
 export function gpuLaunchArgs({ hasGpu = false } = {}) {
   return hasGpu
     ? ["--use-angle=vulkan", "--ignore-gpu-blocklist"]
-    : ["--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"];
+    : ["--use-angle=gl-egl", "--ignore-gpu-blocklist", "--disable-gpu-compositing", "--enable-unsafe-swiftshader"];
 }
 
 /**
