@@ -645,6 +645,13 @@ describe("判断会话的事实", () => {
       expect(judge).toContain("这一轮不是在对话，用户不在。你替用户盯着几件他在意的事");
       expect(judge).toContain("你是「Hob」，职责：主助手。");
       expect(judge).not.toContain("除了发动态，你还要维护一份关注清单。");
+      // 动态、判断、灵感共用这段资料：英文界面写英文，用户自己填了语言就照他填的
+      const english = () => hob.runtime.feed.profilePrompt(assistant).join("\n").includes("用户读英文");
+      expect(english()).toBe(false);
+      hob.runtime.settings.patch(hob.runtime.settings.get().revision, { general: { locale: "en" } });
+      expect(english()).toBe(true);
+      hob.runtime.settings.patch(hob.runtime.settings.get().revision, { general: { aboutYou: { name: "", language: "中文", notes: "" } } });
+      expect(english()).toBe(false);
     } finally {
       hob.close();
     }

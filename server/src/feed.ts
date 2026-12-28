@@ -22,6 +22,7 @@ import { imageFetcher } from "./channels/picture.ts";
 import { webThumbnail, type Thumb } from "./thumbs.ts";
 import { readText, timed } from "./bounds.ts";
 import { fetchPage } from "./page-text.ts";
+import { ENGLISH_FEED_LINE, userReadsEnglish } from "./prompt.ts";
 import { failureReason } from "./failure-reason.ts";
 import { limitsOf } from "./quota.ts";
 import {
@@ -1195,6 +1196,7 @@ export class FeedService {
       general.aboutYou.notes && `其他：${general.aboutYou.notes}`,
     ].filter(Boolean);
     if (about.length) lines.push("", "用户：", ...about.map((line) => `- ${line}`));
+    if (userReadsEnglish(general)) lines.push("", ENGLISH_FEED_LINE);
     const rules = [...this.runtime.store.globalRules(), ...this.runtime.store.rules(assistant.id)];
     if (rules.length) lines.push("", "用户定的规则：", ...rules.map((rule) => `- ${rule.text}`));
     const memory = preloadedMemory?.trim() || undefined;
