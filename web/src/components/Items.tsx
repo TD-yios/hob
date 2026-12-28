@@ -800,7 +800,7 @@ function FillLoginCard({ approval, fresh }: { approval: Approval; fresh: boolean
             <div className="qfill-row"><span className="qfill-label">{t("网站")}</span><div className="qfill-main"><bdi className="qfill-value qfill-wrap" dir="ltr">{fill.host}</bdi><span className="qfill-ok"><Icon name="check" size={13} />{t("与保存的网址一致")}</span></div></div>
             {screenInfo ? <div className="qfill-row"><span className="qfill-label">{t("屏幕")}</span><div className="qfill-main"><span className="qfill-value">{screenInfo.name}</span>{screenInfo.isolationText ? <span className="qfill-provider">{screenInfo.isolated ? <Icon name="lock" size={12} /> : null}{screenInfo.isolationText}</span> : null}</div></div> : null}
             {pending && purpose && purpose !== approval.detail?.trim() && purpose !== approval.title?.trim() && (
-              <div className="qfill-row"><span className="qfill-label">{t("登录用途")}</span><bdi className="qfill-wrap">{purpose}</bdi></div>
+              <div className="qfill-row"><span className="qfill-label">{t("登录用途")}</span><bdi className="qfill-wrap">{plain(purpose)}</bdi></div>
             )}
             {pending && !fill.passkey && <LoginScopeRow scope={fill.scope} candidate={chosen} choosing={!activeCandidateId} />}
             {chosen && (candidates.length === 1 || (!pending && Boolean(fill.chosenId))) ? <div className="qfill-row"><span className="qfill-label">{t("账号")}</span><div className="qfill-main"><span className="qfill-value">{chosen.username}</span>{chosenRowMeta ? <span className="qfill-provider">{chosenRowMeta}</span> : null}</div></div> : null}
@@ -857,13 +857,13 @@ function BrowserHandoffCard({ approval, fresh }: { approval: Approval; fresh: bo
       <div className={`b q qhandoff qhandoff-done${fresh ? " enter" : ""}`}>
         <Icon name={done ? "check" : "pointer"} size={14} />
         <span className="qhandoff-done-state">{done ? t("已完成") : expired ? t("已结束") : t("已取消")}</span>
-        <span className="qhandoff-done-text">{taskText}</span>
+        <span className="qhandoff-done-text">{plain(taskText)}</span>
       </div>
     );
   }
   return (
     <div className={`b q qhandoff${fresh ? " enter" : ""}`}>
-      <div className="qhandoff-task">{taskText}</div>
+      <Markdown className="qhandoff-task" text={taskText} />
       {screenInfo ? (
         <div className="qhandoff-screen">
           <Icon name={screenInfo.isolated ? "lock" : "monitor"} size={12} />
@@ -965,7 +965,7 @@ function LoginEntryCard({ approval, fresh }: { approval: Approval; fresh: boolea
       <div className="qfill-group">
         <div className="qfill-row"><span className="qfill-label">{t("网站")}</span><div className="qfill-main"><span className="qfill-value">{entry.host}</span></div></div>
         {screenInfo ? <div className="qfill-row"><span className="qfill-label">{t("屏幕")}</span><div className="qfill-main"><span className="qfill-value">{screenInfo.name}</span>{screenInfo.isolationText ? <span className="qfill-provider">{screenInfo.isolated ? <Icon name="lock" size={12} /> : null}{screenInfo.isolationText}</span> : null}</div></div> : null}
-        {pending && approval.login!.reason?.trim() && <div className="qfill-row"><span className="qfill-label">{t("登录用途")}</span><bdi className="qfill-wrap">{approval.login!.reason.trim()}</bdi></div>}
+        {pending && approval.login!.reason?.trim() && <div className="qfill-row"><span className="qfill-label">{t("登录用途")}</span><bdi className="qfill-wrap">{plain(approval.login!.reason.trim())}</bdi></div>}
         {pending && <LoginScopeRow scope={entry.scope} />}
         <form className="qfill-form" onSubmit={(event) => { event.preventDefault(); if (!disabled) void submit(); }}>
           <div className="qfill-row"><label className="qfill-label" htmlFor={`entry-user-${approval.id}`}>{t("用户名")}</label><span className="qfill-inputwrap"><input id={`entry-user-${approval.id}`} className="qfill-input" disabled={disabled} placeholder={t("用户名或邮箱")} value={disabled ? (account ?? username) : username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} /></span></div>

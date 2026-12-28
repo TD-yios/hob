@@ -35,7 +35,7 @@ vi.mock("../store.ts", () => {
   };
 });
 vi.mock("./ImageGen.tsx", () => ({ ImageGenCard: ({ itemId }: { itemId: string }) => <div data-item-id={itemId}>生成的图片</div> }));
-vi.mock("./Markdown.tsx", () => ({ Markdown: () => null }));
+vi.mock("./Markdown.tsx", () => ({ Markdown: ({ text, className }: { text: string; className?: string }) => <div className={className}>{text}</div> }));
 
 import { ItemList, visibleItems } from "./Items.tsx";
 
@@ -833,6 +833,16 @@ describe("对话卡片出处", () => {
           createdAt: at,
           browserHandoff: { task: "拖动滑块完成 shop.example.com 的验证", url: "https://shop.example.com/verify", screenId: "sc-demo" },
         },
+        "ap-handoff-list": {
+          id: "ap-handoff-list",
+          assistantId: "hob",
+          title: "在浏览器打开",
+          options: [{ key: "A", label: "已完成" }],
+          status: "pending",
+          source: "router",
+          createdAt: at,
+          browserHandoff: { task: "请依次处理两个页面：\n1. 课表：用 `demo@example.org` 登录\n2. 相册：点「允许」" },
+        },
         "ap-handoff-done": {
           id: "ap-handoff-done",
           assistantId: "hob",
@@ -861,6 +871,10 @@ describe("对话卡片出处", () => {
       expect(primaryHtml).not.toContain("qhandoff-screen");
       expect(primaryHtml).not.toContain("qlogin-screen");
       expect(primaryHtml).not.toContain("项目演示后台");
+
+      const listHtml = renderToStaticMarkup(<ItemList items={[{ kind: "question", id: "q9", at, approvalId: "ap-handoff-list" }]} />);
+      // 正文交给 Markdown 画，换行和列表不丢
+      expect(listHtml).toContain('<div class="qhandoff-task">请依次处理两个页面：\n1. 课表');
 
       const namedHtml = renderToStaticMarkup(<ItemList items={[{ kind: "question", id: "q2", at, approvalId: "ap-named" }]} />);
       expect(namedHtml).toContain("登录 demo.example.org");
