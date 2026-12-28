@@ -60,7 +60,6 @@ export const homeEn: Record<string, TranslationEntry> = {
   "标签栏": "Tab bar",
   "导航": "Navigation",
   "正在关注 · {n} 项": { one: "Following · {n} item", other: "Following · {n} items" },
-  "，其中 {m} 项最近查不到": { one: ", {m} recently unreachable", other: ", {m} recently unreachable" },
   "正在加载": "Loading",
   "{title}：{reason}": "{title}: {reason}",
   "无法连接服务器，请检查网络或确认服务是否正常运行": "Couldn't reach the server. Check your network or make sure the service is running.",

@@ -445,7 +445,6 @@ export function FeedPage({ full = false, standalone = false, active = true }: { 
   const focusedIdea = useCardFocus(pageRef, "ideaId", active ? s.ideaFocusId : null, s.ideas.length, clearIdeaFocus);
   const watchItems = (s.feedWatch?.groups ?? []).flatMap((group) => group.items);
   const watchTotal = watchItems.length;
-  const watchFailing = watchItems.filter((item) => Boolean(item.error)).length;
   return (
     <main ref={pageRef} className={`feedpage${full ? " setpage" : ""}${standalone && !full ? " setpage narrow" : ""}`}>
       {standalone && !full ? (
@@ -464,7 +463,6 @@ export function FeedPage({ full = false, standalone = false, active = true }: { 
         <HomeSec icon="news" title={t("动态")} count={fresh} aside={watchTotal > 0 ? (
           <button type="button" className="hs-link feed-watch-entry" onClick={openFeedWatch}>
             {t("正在关注 · {n} 项", { n: watchTotal })}
-            {watchFailing > 0 ? <span className="feed-watch-warn">{t("，其中 {m} 项最近查不到", { m: watchFailing })}</span> : null}
           </button>
         ) : undefined}>
         {s.feedError && s.feed.length ? <ErrorState size="compact" title={t("动态加载失败")} error={s.feedError} onRetry={() => void loadFeed()} /> : null}
