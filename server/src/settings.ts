@@ -72,8 +72,8 @@ import type { Locale } from "../../shared/i18n.ts";
 
 const FILE = "system/settings.json";
 const THEMES: Theme[] = ["system", "light", "dark"];
-const DEFAULT_CONVERSATION_THINKING: ThinkingLevel = "low";
-const DEFAULT_WORK_THINKING: ThinkingLevel = "high";
+const DEFAULT_CONVERSATION_THINKING: ThinkingLevel = "high";
+const DEFAULT_WORK_THINKING: ThinkingLevel = "medium";
 export const DEFAULT_MODEL_RETRY: Required<ModelRetrySettings> = { maxRetries: 5, maxAgentDelayMs: 30_000, extraErrors: [] };
 
 /** config.json 里搬过来的旧模型设置。 */
@@ -106,7 +106,7 @@ export function readLegacyModels(home: string): LegacyModels | undefined {
 
 /**
  * 一个模型都没配时的名单：只从 config.json 搬来的旧设置里取，没有就是空的（没有服务商时名单就是空的）。
- * 两个角色都用它，思考档沿用旧的默认（对话 low、任务执行 high）。
+ * 两个角色都用它；没写思考档的，对话用 high、任务执行用 medium。
  */
 export function seedModels(legacy?: LegacyModels): ModelSettings {
   const conversation = legacy?.conversation || legacy?.work || "";
