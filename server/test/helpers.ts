@@ -339,3 +339,13 @@ export function fakeImageServer(files: string[] | ((prompt: string, index: numbe
     });
   });
 }
+
+/** 几个现在空着的端口：要先知道端口才能写进配置的测试用 */
+export async function freePorts(count: number): Promise<number[]> {
+  const servers = await Promise.all(Array.from({ length: count }, () => new Promise<ReturnType<typeof createServer>>((resolve) => {
+    const server = createServer().listen(0, "127.0.0.1", () => resolve(server));
+  })));
+  const ports = servers.map((server) => (server.address() as { port: number }).port);
+  await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
+  return ports;
+}
