@@ -1,4 +1,4 @@
-// 350：手机底部标签栏（首页、对话、动态、应用、我）和手机首页。
+// 350：手机底部标签栏（首页、对话、发现、应用、我）和手机首页。
 // 演示模式（?mock=1&scene=s1）下点真页面：标签切得过去、切走再回来位置还在、三格数字滚到对应区段、
 // 灵感最多三条、等你处理的卡能直接答。
 import { mkdtempSync, rmSync } from "node:fs";
@@ -54,9 +54,9 @@ async function openTab(label: string): Promise<void> {
 }
 
 describe("手机底部标签栏", () => {
-  it("五个标签：首页、对话、动态、应用、我，每个都切得过去", async () => {
+  it("五个标签：首页、对话、发现、应用、我，每个都切得过去", async () => {
     await openHome();
-    expect(await page.locator(".mtab-label").allInnerTexts()).toEqual(["首页", "对话", "动态", "应用", "我"]);
+    expect(await page.locator(".mtab-label").allInnerTexts()).toEqual(["首页", "对话", "发现", "应用", "我"]);
     const pages = [
       ["首页", ".mtabpage.mhome main.ph"],
       ["对话", ".mtabpage:not([hidden]) .mlist"],
@@ -101,12 +101,12 @@ describe("手机底部标签栏", () => {
     }
   }, TIMEOUT);
 
-  it("灵感最多三条，点了进灵感页定位到那一条", async () => {
+  it("灵感最多三条，点了进「发现」定位到那一条", async () => {
     await openHome();
     const ideas = page.locator("main.ph .idea-mini");
     expect(await ideas.count()).toBe(3);
     await ideas.nth(2).click();
-    await page.waitForSelector('.ideas-page [data-idea-id="idea-calendar"]');
+    await page.waitForSelector('.mfeed [data-idea-id="idea-calendar"]');
   }, TIMEOUT);
 
   it("等你处理的卡能直接答，答完这张就不在首页了", async () => {

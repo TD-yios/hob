@@ -164,7 +164,7 @@ export const Rail = memo(function Rail({ fixed }: { fixed?: boolean }) {
   return (
     <nav className={`rail${fixed ? " fixed" : ""}`} aria-label={t("导航")}>
       {item("side-home", home, "home", t("首页"), () => goHome(), waiting ? { count: waiting, needs: true } : undefined)}
-      {item("side-feed", s.page === "feed", "spark", t("动态"), openFeed, fresh ? { count: fresh } : undefined)}
+      {item("side-feed", s.page === "feed", "spark", t("发现"), openFeed, fresh ? { count: fresh } : undefined)}
       {item("rail-apps", s.page === "apps", "apps", t("应用"), openApps, appUpdateCount ? "dot" : undefined, appUpdateLabel)}
       {item("rail-stars", s.page === "stars", "star", t("收藏"), openStars)}
       {item("rail-knowledge", s.page === "knowledge", "archive", t("知识库"), openKnowledge)}

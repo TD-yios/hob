@@ -13,13 +13,15 @@ import { appUrl } from "../base-url.ts";
 import { prefersReducedMotion } from "../motion.ts";
 import { AppIcon } from "./AppIcon.tsx";
 import { Avatar } from "../sprites.tsx";
-import { chatFeed, clearFeedFocus, closeFeedWatch, goHome, jumpToItem, jumpToJob, loadFeed, loadFeedWatch, loadHomeLayout, openApp, openApps, openFeedWatch, openRoutine, reactFeed, saveHomeLayout, seenFeed, select, shallow, starFeed, useApp, useAppSelect, type State } from "../store.ts";
+import { chatFeed, clearFeedFocus, clearIdeaFocus, closeFeedWatch, goHome, jumpToItem, jumpToJob, loadFeed, loadFeedWatch, loadHomeLayout, openApp, openApps, openFeedWatch, openRoutine, reactFeed, saveHomeLayout, seenFeed, select, shallow, starFeed, useApp, useAppSelect, type State } from "../store.ts";
 import { clock, fmtWhen } from "../util.ts";
+import { CardMore, onCard } from "./CardMore.tsx";
 import { Disclosure } from "./Disclosure.tsx";
 import { EmptyState } from "./EmptyState.tsx";
 import { ErrorState } from "./ErrorState.tsx";
 import { FeedWatchList } from "./FeedWatchList.tsx";
 import { HomeFeedSection, HomeSec, LiveRow, ResumeSection, StarterSection, AskCard } from "./HomeBits.tsx";
+import { IdeaCards } from "./Ideas.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { FileAttachment } from "./MediaCard.tsx";
 import { Masonry } from "./Masonry.tsx";
@@ -287,7 +289,7 @@ export function isFeedTextLong(scrollHeight: number, remPx: number): boolean {
 }
 
 /** 动态：助手发的一条条，头像、名字、时间、正文，带链接块或图；先放三条，点了再看全部。
- * 「聊聊」「收藏」「不感兴趣」在卡片底下；不感兴趣收成一行，可以撤销；划进画面一半算看过（仅当页面处于前台可见状态时才标记）。 */
+ * 点卡片去聊，「聊聊」「收藏」「不感兴趣」在右上角「…」；不感兴趣收成一行，可以撤销；划进画面一半算看过（仅当页面处于前台可见状态时才标记）。 */
 export function FeedRow({ post, page, active = true }: { post: FeedPost; page?: boolean; active?: boolean }) {
   const s = useApp();
   const ref = useRef<HTMLElement>(null);
@@ -353,18 +355,16 @@ export function FeedRow({ post, page, active = true }: { post: FeedPost; page?: 
   }
 
   const owner = s.assistants.find((a) => a.id === post.assistantId);
-  const actions = (
-    <>
-      {post.itemId
-        ? <button onClick={() => { void jumpToItem(post.assistantId, post.itemId!); void seenFeed(post.id); }}>{page ? <Icon name="chat" size={16} /> : null}{t("去对话")}</button>
-        : <button onClick={() => void chatFeed(post)}>{page ? <Icon name="chat" size={16} /> : null}{t("聊聊")}</button>}
-      <button className={post.starred ? "on" : ""} onClick={() => void starFeed(post)}>{page ? <Icon name={post.starred ? "starFilled" : "star"} size={16} /> : null}{post.starred ? t("已收藏") : tIn("动态", "收藏")}</button>
-      {post.kind === "done" ? <button className={post.reaction === "useful" ? "on" : ""} onClick={() => void reactFeed(post.id, post.reaction === "useful" ? null : "useful")}>{t("有用")}</button> : null}
-      <button onClick={() => void reactFeed(post.id, post.kind === "done" ? "stop" : "less")}>{page ? <Icon name="eyeoff" size={16} /> : null}{post.kind === "done" ? t("不再执行此类事项") : t("不感兴趣")}</button>
-    </>
-  );
+  const chat = () => { if (post.itemId) { void jumpToItem(post.assistantId, post.itemId); void seenFeed(post.id); } else void chatFeed(post); };
+  const done = post.kind === "done";
+  const more = [
+    { label: post.itemId ? t("去对话") : t("聊聊"), run: chat },
+    { label: post.starred ? t("取消收藏") : tIn("动态", "收藏"), run: () => void starFeed(post) },
+    ...(done ? [{ label: post.reaction === "useful" ? t("取消「有用」") : t("有用"), run: () => void reactFeed(post.id, post.reaction === "useful" ? null : "useful") }] : []),
+    { label: done ? t("不再执行此类事项") : t("不感兴趣"), run: () => void reactFeed(post.id, done ? "stop" : "less") },
+  ];
   return (
-    <article className="hf" ref={ref as RefObject<HTMLElement>}>
+    <article className="hf" ref={ref as RefObject<HTMLElement>} onClick={onCard(chat)}>
       <Avatar assistantId={post.assistantId} sprite={owner?.sprite ?? "hob"} size={32} />
       <div className="hf-body">
         <div className="hf-meta">
@@ -372,7 +372,8 @@ export function FeedRow({ post, page, active = true }: { post: FeedPost; page?: 
           {post.kind === "done" ? <span className="hf-time">{t("替你做了")}</span> : null}
           <span className="hf-time">{fmtWhen(post.at)}</span>
           {fresh || post.unread ? <span className="hf-new" role="img" aria-label={t("未查看")} /> : null}
-          {page ? null : <span className="hf-actions">{actions}</span>}
+          {post.starred ? <Icon name="starFilled" size={13} className="hf-starred" /> : null}
+          <CardMore items={more} />
         </div>
         <div className={`hf-text-wrap${long && !open ? " collapsed" : ""}`} ref={textRef}>
           <Markdown className="hf-text md" text={post.text} />
@@ -399,13 +400,12 @@ export function FeedRow({ post, page, active = true }: { post: FeedPost; page?: 
             <span className="hf-link-s"><Icon name="globe" size={12} />{post.link.site}</span>
           </a>
         ) : null}
-        {page ? <div className="hf-foot">{actions}</div> : null}
       </div>
     </article>
   );
 }
 
-/** 整页卡片流里定位到一张：滚到中间、描一下边。动态和灵感页共用；focusId 为空（或页面不可见、还没加载好时传空）就什么都不做。 */
+/** 整页卡片流里定位到一张：滚到中间、描一下边。动态和灵感共用；focusId 为空（或页面不可见、还没加载好时传空）就什么都不做。 */
 export function useCardFocus(page: RefObject<HTMLElement | null>, key: "feedId" | "ideaId", focusId: string | null, count: number, clear: () => void): string | null {
   const [focusedId, setFocusedId] = useState<string | null>(null);
   useEffect(() => {
@@ -429,8 +429,8 @@ export function useCardFocus(page: RefObject<HTMLElement | null>, key: "feedId" 
 }
 
 /**
- * 「动态」：电脑上是竖栏「动态」那一整页（full：竖栏固定在最左，内容占满右边），手机上是底部「动态」标签。
- * 一条一张卡片，操作常驻在每张卡片底下，不用悬停；电脑的宽屏上两列错落排（一列到底会空出一大片），从左到右按时间先后。
+ * 「发现」：灵感在上、动态在下。电脑上是竖栏「发现」那一整页（full：竖栏固定在最左，内容占满右边），手机上是底部「发现」标签。
+ * 一条一张卡片，点卡片去聊，其余操作在右上角「…」；电脑的宽屏上两列错落排（一列到底会空出一大片），从左到右按时间先后。
  */
 export function FeedPage({ full = false, standalone = false, active = true }: { full?: boolean; standalone?: boolean; active?: boolean }) {
   const s = useApp();
@@ -442,6 +442,7 @@ export function FeedPage({ full = false, standalone = false, active = true }: { 
   }
   const fresh = s.feed.filter((post) => freshIds.current.has(post.id)).length;
   const focusedId = useCardFocus(pageRef, "feedId", active && s.feedLoaded !== false ? s.feedFocusId : null, s.feed.length, clearFeedFocus);
+  const focusedIdea = useCardFocus(pageRef, "ideaId", active ? s.ideaFocusId : null, s.ideas.length, clearIdeaFocus);
   const watchItems = (s.feedWatch?.groups ?? []).flatMap((group) => group.items);
   const watchTotal = watchItems.length;
   const watchFailing = watchItems.filter((item) => Boolean(item.error)).length;
@@ -452,24 +453,20 @@ export function FeedPage({ full = false, standalone = false, active = true }: { 
           <button type="button" className="hob-icon-btn" title={t("返回")} aria-label={t("返回")} onClick={() => goHome()}>
             <Icon name="left" size={17} />
           </button>
-          <span className="t">{t("动态")}</span>
+          <span className="t">{t("发现")}</span>
         </div>
       ) : null}
       <div className="feed-in">
         <header className="feed-head">
-          <h1>{t("动态")}</h1>
-          {fresh ? <span className="hf-fresh">{t("{n} 条新的", { n: fresh })}</span> : null}
+          <h1>{t("发现")}</h1>
         </header>
-        {watchTotal > 0 ? (
-          <button type="button" className="feed-watch-entry" onClick={openFeedWatch}>
-            <Icon name="eye" size={15} />
-            <span className="feed-watch-entry-text">
-              {t("正在关注 · {n} 项", { n: watchTotal })}
-              {watchFailing > 0 ? <span className="feed-watch-warn">{t("，其中 {m} 项最近查不到", { m: watchFailing })}</span> : null}
-            </span>
-            <Icon name="chev" size={15} className="feed-watch-chev" />
+        <IdeaCards ideas={s.ideas} assistants={s.assistants} focused={focusedIdea} />
+        <HomeSec title={t("动态")} count={fresh} aside={watchTotal > 0 ? (
+          <button type="button" className="hs-link feed-watch-entry" onClick={openFeedWatch}>
+            {t("正在关注 · {n} 项", { n: watchTotal })}
+            {watchFailing > 0 ? <span className="feed-watch-warn">{t("，其中 {m} 项最近查不到", { m: watchFailing })}</span> : null}
           </button>
-        ) : null}
+        ) : undefined}>
         {s.feedError && s.feed.length ? <ErrorState size="compact" title={t("动态加载失败")} error={s.feedError} onRetry={() => void loadFeed()} /> : null}
         {s.feedError && !s.feed.length ? (
           <ErrorState title={t("动态加载失败")} error={s.feedError} onRetry={() => void loadFeed()} />
@@ -490,12 +487,13 @@ export function FeedPage({ full = false, standalone = false, active = true }: { 
             action={{ label: t("去和 Hob 聊聊"), onClick: () => { goHome(); void select("hob"); } }}
           />
         )}
+        </HomeSec>
       </div>
     </main>
   );
 }
 
-/** 动态页下面的一层：完整的关注清单，按助手分组、支持取消关注；桌面可点上方「动态」返回，手机有顶栏返回。 */
+/** 动态页下面的一层：完整的关注清单，按助手分组、支持取消关注；桌面可点上方「发现」返回，手机有顶栏返回。 */
 export function FeedWatchPage({ narrow = false }: { narrow?: boolean }) {
   const s = useApp();
   useEffect(() => {
@@ -530,7 +528,7 @@ export function FeedWatchPage({ narrow = false }: { narrow?: boolean }) {
         <div className="feed-in">
           <button type="button" className="subback" onClick={closeFeedWatch}>
             <Icon name="left" size={15} />
-            {t("动态")}
+            {t("发现")}
           </button>
           <header className="feed-head">
             <h1>{t("正在关注")}</h1>

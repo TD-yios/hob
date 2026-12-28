@@ -32,7 +32,7 @@ beforeEach(() => {
   state.assistants = [{ id: "hob", name: "Hob", duty: "", primary: true, hidden: false, unread: 0, createdAt: "2026-01-01" }] as typeof state.assistants;
   state.assistantTopics = [];
   state.ideas = [...ideas];
-  state.page = "ideas";
+  state.page = "feed";
   state.sel = null;
   state.composerDrafts = new Map();
   store.dismissNotice();
@@ -53,7 +53,7 @@ describe("灵感", () => {
   it("开始失败：停在原页、这一条还在、说明原因", async () => {
     api.startIdea.mockRejectedValue(new Error("网络超时"));
     await store.startIdea("i-1");
-    expect(store.getState().page).toBe("ideas");
+    expect(store.getState().page).toBe("feed");
     expect(store.getState().ideas).toHaveLength(2);
     expect(store.getState().notice).toContain("网络超时");
   });
@@ -80,7 +80,7 @@ describe("灵感", () => {
 
   it("从首页点进来带着要定位的那一条；离开后清掉", () => {
     store.openIdeas("i-2");
-    expect(store.getState()).toMatchObject({ page: "ideas", ideaFocusId: "i-2" });
+    expect(store.getState()).toMatchObject({ page: "feed", ideaFocusId: "i-2" });
     store.goHome();
     expect(store.getState()).toMatchObject({ page: "main", ideaFocusId: null });
   });

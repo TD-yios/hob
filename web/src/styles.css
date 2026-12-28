@@ -8203,7 +8203,6 @@ button.screen,
   .disclosure-row:not(:disabled):active,
   .history-row:not(:disabled):active,
   .cmdk-row:not(:disabled):active,
-  .feed-watch-entry:not(:disabled):active,
   .hs-row:not(:disabled):active,
   .hc-option-row:not(:disabled):active,
   .gm-pick:not(:disabled):active,
@@ -10503,7 +10502,6 @@ main.home { align-items: flex-start; }
 }
 
 /* 动态：头像在左，名字、时间、正文，带一个白底链接块或一张圆角图；条与条之间只靠留白 */
-.hf-fresh { color: var(--accent-text); }
 .hf-list { display: flex; flex-direction: column; gap: var(--sp-10); }
 .hf { display: flex; align-items: flex-start; gap: var(--sp-6); }
 .hf-body { flex: 1; min-width: 0; }
@@ -10511,16 +10509,6 @@ main.home { align-items: flex-start; }
 .hf-name { font-size: var(--fs-md); font-weight: 500; }
 .hf-time { color: var(--text3); font-size: var(--fs-sm); }
 .hf-new { width: 6px; height: 6px; border-radius: 50%; background: var(--text); }
-.hf-actions { display: inline-flex; align-items: center; gap: var(--sp-1); margin-left: auto; opacity: 0; transition: opacity var(--t-fast) var(--ease-out); }
-.hf-actions button { padding: var(--sp-1) var(--sp-3); border-radius: var(--r-md); color: var(--text3); font-size: var(--fs-sm); white-space: nowrap; transition: background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out); }
-.hf-actions button.on { color: var(--accent-text); }
-@media (hover: hover) {
-  .hf:hover .hf-actions, .hf:focus-within .hf-actions { opacity: 1; }
-  .hf-actions button:hover { background: color-mix(in srgb, var(--text) var(--tint-1), transparent); color: var(--text); }
-}
-@media (hover: none) {
-  .hf-actions { opacity: 1; }
-}
 .hf-less { align-items: center; gap: var(--sp-3); min-height: 24px; color: var(--text3); font-size: var(--fs-md); }
 .hf-less-text { color: var(--text3); }
 .hf-less-dot { color: var(--text3); }
@@ -10805,7 +10793,7 @@ main.home { align-items: flex-start; }
   margin-top: var(--sp-10);
 }
 .feed-card {
-  padding: var(--sp-8) var(--sp-8) var(--sp-5);
+  padding: var(--sp-8);
   border-radius: 24px; /* 手机动态卡：同上，手机整页卡片的一档 */
   background: var(--field);
   scroll-margin-top: 24px;
@@ -10901,76 +10889,14 @@ main.home { align-items: flex-start; }
 .feed-card .hf-link {
   margin-top: var(--sp-7);
 }
-.hf-foot {
-  display: flex;
-  flex-wrap: wrap; /* 窄屏放不下四个就换行，不把字挤成竖排；行距 10px 让 34 高的按钮点按区不互压 */
-  gap: 10px var(--sp-2);
-  margin: var(--sp-5) 0 0 -8px;
-}
-.hf-foot button {
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-3);
-  height: 34px;
-  padding: 0 var(--sp-5);
-  border-radius: var(--r-pill);
-  color: var(--text2);
-  font-size: var(--fs-md);
-  transition: background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
-}
-.hf-foot button.on {
-  color: var(--accent-text);
-}
-@media (hover: hover) {
-  .hf-foot button:hover {
-    background: var(--sel);
-    color: var(--text);
-  }
-}
 .feed-empty {
   margin-top: 40px;
   color: var(--text3);
   font-size: var(--fs-base);
   line-height: 1.7;
 }
-.feed-watch-entry {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-4);
-  max-width: 100%;
-  margin-top: var(--sp-6);
-  padding: var(--sp-4) var(--sp-6);
-  border-radius: var(--r-md);
-  background: var(--field);
-  color: var(--text);
-  font-size: var(--fs-md);
-  line-height: 1.45;
-  text-align: left;
-  transition: background var(--t-fast) var(--ease-out);
-}
-.feed-watch-entry:not(:disabled):active {
-  transform: none;
-  background: var(--sel);
-}
-@media (hover: hover) {
-  .feed-watch-entry:hover {
-    background: var(--sel);
-  }
-}
-.feed-watch-entry > .i:first-child {
-  flex: none;
-  color: var(--text2);
-}
-.feed-watch-entry-text {
-  min-width: 0;
-}
 .feed-watch-warn {
   color: var(--warn-text);
-}
-.feed-watch-chev {
-  flex: none;
-  color: var(--text3);
 }
 .feedpage.setpage.feed-watch-page .feed-in {
   max-width: 760px;
@@ -10996,10 +10922,6 @@ main.home { align-items: flex-start; }
 .mtabpage.mfeed .feed-head,
 .mtabpage.mfeed .feed-sub {
   padding: 0 var(--sp-2);
-}
-.mtabpage.mfeed .feed-watch-entry {
-  margin-left: var(--sp-2);
-  margin-right: var(--sp-2);
 }
 .mtabpage.mfeed .feed-list {
   margin-top: var(--sp-8);
@@ -11510,26 +11432,31 @@ main.home { align-items: flex-start; }
 }
 .idea-mini > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .dark .idea-mini { background: color-mix(in srgb, var(--field) 84%, var(--bg)); }
-/* 灵感页：手机上一列，边距和「动态」标签一样；卡片套在动态页的卡片框里 */
-.feedpage.setpage.ideas-page.narrow .feed-in { padding: var(--sp-2) calc(14px + env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px)); }
-.feedpage.setpage.ideas-page.narrow .feed-list { grid-template-columns: minmax(0, 1fr); margin-top: var(--sp-4); }
-.ideas-page .sethead { flex: none; }
-.ideas-page .idea { padding-bottom: var(--sp-3); overflow-wrap: anywhere; }
+/* 「发现」的卡片：点卡片去聊，其余在右上角「…」；灵感只留一个动作，写成一行字 */
+.card-more { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin: -6px -8px -6px auto; border-radius: var(--r-md); color: var(--text3); }
+@media (hover: hover) { .card-more:hover { background: var(--sel); color: var(--text); } }
+.feedpage :is(.idea, .hf:not(.hf-less)) { cursor: pointer; }
+.hf-starred { color: var(--accent-text); }
+.idea-go { display: inline-flex; align-items: center; gap: var(--sp-1); align-self: flex-start; min-height: 32px; margin-top: var(--sp-4); color: var(--accent-text); font-size: var(--fs-md); font-weight: 500; }
+@media (max-width: 767px) { .card-more { width: 44px; height: 44px; margin: -12px -14px -12px auto; } .idea-go { min-height: 44px; margin-top: var(--sp-2); } }
+/* 「发现」：灵感在上、动态在下；手机上灵感一张张横着滑，不把动态推到两屏以下 */
+.feedpage .hs-sec { margin-top: var(--sp-9); }
+.feedpage.setpage .hs-sec .feed-list,
+.feedpage .hs-sec .feed-list { margin-top: var(--sp-5); }
+.mfeed .idea-cards .feed-list { flex-direction: row; gap: var(--sp-5); margin-inline: -14px; padding-inline: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 14px; scrollbar-width: none; }
+.mfeed .idea-cards .feed-list::-webkit-scrollbar { display: none; }
+.mfeed .idea-cards .feed-list > * { display: grid; flex: none; width: calc(100% - 28px); scroll-snap-align: start; }
+.mfeed .idea-cards .feed-list > :only-child { width: 100%; }
+.mfeed .idea-cards .feed-list { align-items: stretch; }
+.mfeed .idea-cards .idea { display: flex; flex-direction: column; height: 100%; }
+.mfeed .idea-cards .idea-go { margin-top: auto; }
+.idea { overflow-wrap: anywhere; }
 .idea-head { display: flex; align-items: center; gap: var(--sp-5); }
 .idea-head .hf-name { flex: 1; min-width: 0; }
-.idea-x { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin-right: calc(-1 * var(--sp-4)); border-radius: var(--r-md); color: var(--text3); }
 .idea-text { margin-top: var(--sp-5); font-size: var(--fs-lg); font-weight: 600; line-height: 1.6; }
 .idea-why { margin-top: var(--sp-2); color: var(--text2); font-size: var(--fs-md); line-height: 1.6; }
-.idea-acts { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-7); }
-.idea-acts .hob-btn:not(.hob-btn-primary) { background: var(--bg); }
-.idea-acts .hob-btn:disabled { opacity: .45; }
 @media (hover: hover) {
   .idea-mini:hover { background: var(--sel); }
-  .idea-x:hover { background: var(--sel); color: var(--text); }
-}
-@media (max-width: 767px) {
-  .idea-acts .hob-btn { min-height: 44px; padding-inline: var(--sp-8); }
-  .idea-x { width: 44px; height: 44px; margin: -6px calc(-1 * var(--sp-6)) -6px 0; }
 }
 
 /* 首次使用（完全无历史）「可以这样开始」：桌面 2×2 轻底卡片，手机单列 */
@@ -13185,8 +13112,6 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   .more,
   .hs-who,
   .hs-opt,
-  .hf-foot button,
-  .hf-actions button,
   .hf-undo,
   .todobar,
   .plugin-link,
@@ -13227,8 +13152,6 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   .more::after,
   .hs-who::after,
   .hs-opt::after,
-  .hf-foot button::after,
-  .hf-actions button::after,
   .hf-undo::after,
   .todobar::after,
   .plugin-link::after,
@@ -13333,8 +13256,6 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   .home-order-bar .more::after { inset: -13.5px -6px; } /* 「编辑」与「最近活跃」隔 12px，横向扩到中线 */
   .hs-who::after { inset: -11px 0; } /* 高 22 → 44 */
   .hs-opt::after { inset: -3px; } /* 等你处理按钮高 38 → 44，间距 8px */
-  .hf-foot button::after { inset: -5px -2px; } /* 动态「聊聊/收藏/不感兴趣」高 34 → 44，间距 4px */
-  .hf-actions button::after { inset: -10px -1px; }
   .hf-undo::after { inset: -11px -5px; } /* 「撤销」34×22 → 44×44 */
   .plugin-link::after { inset: -20px -6px -6px; } /* 「去市场」57×18 → 69×44，下方列表隔 12px，向下只扩 6px 到中线 */
   /* 知识库「…」改真实 44×44 独立列，不与左侧「出处」互侵（M01） */
@@ -13351,7 +13272,7 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   .knowledge-chip-label:not(:only-child)::after { inset: -14px -1px -14px 0; }
   .knowledge-chip-dots::after { inset: -13px -8px -13px -1px; }
   .fold::after { inset: -1px 0; } /* 42 → 44 */
-  .feed-watch-entry::after { inset: -5px 0; } /* 35 → 45 */
+  .feed-watch-entry::after { inset: -10px 0; } /* 24 → 44 */
   .toast-action::after { inset: -10px -4px; } /* 高 24 → 44 */
   .ha-dots { gap: 0; margin-top: 0; margin-bottom: -10px; }
   .ha-dot-btn { min-width: 44px; min-height: 44px; }

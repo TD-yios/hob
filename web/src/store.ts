@@ -316,14 +316,14 @@ export interface State {
   routines: Routine[];
   approvals: Record<string, Approval>;
   drafts: Record<string, Draft>;
-  ideas: Idea[]; // 灵感：首页放两条，其余在灵感页；新的在前
-  ideaFocusId: string | null; // 从首页点进灵感页时要定位的那一条
+  ideas: Idea[]; // 灵感：首页放几条，全部在「发现」页；新的在前
+  ideaFocusId: string | null; // 从首页点进「发现」时要定位的那一条
   cards: Record<string, CardRecord>;
   settings: SettingsFile;
   settingsError: string | null;
   locale: Locale;
   globalRules: { rules: Rule[] | null; error: string | null; busy: boolean };
-  page: "main" | "settings" | "knowledge" | "plugins" | "stars" | "apps" | "feed" | "ideas";
+  page: "main" | "settings" | "knowledge" | "plugins" | "stars" | "apps" | "feed";
   pluginId: string | null;
   pluginPage: PluginPage;
   pluginInstall: Record<string, PluginInstallProgress>;
@@ -709,7 +709,7 @@ function initial(): State {
     const key = pendingKeyOf(state);
     if (key && ui.text) state.composerDrafts.set(key, { ...EMPTY_COMPOSER, text: ui.text });
   }
-  // ?view=feed：演示直接停在动态。电脑上是竖栏「动态」那一整页，手机上是底部「动态」标签。
+  // ?view=feed：演示直接停在动态。电脑上是竖栏「发现」那一整页，手机上是底部「发现」标签。
   if (params.get("view") === "feed") {
     state.mtab = "feed";
     if (!isNarrow()) state.page = "feed";
@@ -735,7 +735,6 @@ function initial(): State {
     state.pluginPage = bootRoute.pluginPage ?? "installed";
   }
   if (bootRoute.stars) state.page = "stars";
-  if (bootRoute.ideas) state.page = "ideas";
   if (bootRoute.knowledge) state.page = "knowledge";
   if (bootRoute.apps) {
     state.page = "apps";
@@ -2895,11 +2894,6 @@ export function applyRoute(hash: string) {
   if (route.stars) {
     set({ viewer: null, textReader: null, newTopic: null, newTopicBusy: false, newTopicError: null });
     openStars();
-    return;
-  }
-  if (route.ideas) {
-    set({ viewer: null, textReader: null });
-    openIdeas();
     return;
   }
   if (route.knowledge) {
@@ -6158,7 +6152,7 @@ export function leaveTopicList() {
   set({ mobile: "list", gsel: null, sel: null, tsel: null, newTopic: null, newTopicBusy: false, newTopicError: null, sideHome: true, focusComposerNonce: 0 });
 }
 
-/** 电脑竖栏「动态」：整页（像应用页那样不带对话列表）。手机上动态是底部标签里的一页，不进 page。传 focusId 时滚到对应那一条。 */
+/** 电脑竖栏「发现」：灵感和动态的整页（像应用页那样不带对话列表）。手机上是底部标签里的一页，不进 page。传 focusId 时滚到对应那一条。 */
 export function openFeed(focusId?: string) {
   goHome();
   const nextFocus = focusId ?? null;
@@ -6172,10 +6166,10 @@ export function clearFeedFocus() {
   if (state.feedFocusId !== null) set({ feedFocusId: null });
 }
 
-/** 灵感页（整页，两端一样，侧栏和标签栏没有入口）。传 focusId 时滚到对应那一条。 */
+/** 打开「发现」看灵感。传 focusId 时滚到对应那一条。 */
 export function openIdeas(focusId?: string) {
-  goHome();
-  set({ page: "ideas", ideaFocusId: focusId ?? null });
+  openFeed();
+  set({ ideaFocusId: focusId ?? null });
 }
 
 export function clearIdeaFocus() {

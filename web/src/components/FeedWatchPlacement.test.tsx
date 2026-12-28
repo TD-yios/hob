@@ -76,6 +76,8 @@ const state = vi.hoisted(() => ({
   knowledge: { collections: [], collectionsLoaded: true, loading: false, error: null },
   desktop: { profiles: {}, screens: [], users: {} } as any,
   feed: [],
+  ideas: [],
+  ideaFocusId: null,
   feedError: null as string | null,
   feedWatch: null as FeedWatchView | null,
   feedWatchError: null as string | null,
@@ -137,6 +139,11 @@ vi.mock("../store.ts", () => ({
   goHome: vi.fn(),
   clearFeedFocus: vi.fn(),
   openFeed: vi.fn(),
+  clearIdeaFocus: vi.fn(),
+  openIdeas: vi.fn(),
+  chatIdea: vi.fn(),
+  dismissIdea: vi.fn(),
+  startIdea: vi.fn(),
   openKnowledge: vi.fn(),
   openPlugins: vi.fn(),
   openSettings: vi.fn(),
@@ -348,7 +355,7 @@ describe("设置页后台功能里的关注行", () => {
     state.page = "settings";
     state.section = "background";
     const html = renderToStaticMarkup(<SettingsPage narrow={false} leaving={false} />);
-    expect(html).toContain("正在关注 3 项，在动态页查看");
+    expect(html).toContain("正在关注 3 项，在发现页查看");
     expect(html).not.toContain("acme/planner");
     expect(html).not.toContain("watch-groups");
 

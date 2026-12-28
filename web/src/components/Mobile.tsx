@@ -149,7 +149,7 @@ const TabBar = memo(function TabBar({ tab }: { tab: MobileTab }) {
   const tabs: { id: MobileTab; icon: IconName; label: string; ariaLabel?: string; badge?: ReactNode }[] = [
     { id: "home", icon: "home", label: t("首页"), badge: waiting ? <span className="tab-count needs">{waiting > 99 ? "99+" : waiting}</span> : null },
     { id: "chats", icon: "chat", label: t("对话") },
-    { id: "feed", icon: "spark", label: t("动态"), badge: fresh ? <span className="tab-count">{fresh > 99 ? "99+" : fresh}</span> : null },
+    { id: "feed", icon: "spark", label: t("发现"), badge: fresh ? <span className="tab-count">{fresh > 99 ? "99+" : fresh}</span> : null },
     { id: "apps", icon: "apps", label: t("应用") },
     { id: "me", icon: "user", label: t("我"), ariaLabel: meUpdateLabel ? `${t("我")}${t("，")}${meUpdateLabel}` : undefined, badge: updates ? <span className="tab-dot" aria-hidden="true" /> : null },
   ];

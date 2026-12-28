@@ -6,7 +6,7 @@ export const SETTINGS_SECTIONS = ["account", "multi-user", "general", "appearanc
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export type SettingsSection = BuiltinSettingsSection | (string & {});
 
-type RouteState = { page: "main" | "settings" | "knowledge" | "plugins" | "stars" | "apps" | "feed" | "ideas"; feedWatchOpen?: boolean; pluginId?: string | null; pluginPage?: "installed" | "market" | "new"; section: SettingsSection | null; sel: string | null; gsel?: string | null; tsel?: string | null; mobile: "list" | "topics" | "chat"; panelStack?: PanelPage[]; sub?: { kind: string; id?: string } | null; openAppId?: string | null };
+type RouteState = { page: "main" | "settings" | "knowledge" | "plugins" | "stars" | "apps" | "feed"; feedWatchOpen?: boolean; pluginId?: string | null; pluginPage?: "installed" | "market" | "new"; section: SettingsSection | null; sel: string | null; gsel?: string | null; tsel?: string | null; mobile: "list" | "topics" | "chat"; panelStack?: PanelPage[]; sub?: { kind: string; id?: string } | null; openAppId?: string | null };
 
 function decode(arg: string | undefined): string | null {
   try {
@@ -73,7 +73,7 @@ function panelHash(page: PanelPage): string {
 }
 
 /** 地址里的 hash：刷新时据此回到原来那页。设置里的子页支持头像系列（#/settings/appearance/series/<id 或 new>）和密码（#/settings/passwords/<id|new|deleted>），前进后退都能回到它。 */
-export function parseRoute(hash: string): { sel: string | null; topic?: string; group?: string; settings: boolean; section: SettingsSection | null; settingsAnchor?: "backup" | "storage"; knowledge?: boolean; stars?: boolean; feed?: boolean; feedWatch?: boolean; ideas?: boolean; apps?: boolean; appId?: string | null; plugins?: boolean; pluginId?: string | null; pluginPage?: "installed" | "market" | "new"; panel?: PanelPage; avatarSeries?: string | null; passwordSub?: { kind: "new" } | { kind: "deleted" } | { kind: "detail"; id: string } | null; login?: string; screen?: string } {
+export function parseRoute(hash: string): { sel: string | null; topic?: string; group?: string; settings: boolean; section: SettingsSection | null; settingsAnchor?: "backup" | "storage"; knowledge?: boolean; stars?: boolean; feed?: boolean; feedWatch?: boolean; apps?: boolean; appId?: string | null; plugins?: boolean; pluginId?: string | null; pluginPage?: "installed" | "market" | "new"; panel?: PanelPage; avatarSeries?: string | null; passwordSub?: { kind: "new" } | { kind: "deleted" } | { kind: "detail"; id: string } | null; login?: string; screen?: string } {
   const [kind, arg, panel, panelArg, subPanel, subPanelArg] = hash.replace(/^#\/?/, "").split("/");
   const value = decode(arg);
   if (kind === "plugins") {
@@ -83,9 +83,10 @@ export function parseRoute(hash: string): { sel: string | null; topic?: string; 
     return { sel: null, settings: false, section: null, plugins: true, pluginId: value, pluginPage: "installed" };
   }
   if (kind === "stars") return { sel: null, settings: false, section: null, stars: true };
-  // 动态是整页：竖栏「动态」点开的就是它，#/feed/watch 是下面的关注清单层
+  // 「发现」（灵感和动态）是整页：竖栏「发现」点开的就是它，#/feed/watch 是下面的关注清单层
   if (kind === "feed") return { sel: null, settings: false, section: null, feed: true, feedWatch: value === "watch" };
-  if (kind === "ideas") return { sel: null, settings: false, section: null, ideas: true };
+  // 灵感以前自己有一页，现在在「发现」里
+  if (kind === "ideas") return { sel: null, settings: false, section: null, feed: true };
   // 应用列表在 #/apps，打开一个是 #/apps/<应用 id>
   if (kind === "apps") return { sel: null, settings: false, section: null, apps: true, appId: value };
   if (kind === "knowledge") return { sel: null, settings: false, section: null, knowledge: true };
@@ -141,7 +142,6 @@ export function routeHash(s: RouteState, narrow: boolean): string {
   }
   if (s.page === "stars") return "#/stars";
   if (s.page === "feed") return s.feedWatchOpen ? "#/feed/watch" : "#/feed";
-  if (s.page === "ideas") return "#/ideas";
   if (s.page === "apps") return s.openAppId ? `#/apps/${encodeURIComponent(s.openAppId)}` : "#/apps";
   if (s.page === "knowledge") return "#/knowledge";
   if (s.page === "settings") {

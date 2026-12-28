@@ -1,19 +1,21 @@
-// 「动态」一整页：每条卡片底下常驻「聊聊」「收藏」「不感兴趣」；不感兴趣的收成一行「已减少这类推荐 · 撤销」；收藏过的写「已收藏」。
+// 「动态」一整页：「聊聊」「收藏」「不感兴趣」收在每条右上角的「…」；不感兴趣的收成一行「已减少这类推荐 · 撤销」；收藏过的带一颗星。
 import { act, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AssistantSummary } from "../../../shared/types.ts";
+import type { AssistantSummary, Idea } from "../../../shared/types.ts";
 import type { FeedPost } from "../api.ts";
 
-const actions = vi.hoisted(() => ({ chatFeed: vi.fn(), reactFeed: vi.fn(), seenFeed: vi.fn(), starFeed: vi.fn(), unwatchFeed: vi.fn(), openFeed: vi.fn(), clearFeedFocus: vi.fn(), jumpToItem: vi.fn(), photoUrl: (path: string) => path, fileUrl: (path: string) => path, openApps: vi.fn(), openApp: vi.fn(), getKnowledgeEntry: vi.fn(), openEmbeddedImage: vi.fn(), openFilePreview: vi.fn(), setNotice: vi.fn() }));
-const feed = vi.hoisted(() => ({ posts: [] as FeedPost[] }));
+const actions = vi.hoisted(() => ({ chatFeed: vi.fn(), reactFeed: vi.fn(), seenFeed: vi.fn(), starFeed: vi.fn(), clearIdeaFocus: vi.fn(), openIdeas: vi.fn(), chatIdea: vi.fn(), dismissIdea: vi.fn(), startIdea: vi.fn(), openFeedWatch: vi.fn(), unwatchFeed: vi.fn(), openFeed: vi.fn(), clearFeedFocus: vi.fn(), jumpToItem: vi.fn(), photoUrl: (path: string) => path, fileUrl: (path: string) => path, openApps: vi.fn(), openApp: vi.fn(), getKnowledgeEntry: vi.fn(), openEmbeddedImage: vi.fn(), openFilePreview: vi.fn(), setNotice: vi.fn() }));
+const feed = vi.hoisted(() => ({ posts: [] as FeedPost[], ideas: [] as Idea[] }));
 
 vi.mock("../store.ts", () => ({
-  useApp: () => ({ assistants: [{ id: "hob", name: "Hob", sprite: "hob" }] as AssistantSummary[], feed: feed.posts, feedLoaded: true, feedError: null, feedFocusId: null }),
+  useApp: () => ({ assistants: [{ id: "hob", name: "Hob", sprite: "hob" }] as AssistantSummary[], feed: feed.posts, feedLoaded: true, feedError: null, feedFocusId: null, ideas: feed.ideas, ideaFocusId: null }),
   ...actions,
 }));
 vi.mock("../sprites.tsx", () => ({ Avatar: () => <span className="avatar" /> }));
 vi.mock("./Chat.tsx", () => ({ examples: () => [], sendName: (name: string) => name }));
+// 「…」里有哪几项直接摊开来看，点开菜单由 touch-hover 在浏览器里测
+vi.mock("./CardMore.tsx", () => ({ CardMore: ({ items }: { items: { label: string }[] }) => <span className="card-more">{items.map((item) => item.label).join(" ")}</span>, onCard: () => () => undefined }));
 vi.mock("./Panel.tsx", () => ({ activityParts: () => ["", ""] }));
 
 import type { AppSummary } from "../../../shared/types.ts";
@@ -66,9 +68,9 @@ describe("动态一整页", () => {
     expect(html).toContain("行李清单.md");
     expect(html).toContain('<img src="/srv/out/路线.png"');
   });
-  it("每张卡片底下有三个动作；不感兴趣的收成一行，可以撤销", () => {
+  it("每张卡片右上角收着三个动作；不感兴趣的收成一行，可以撤销", () => {
     const html = renderFeed();
-    expect(html).toContain("hf-foot");
+    expect(html).toContain("card-more");
     expect(html).toContain("聊聊");
     expect(html).toContain("收藏");
     expect(html).toContain("不感兴趣");
@@ -77,9 +79,10 @@ describe("动态一整页", () => {
     expect(html).not.toContain("这条已经标了不感兴趣。");
   });
 
-  it("收藏过的写「已收藏」；没看过的带未读点", () => {
+  it("收藏过的带一颗星、「…」里换成取消收藏；没看过的带未读点", () => {
     const html = renderFeed();
-    expect(html).toContain("已收藏");
+    expect(html).toContain("hf-starred");
+    expect(html).toContain("取消收藏");
     expect(html).toContain("未查看");
   });
 
@@ -91,6 +94,15 @@ describe("动态一整页", () => {
     expect(html).toContain("<br>");
     expect(html).toContain("<ul>");
     expect(html).toContain("<li>列表一</li>");
+  });
+
+  it("灵感在动态上面；一条都没有就不出现", () => {
+    feed.ideas = [{ id: "i-1", assistantId: "hob", at, text: "周末理一遍书架？", action: "来吧", say: "来吧。", why: "你提过两次。" }];
+    const html = renderFeed();
+    expect(html).toContain("<h1>发现</h1>");
+    expect(html.indexOf("周末理一遍书架？")).toBeLessThan(html.indexOf("周末的路线更新了。"));
+    feed.ideas = [];
+    expect(renderFeed()).not.toContain("灵感");
   });
 
   it("没有动态时说实话，不用空卡片占位，不显示副标题说明句", () => {

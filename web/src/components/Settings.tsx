@@ -4074,7 +4074,7 @@ function BackgroundSection() {
           {featureRow(
             "feed",
             t("动态"),
-            t("助手整理一份关注清单，程序定时按清单查询，查到新内容时再由模型判断，结果显示在动态页。"),
+            t("助手整理一份关注清单，程序定时按清单查询，查到新内容时再由模型判断，结果显示在发现页。"),
             feed.enabled,
             () => saveFeed({ enabled: !feed.enabled }),
             "feed",
@@ -4125,7 +4125,7 @@ function BackgroundSection() {
             }
             return (
               <button type="button" className="hob-row" key="feed-watch" data-feed-watch="" onClick={openFeedWatch}>
-                <div className="rmain"><div className="rname">{t("正在关注 {n} 项，在动态页查看", { n: total })}</div></div>
+                <div className="rmain"><div className="rname">{t("正在关注 {n} 项，在发现页查看", { n: total })}</div></div>
                 <Icon name="chev" size={15} className="hob-row-chevron" />
               </button>
             );
@@ -4200,7 +4200,7 @@ function BackgroundSection() {
           {featureRow(
             "ideas",
             t("灵感"),
-            t("每天最多整理一次，提出几件可以一起做的事，显示在首页和灵感页。"),
+            t("每天最多整理一次，提出几件可以一起做的事，显示在首页和发现页。"),
             background.ideas,
             () => saveBackground({ ideas: !background.ideas }),
           )}
