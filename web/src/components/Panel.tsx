@@ -113,6 +113,7 @@ import { isFollowUpRoutine } from "../../../shared/proactive.ts";
 // noVNC 要顶层 await，单独分包按需加载
 
 const desktopWakeTracker = new DesktopWakeTracker();
+const DESK_RESTORE_MS = 60_000;
 
 /** 长文本编辑页的标题。 */
 function assistantFieldTitle(field: AssistantField): string {
@@ -599,7 +600,11 @@ function PanelNow({ mobile, focus, deskOnly = false, topic, children }: { mobile
   const wakeEligible = !mobile && s.page === "main" && Boolean(s.sel ?? s.gsel) && (!currentPanel || currentPanel.kind === "member");
   const login = mobile ? null : panelLogin(s);
   const userViewingDesktop = Boolean(s.deskTake || login);
+  const takeCard = useRef<{ id?: string; seq: number }>({ seq: 0 });
+  const restoreTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
+    // 助手一步一步用云桌面，中间会停：停够一分钟才收回，又用起来、用户接手了就不收
+    if (userViewingDesktop || deskOf.activeWatch.length || !s.nowWide) clearTimeout(restoreTimer.current);
     // 接管会断开助手连接。此时自动收起会卸载桌面并交还控制权，
     // 所以等用户退出后再用最新占用状态决定是否收起或切屏。
     if (userViewingDesktop) return;
@@ -616,9 +621,10 @@ function PanelNow({ mobile, focus, deskOnly = false, topic, children }: { mobile
     if (desktopWakeTracker.lastWokenScreen) {
       setSelectedScreen(desktopWakeTracker.lastWokenScreen);
     }
-    if (action === "restore") setNowWide(false);
+    if (action === "restore") restoreTimer.current = setTimeout(() => setNowWide(false), DESK_RESTORE_MS);
     else if (action === "expand") showNowWide();
   }, [desktop.screens, desktop.connected, deskOf.watch.join(), deskOf.activeWatch.join(), wakeEligible, s.collapsed, s.nowWide, sessionKey, userViewingDesktop]);
+  useEffect(() => () => clearTimeout(restoreTimer.current), [sessionKey]);
   useEffect(() => () => desktopWakeTracker.unwatch(), []);
   const previousLines = useRef<ActivityLine[]>([]);
   if (job) previousLines.current = job.activity;
@@ -757,27 +763,26 @@ function PanelNow({ mobile, focus, deskOnly = false, topic, children }: { mobile
   // 群信息页：只放屏幕在跑的那个成员的小屏，身份和任务由群信息自己讲；非本会话占用时通过 children 放进信息卡
   if (deskOnly) return <>{desk || multiScreen ? <div className="group-card sidebar-card">{deskBlock}</div> : deskBlock}{children?.(desktopRow)}</>;
 
-  // 登录卡点了「去登录」：右栏展开成对应屏幕，就地接管，「完成」就是登完
-  if (focus && login) {
-    const loginScreen = login.screenId ?? desktop.profiles[login.assistantId] ?? login.assistantId;
-    const loginApprovalId = login.approvalId;
-    return <div className="focus-desktop focus-login">
-      <Suspense fallback={null}>
-        <Desktop
-          key={`${loginApprovalId}:${loginScreen}`}
-          embedded
-          initialScreen={loginScreen}
-          takeOver
-          loginApprovalId={loginApprovalId}
-          onDone={() => finishLoginDesktop(loginApprovalId, loginScreen)}
-          onClose={() => closeLoginDesktop(loginApprovalId)}
-        />
-      </Suspense>
-    </div>;
-  }
-
-  if (focus && s.deskTake && (s.deskTake === screenId || deskOf.watch.includes(s.deskTake) || takeSession.current === sessionKey)) return <div className="focus-desktop focus-login">
-    <Suspense fallback={null}><Desktop key={s.deskTake} embedded initialScreen={s.deskTake} takeOver usedBy={s.deskTake === screenId ? takeUsedWhere : undefined} onClose={closeDesktopTake} /></Suspense>
+  // 就地接管：右栏展开成这块屏幕。登录卡点了「在浏览器打开」也是它，「完成」就是登完；两种来回换，同一块屏幕不重开
+  const takeScreen = login
+    ? login.screenId ?? desktop.profiles[login.assistantId] ?? login.assistantId
+    : s.deskTake && (s.deskTake === screenId || deskOf.watch.includes(s.deskTake) || takeSession.current === sessionKey) ? s.deskTake : undefined;
+  // 换成另一张登录卡要重开：上一张可能正在收尾，不能答到这一张上
+  const card = takeCard.current;
+  if (!takeScreen) card.id = undefined;
+  else if (login && card.id !== login.approvalId) { if (card.id) card.seq++; card.id = login.approvalId; }
+  if (focus && takeScreen) return <div className="focus-desktop focus-login">
+    <Suspense fallback={null}>
+      <Desktop
+        key={`${takeScreen}:${card.seq}`}
+        embedded
+        initialScreen={takeScreen}
+        takeOver
+        {...(login
+          ? { loginApprovalId: login.approvalId, onDone: () => finishLoginDesktop(login.approvalId, takeScreen), onClose: () => closeLoginDesktop(login.approvalId) }
+          : { usedBy: takeScreen === screenId ? takeUsedWhere : undefined, onClose: closeDesktopTake })}
+      />
+    </Suspense>
   </div>;
 
   if (focus && (desk || multiScreen)) return <div className="focus-desktop">

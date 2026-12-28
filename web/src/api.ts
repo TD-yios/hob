@@ -1272,6 +1272,25 @@ export const realApi: HobApi = {
     let sse: EventSource | null = null;
     let useSse = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // 路上断了浏览器自己要很久才知道：看着页面时隔一会儿问一声，没有回音就重新连
+    let answered = false;
+    let probeTimer: ReturnType<typeof setTimeout> | undefined;
+    const probe = () => {
+      const ws = socket;
+      if (!ws || ws.readyState !== WebSocket.OPEN || globalThis.document?.visibilityState === "hidden") return;
+      ws.send("ping");
+      clearTimeout(probeTimer);
+      // 没答过的是不会答的旧版本服务端
+      if (answered) probeTimer = setTimeout(() => {
+        if (closed || socket !== ws || globalThis.document?.visibilityState === "hidden") return;
+        socket = null;
+        clearTimeout(syncTimer);
+        ws.close();
+        wasDown = true;
+        connect();
+      }, 5000);
+    };
+    const probing = setInterval(probe, 10_000);
 
     // missed：断开这段时间漏掉的事件，服务端补来的；没有就是补不了，要整个重新拉
     const connected = (missed?: EventSync) => {
@@ -1290,6 +1309,7 @@ export const realApi: HobApi = {
       if (typeof data !== "string") return;
       try {
         const { seq, ...event } = JSON.parse(data) as (HobEvent | EventSync) & { seq?: number };
+        if ((event.type as string) === "pong") { answered = true; return; }
         if (event.type === "synced") epoch = event.epoch;
         if (seq !== undefined) cursor = `${epoch}.${seq}`;
         if (event.type === "synced") connected(event.replayed ? event as EventSync : undefined);
@@ -1343,7 +1363,9 @@ export const realApi: HobApi = {
         syncTimer = setTimeout(() => { if (!closed && socket === ws) connected(); }, 2000);
       };
       ws.onmessage = (e) => {
-        if (!closed && socket === ws) deliver(e.data);
+        if (closed || socket !== ws) return;
+        clearTimeout(probeTimer);
+        deliver(e.data);
       };
       ws.onclose = () => {
         if (closed || socket !== ws) return;
@@ -1368,7 +1390,7 @@ export const realApi: HobApi = {
       else connect();
     };
     // 手机上切回来时可能正等着十几秒后的下一次重试，不等了
-    const onVisible = () => { if (document.visibilityState === "visible") onOnline(); };
+    const onVisible = () => { if (document.visibilityState === "visible") { onOnline(); probe(); } };
     globalThis.addEventListener?.("online", onOnline);
     globalThis.document?.addEventListener?.("visibilitychange", onVisible);
     connect();
@@ -1377,6 +1399,8 @@ export const realApi: HobApi = {
       closed = true;
       clearTimeout(timer);
       clearTimeout(syncTimer);
+      clearTimeout(probeTimer);
+      clearInterval(probing);
       globalThis.removeEventListener?.("online", onOnline);
       globalThis.document?.removeEventListener?.("visibilitychange", onVisible);
       const current = socket;

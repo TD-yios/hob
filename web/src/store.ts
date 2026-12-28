@@ -3876,7 +3876,7 @@ export async function saveLoginCapture(approvalId: string, input: import("../../
  */
 export function openLoginDesktop(approvalId: string, assistantId: string, screenId?: string, url?: string, reload?: boolean) {
   if (!isNarrow()) { closePanelPages(); showNowWide(); }
-  set({ desktopLogin: { approvalId, assistantId, ...(screenId ? { screenId } : {}) } });
+  set({ deskTake: null, desktopLogin: { approvalId, assistantId, ...(screenId ? { screenId } : {}) } });
   api.openDesktopBrowser({
     ...(screenId ? { screen: screenId } : { assistantId }),
     ...(url ? { url } : {}),

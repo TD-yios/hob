@@ -32,6 +32,8 @@ export function createEventsUpgrade(runtime: HobRuntime): UpgradeEndpoint {
       const unsubscribe = runtime.events.attach(requestUrl.searchParams.get("since"), (data) => {
         if (ws.readyState === WebSocket.OPEN) ws.send(data, () => undefined);
       });
+      // 页面问一声还通不通：路上断了浏览器自己察觉不到，靠有没有回音判断
+      ws.on("message", () => ws.send('{"type":"pong"}', () => undefined));
       let alive = true;
       ws.on("pong", () => { alive = true; });
       const heartbeat = setInterval(() => {

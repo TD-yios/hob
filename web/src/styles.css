@@ -4827,6 +4827,8 @@ html:not([data-layout="flat"]) ::-webkit-scrollbar-track {
   z-index: var(--z-toast);
   animation: toast-in var(--t-mid) var(--ease-in);
 }
+/* 几秒内自己连回来的不提示 */
+.toast.offline { animation-delay: 3s; animation-fill-mode: both; }
 .toast-stack > .toast {
   position: static;
   transform: none;

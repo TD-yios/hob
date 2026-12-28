@@ -30,7 +30,7 @@ import { deleteDesktopScreen, setDesktopScreenKeepRunning, startDesktopScreen, u
 import { desktopCatalogOf, desktopUserWhere } from "../panel-stack.ts";
 import { DesktopMockScreen } from "./DesktopMockScreen.tsx";
 import { DesktopAgentGlow } from "./DesktopAgentGlow.tsx";
-import { desktopLive, openDesktopLink, type DesktopLink } from "../desktop-link.ts";
+import { desktopHeld, desktopLive, openDesktopLink, type DesktopLink } from "../desktop-link.ts";
 import { fmtBytes, fmtWhen } from "../util.ts";
 import type { DesktopScreenFileEntry, DesktopScreenFileList, DesktopScreenFileUploadResult } from "../api.ts";
 import type { DesktopScreenMeta } from "../../../shared/types.ts";
@@ -59,6 +59,9 @@ function fileEntryIcon(entry: DesktopScreenFileEntry): IconName {
   return "file";
 }
 
+/** 正在路上的「交还」：同一个页面里换一个组件接着看时，等它到了再读接管状态，不然刚接过来又被它放掉。 */
+let releasing: Promise<unknown> = Promise.resolve();
+
 function clientId() {
   const key = "hob-desktop-client";
   const stored = sessionStorage.getItem(key);
@@ -75,7 +78,7 @@ export function DesktopMini({ screen, preview = false }: { screen: string; previ
   const target = useRef<HTMLDivElement>(null);
   const [id] = useState(clientId);
   const [phase, setPhase] = useState<Phase>(MOCK ? "ready" : "connecting");
-  const [carried, setCarried] = useState(() => desktopLive(screen));
+  const [carried, setCarried] = useState(() => desktopHeld(screen));
   const [attempt, setAttempt] = useState(0);
   const tries = useRef(0);
   const opened = useRef(false);
@@ -84,7 +87,7 @@ export function DesktopMini({ screen, preview = false }: { screen: string; previ
     if (MOCK) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const link = openDesktopLink(target.current!, {
-      id, screen, preview,
+      id, screen, preview, quality: 3,
       on: {
         connect: () => {
           tries.current = 0;
@@ -93,20 +96,15 @@ export function DesktopMini({ screen, preview = false }: { screen: string; previ
         },
         disconnect: () => {
           const n = tries.current++;
-          setCarried(false);
-          // 桌面还没起来时头几次连不上是正常的，不说成断开
-          if (opened.current || n >= 4) setPhase("lost");
-          timer = setTimeout(() => setAttempt((v) => v + 1), Math.min(1000 * 2 ** n, 15_000));
+          const still = opened.current && n < 2;
+          setCarried(still);
+          // 桌面还没起来时头几次连不上是正常的，不说成断开；刚断开时停在最后一帧，连不回来再说
+          setPhase(still || (!opened.current && n < 4) ? "connecting" : "lost");
+          timer = setTimeout(() => setAttempt((v) => v + 1), opened.current && n === 0 ? 0 : Math.min(1000 * 2 ** n, 15_000));
         },
       },
     });
-    const client = link.rfb;
-    client.viewOnly = true;
-    client.scaleViewport = true;
-    client.resizeSession = false;
-    client.qualityLevel = 3;
-    client.compressionLevel = 9;
-    setCarried(link.carried);
+    if (link.carried) setCarried(true);
     return () => {
       clearTimeout(timer);
       link.close();
@@ -147,6 +145,8 @@ export function DesktopView({
   const overlayRef = useRef<HTMLDivElement>(null);
   const target = useRef<HTMLDivElement>(null);
   const rfb = useRef<RFB | null>(null);
+  const linkRef = useRef<DesktopLink | null>(null);
+  const retry = useRef({ screen: "", on: false, tries: 0 });
   const input = useRef<HTMLTextAreaElement>(null);
   const mine = useRef(false);
   const composing = useRef(false);
@@ -163,7 +163,7 @@ export function DesktopView({
   const [control, setControl] = useState<Control>(MOCK && takeOver ? { taken: true, mine: true } : { taken: false, mine: false });
   const [phase, setPhase] = useState<Phase>("connecting");
   /** 换过来时画面接着用，或者先垫着最后一帧：不显示「正在连接」 */
-  const [carried, setCarried] = useState(() => desktopLive(initialScreen));
+  const [carried, setCarried] = useState(() => desktopHeld(initialScreen));
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [controlBusy, setControlBusy] = useState(false);
@@ -446,7 +446,7 @@ export function DesktopView({
   useEffect(() => {
     if (!control.mine) releaseKeys();
     mine.current = control.mine;
-    if (rfb.current) rfb.current.viewOnly = !control.mine;
+    linkRef.current?.setViewOnly(!control.mine);
     if (!control.mine) {
       clipboardSequence.current++;
       setClipboard("");
@@ -505,6 +505,7 @@ export function DesktopView({
   };
 
   async function refreshControlState(targetScreen: string, expectedGen: number): Promise<Control | null> {
+    await releasing;
     const res = await fetch(appUrl(`api/desktop/control?client=${encodeURIComponent(id)}&screen=${encodeURIComponent(targetScreen)}`));
     if (!res.ok) throw new Error(t("无法读取接管状态。"));
     const next = (await res.json()) as Control;
@@ -526,10 +527,17 @@ export function DesktopView({
     viewActive.current = true;
     const gen = ++sessionGen.current;
     let link: DesktopLink | undefined;
-    updatePhase("connecting");
-    setError("");
-    setControl({ taken: false, mine: false });
-    mine.current = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // 断线自己重连：接管还算数（服务端会留一会儿），画面停在最后一帧
+    const retrying = retry.current.screen === screen && retry.current.on;
+    if (!retrying) {
+      retry.current = { screen, on: false, tries: 0 };
+      updatePhase("connecting");
+      setError("");
+      setControl({ taken: false, mine: false });
+      mine.current = false;
+    }
+    if (!desktopHeld(screen)) target.current?.replaceChildren();
     if (MOCK) {
       if (desktopMockScene() === "failed") {
         updatePhase("lost");
@@ -549,7 +557,17 @@ export function DesktopView({
         mine.current = false;
       };
     }
-    const release = () => fetch(appUrl("api/desktop/control"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client: id, screen, action: "release" }) }).catch(() => undefined);
+    // 头几次自己连，先不打扰；连不回来再说断开了，由用户点「重试」
+    const again = () => {
+      const { tries } = retry.current;
+      if (tries >= 5) { setCarried(false); updatePhase("lost"); return false; }
+      retry.current = { screen, on: true, tries: tries + 1 };
+      setCarried(tries < 2);
+      updatePhase("connecting");
+      timer = setTimeout(() => setAttempt((n) => n + 1), tries ? 1000 * 2 ** (tries - 1) : 0);
+      return true;
+    };
+    const release = () => releasing = fetch(appUrl("api/desktop/control"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client: id, screen, action: "release" }) }).catch(() => undefined);
     const refresh = () => refreshControlState(screen, gen);
     const unsubEvents = subscribeEvents((value) => {
       if (value.type === "desktop-control" && value.screen === screen) {
@@ -567,12 +585,13 @@ export function DesktopView({
       try {
         // 有画面就说明屏幕已经开着，不用再等它启动
         if (!desktopLive(screen)) {
-          setCarried(false);
+          if (!desktopHeld(screen)) setCarried(false);
           await startDesktopScreen(screen);
           if (!active) return;
         }
         const connected = () => {
           if (!active) return;
+          retry.current = { screen, on: false, tries: 0 };
           updatePhase("ready");
           setError("");
           void refresh().then(async (next) => {
@@ -587,8 +606,7 @@ export function DesktopView({
         };
         const disconnected = () => {
           if (!active) return;
-          setCarried(false);
-          updatePhase("lost");
+          if (again()) return;
           setError(getState().desktop?.managed ? t("云桌面连接已断开，请点击「重试」重新连接。") : t("云桌面连接已断开，请重试；仍无法连接时请确认云桌面已启动。"));
         };
         const copied = (event: Event) => {
@@ -604,29 +622,27 @@ export function DesktopView({
           });
           if (!navigator.clipboard) setClipboard(text);
         };
-        link = openDesktopLink(target.current!, { id, screen, on: { connect: connected, disconnect: disconnected, clipboard: copied } });
+        link = openDesktopLink(target.current!, { id, screen, quality: 6, over: !embedded, on: { connect: connected, disconnect: disconnected, clipboard: copied } });
         rfb.current = link.rfb;
-        link.rfb.viewOnly = true;
-        link.rfb.scaleViewport = true;
-        link.rfb.resizeSession = false;
-        link.rfb.qualityLevel = 6;
-        link.rfb.compressionLevel = 2;
-        setCarried(link.carried);
+        linkRef.current = link;
+        link.setViewOnly(!mine.current);
+        if (link.carried) setCarried(true);
       } catch (error) {
-        if (active) { updatePhase("lost"); setError(error instanceof Error ? error.message : String(error)); }
+        if (active && !(retrying && again())) { updatePhase("lost"); setError(error instanceof Error ? error.message : String(error)); }
       }
     })();
     return () => {
       active = false;
+      clearTimeout(timer);
       viewActive.current = false;
       sessionGen.current += 1;
       unsubEvents();
       unsubConn();
-      const shouldRelease = (ownedScreenRef.current === screen || mine.current) && !releasingScreensRef.current.has(screen);
+      const shouldRelease = !(retry.current.on && mountedRef.current && currentScreen.current === screen) && (ownedScreenRef.current === screen || mine.current) && !releasingScreensRef.current.has(screen);
       if (ownedScreenRef.current === screen) ownedScreenRef.current = null;
       mine.current = false;
       if (shouldRelease) void release();
-      if (link && rfb.current === link.rfb) rfb.current = null;
+      if (link && linkRef.current === link) { linkRef.current = null; rfb.current = null; }
       link?.close();
     };
   }, [id, screen, attempt, takeOver, vanished, initialScreen]);
@@ -657,6 +673,12 @@ export function DesktopView({
       if (action === "release") releasingScreensRef.current.delete(targetScreen);
     }
   }
+
+  // 已经开着这块屏幕时又点了登录卡：交还过的接回来
+  useEffect(() => {
+    if (!loginApprovalId || !autoTaken.current || phaseRef.current !== "ready" || mine.current || control.taken) return;
+    void send("take").catch((e: Error) => setError(e.message));
+  }, [loginApprovalId]);
 
   function validateLoginFinishState(
     targetScreen: string,
@@ -1258,6 +1280,7 @@ export function DesktopView({
             else setError(t("复制失败，请检查浏览器的剪贴板权限。"));
           });
         }}>{t("复制到本机")}</button></span> : null}
+        {phase === "connecting" && retry.current.on ? <span className="desktop-note" role="status">{t("云桌面连接已断开，正在重连…")}</span> : null}
         {phase === "ready" && error && !vanished ? <span className="desktop-note bad" role="alert">{error}</span> : null}
         <span className="sp" />
         <div className="desktop-bar-acts">
@@ -1390,7 +1413,7 @@ export function DesktopView({
                 ) : (
                   <>
                     <div className="badline" role="alert">{error}</div>
-                    <button className="hob-btn" onClick={() => setAttempt((n) => n + 1)}>{t("重试")}</button>
+                    <button className="hob-btn" onClick={() => { retry.current = { screen, on: false, tries: 0 }; setAttempt((n) => n + 1); }}>{t("重试")}</button>
                   </>
                 )}
               </div>

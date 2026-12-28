@@ -662,7 +662,7 @@ function AppShell() {
       </div>
       {overlays}
       <AssistantMenu />
-      {s.offline ? <div className="toast">{s.offline}</div> : null}
+      {s.offline ? <div className="toast offline">{s.offline}</div> : null}
       {showDrop ? drop : null}
       {toast}
       {loginOverlay}
