@@ -6,16 +6,13 @@ import { AgentTag } from "../brand-icons.tsx";
 import { t } from "../../../shared/i18n.ts";
 import { staff } from "../../../shared/service.ts";
 import { plainText } from "../../../shared/plain-text.ts";
-import { isImagePath } from "../../../shared/media.ts";
-import { fileIcon } from "../file-icons.ts";
 import { activityParts } from "../../../shared/activity-text.ts";
 import type { ActivityLine, Approval, AssistantSummary, Job } from "../../../shared/types.ts";
 import { canUseOwnKeys } from "../account.ts";
-import { appUrl } from "../base-url.ts";
-import { answerHere, whereOf, type HomeFeedPreviewItem, type HomeResumeItem, type HomeStarter } from "../home.ts";
+import { answerHere, whereOf, type HomeResumeItem, type HomeStarter } from "../home.ts";
 import { Icon, type IconName } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
-import { answer, jumpToApproval, jumpToJob, openAddProvider, openAssistantMain, openAssistantTopic, openFeed, openJobs, photoUrl, select, selectGroup, useApp, useAppSelect } from "../store.ts";
+import { answer, jumpToApproval, jumpToJob, openAddProvider, openAssistantMain, openAssistantTopic, openJobs, select, selectGroup, useApp, useAppSelect } from "../store.ts";
 import { fmtElapsed, fmtWhen } from "../util.ts";
 import { GroupCluster } from "./Groups.tsx";
 
@@ -292,87 +289,13 @@ export function ResumeSection({
   return (
     <HomeSec
       part={part}
+      icon="clock"
       title={t("继续上次")}
       aside={hasJobs ? <button type="button" className="hs-link" onClick={() => openJobs()}>{t("任务记录")}</button> : undefined}
     >
       <div className="hs-resume-list">
         {items.map((item) => (
           <ResumeRow key={item.id} item={item} assistants={assistants} now={now} />
-        ))}
-      </div>
-    </HomeSec>
-  );
-}
-
-/** 闲时首页的一条动态预览：纯只读预览，不触发 seenFeed、不改未读数、不直接拉起外链；点击跳到动态页定位到对应完整内容。 */
-export function FeedPreviewCard({ item, now }: { item: HomeFeedPreviewItem; now: number }) {
-  const { post, assistant } = item;
-  const when = fmtWhen(post.at, new Date(now));
-  // 「替你做了」带的文件：图片当缩略图，其余在正文下面写名字
-  const files = post.itemId ? post.files ?? [] : [];
-  const picture = files.find((file) => isImagePath(file.path));
-  const docs = files.filter((file) => !isImagePath(file.path));
-  const thumb = post.image ? appUrl(post.image) : picture ? photoUrl(picture.path) : post.link?.image;
-  const linkLabel = post.link ? [post.link.site, post.link.title].filter(Boolean).join(" · ") : "";
-  return (
-    <button
-      type="button"
-      className={`hs-feed-card${thumb ? " has-thumb" : ""}`}
-      data-feed-preview={post.id}
-      onClick={() => openFeed(post.id)}
-    >
-      <span className="hs-feed-head">
-        <Avatar assistantId={assistant.id} sprite={assistant.sprite} size={20} />
-        <span className="hs-feed-who">{assistant.name}</span>
-        {post.unread ? <span className="hf-new" role="img" aria-label={t("未查看")} /> : null}
-        <span className="hs-time">{when}</span>
-      </span>
-      <span className="hs-feed-body">
-        <span className="hs-feed-copy">
-          <span className={`hs-feed-text${linkLabel || docs.length ? " clamped-2" : ""}`}>{plainText(post.text)}</span>
-          {docs.length ? (
-            <span className="hs-feed-src">
-              <Icon name={fileIcon(docs[0]!.path)} size={12} />
-              <span className="hs-feed-src-text">{docs.map((file) => file.name).join(" · ")}</span>
-            </span>
-          ) : null}
-          {linkLabel ? (
-            <span className="hs-feed-src">
-              <Icon name="globe" size={12} />
-              <span className="hs-feed-src-text">{linkLabel}</span>
-            </span>
-          ) : null}
-        </span>
-        {thumb ? (
-          <span className="hs-feed-thumb" aria-hidden="true">
-            <img src={thumb} alt="" loading="lazy" />
-          </span>
-        ) : null}
-      </span>
-    </button>
-  );
-}
-
-/** 闲时主区：动态预览（1–2 条助手最近发现的内容 + 「全部」入口）。 */
-export function HomeFeedSection({
-  items,
-  now,
-  part,
-}: {
-  items: HomeFeedPreviewItem[];
-  now: number;
-  part?: string;
-}) {
-  if (!items.length) return null;
-  return (
-    <HomeSec
-      part={part}
-      title={t("动态")}
-      aside={<button type="button" className="hs-link" onClick={() => openFeed()}>{t("全部")}</button>}
-    >
-      <div className="hs-feed-list">
-        {items.map((item) => (
-          <FeedPreviewCard key={item.post.id} item={item} now={now} />
         ))}
       </div>
     </HomeSec>

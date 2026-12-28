@@ -4,7 +4,6 @@
 // 最下面是用户自己排的模块（HomeBoard），和手机首页用同一套元素。左栏已经列过的助手、任务、定时不在这里重复成列表。
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { currentLocale, t } from "../../../shared/i18n.ts";
-import type { AssistantSummary } from "../../../shared/types.ts";
 import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, idleSlotPosition, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeLayout, type HomeModuleId, type HomeStarter } from "../home.ts";
 import { Icon } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
@@ -12,7 +11,7 @@ import { ensureHomeFeed, loadHomeLayout, openRoutine, saveHomeLayout, select, se
 import { clock } from "../util.ts";
 import { sendName } from "./Chat.tsx";
 import { HomeBoard } from "./HomeBoard.tsx";
-import { HomeIdeas } from "./Ideas.tsx";
+import { HomeDiscover } from "./Ideas.tsx";
 import { SetupModelCard, HomeTiles, type HomeTile } from "./HomeBits.tsx";
 import { HomeScene } from "./HomeScene.tsx";
 import { Select } from "./Select.tsx";
@@ -150,13 +149,13 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
   const isIdle = ready && !editing && !hasModule.asks && !hasModule.live;
   const idleSlot = isIdle ? idleSlotPosition(layout) : null;
   const feedEnabled = isHomeFeedEnabled(s.settings?.settings?.general);
-  const needHomeFeed = Boolean(!covered && isIdle && idleSlot && feedEnabled);
+  const needHomeFeed = Boolean(!covered && ready && feedEnabled);
   useEffect(() => {
     if (needHomeFeed) ensureHomeFeed();
   }, [needHomeFeed]);
   const feedPreview = useMemo(
-    () => (isIdle && idleSlot ? homeFeedPreview({ feed: s.feed, assistants: s.assistants, feedEnabled }) : []),
-    [isIdle, idleSlot, s.feed, s.assistants, feedEnabled],
+    () => (ready ? homeFeedPreview({ feed: s.feed, assistants: s.assistants, feedEnabled }) : []),
+    [ready, s.feed, s.assistants, feedEnabled],
   );
   const resumeLimit = feedPreview.length > 0 ? RESUME_WITH_FEED_LIMIT : RESUME_LIMIT;
   const resume = useMemo(
@@ -175,7 +174,7 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
   const summaryCalm = data.asks.length === 0 && (tiles.length > 0 || resume.length > 0 || feedPreview.length > 0)
     ? t("暂无待处理")
     : undefined;
-  const hasIdleContent = Boolean(idleSlot && (resume.length > 0 || feedPreview.length > 0 || showStarters));
+  const hasIdleContent = Boolean(idleSlot && (resume.length > 0 || showStarters));
   const shownCols = editing
     ? 2
     : (["main", "side"] as const).filter(
@@ -235,14 +234,13 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
             </div>
           </>
         ) : <SetupModelCard home />}
-        {ready ? <HomeIdeas ideas={s.ideas} assistants={s.assistants} max={4} /> : null}
+        {ready ? <HomeDiscover ideas={s.ideas} feed={feedPreview} assistants={s.assistants} max={4} now={now} /> : null}
         {boardReady ? (
           <HomeBoard
             editing={editing}
             feed={data}
             assistants={s.assistants}
             resume={resume}
-            feedPreview={feedPreview}
             starters={starters}
             onPickStarter={pickStarter}
             now={now}

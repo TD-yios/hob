@@ -19,7 +19,6 @@ vi.mock("./CardMore.tsx", () => ({ CardMore: ({ items }: { items: { label: strin
 vi.mock("./Panel.tsx", () => ({ activityParts: () => ["", ""] }));
 
 import type { AppSummary } from "../../../shared/types.ts";
-import { HomeFeedSection } from "./HomeBits.tsx";
 import { Apps, FeedPage, FeedRow, isFeedTextLong } from "./HomeBoard.tsx";
 
 const at = "2026-11-27T01:30:00.000Z";
@@ -61,12 +60,6 @@ describe("动态一整页", () => {
     expect(old).toContain("在对话中查看");
     expect(old).toContain("聊聊");
     expect(old).not.toContain("去对话");
-  });
-  it("首页预览也带上结果的文件：图片当缩略图，其余写名字", () => {
-    const post: FeedPost = { id: "f-new", kind: "done", itemId: "i-told", files: [{ path: "/srv/out/行李清单.md", name: "行李清单.md" }, { path: "/srv/out/路线.png", name: "路线.png" }], assistantId: "hob", at, text: "清单整理好了。" };
-    const html = renderToStaticMarkup(<HomeFeedSection now={Date.parse(at)} items={[{ post, assistant: { id: "hob", name: "Hob", sprite: "hob" } as AssistantSummary }]} />);
-    expect(html).toContain("行李清单.md");
-    expect(html).toContain('<img src="/srv/out/路线.png"');
   });
   it("每张卡片右上角收着三个动作；不感兴趣的收成一行，可以撤销", () => {
     const html = renderFeed();

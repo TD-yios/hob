@@ -1,27 +1,46 @@
-// 灵感：助手想到、要用户点头才开始的事。首页放最新几条（电脑四条、手机三条），点了进「发现」定位到那一条；在那里能开始、聊聊、去掉。
+// 灵感：助手想到、要用户点头才开始的事。首页和动态合成一小块「发现」，点了进「发现」页定位到那一条；在那里能开始、聊聊、去掉。
 import { plainText } from "../../../shared/plain-text.ts";
 import { useState } from "react";
 import { t } from "../../../shared/i18n.ts";
 import type { AssistantSummary, Idea } from "../../../shared/types.ts";
 import { Icon } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
-import { chatIdea, dismissIdea, openIdeas, startIdea } from "../store.ts";
+import type { HomeFeedPreviewItem } from "../home.ts";
+import { chatIdea, dismissIdea, openFeed, openIdeas, startIdea } from "../store.ts";
+import { fmtWhen } from "../util.ts";
 import { CardMore, onCard } from "./CardMore.tsx";
 import { HomeSec } from "./HomeBits.tsx";
 
 /** 宽屏上收着时放几张，和样式里 .idea-row 的列数一致 */
 const ROW = 3;
 
-/** 首页那一节：一条都没有就整节不出现。 */
-export function HomeIdeas({ ideas, assistants, max, part }: { ideas: Idea[]; assistants: AssistantSummary[]; max: number; part?: string }) {
-  if (!ideas.length) return null;
+/**
+ * 首页的「发现」：灵感和动态合成几行，左边的图标分得出是哪种；细看、开始、聊聊都去「发现」页。
+ * 动态最多两行（手机一行），其余位置给灵感；哪边不够另一边补上；都没有就整节不出现。
+ */
+export function HomeDiscover({ ideas, feed, assistants, max, now, part }: { ideas: Idea[]; feed: HomeFeedPreviewItem[]; assistants: AssistantSummary[]; max: number; now: number; part?: string }) {
+  const posts = feed.slice(0, Math.max(Math.floor(max / 2), max - ideas.length));
+  const picked = ideas.slice(0, max - posts.length);
+  if (!picked.length && !posts.length) return null;
   return (
-    <HomeSec part={part} className="home-ideas" title={t("灵感")} aside={<button type="button" className="hs-link" onClick={() => openIdeas()}>{t("全部")}</button>}>
-      <div className="idea-minis">
-        {ideas.slice(0, max).map((idea) => (
-          <button key={idea.id} type="button" className="idea-mini" data-idea={idea.id} onClick={() => openIdeas(idea.id)}>
-            <Avatar assistantId={idea.assistantId} sprite={assistants.find((a) => a.id === idea.assistantId)?.sprite ?? "hob"} size={28} />
-            <span>{plainText(idea.text)}</span>
+    <HomeSec part={part} className="home-disc" icon="spark" title={t("发现")} aside={<button type="button" className="hs-link" onClick={() => openFeed()}>{t("全部")}</button>}>
+      <div className="hs-group disc-rows">
+        {picked.map((idea) => (
+          <button key={idea.id} type="button" className="disc-row" data-idea={idea.id} onClick={() => openIdeas(idea.id)}>
+            <span className="disc-ic is-idea"><Icon name="bulb" size={16} /></span>
+            <span className="disc-main">
+              <span className="disc-t">{plainText(idea.text)}</span>
+              <span className="disc-by">{t("灵感")} · {assistants.find((a) => a.id === idea.assistantId)?.name ?? idea.assistantId}</span>
+            </span>
+          </button>
+        ))}
+        {posts.map(({ post, assistant }) => (
+          <button key={post.id} type="button" className="disc-row" data-feed-preview={post.id} onClick={() => openFeed(post.id)}>
+            <span className="disc-ic is-post"><Icon name="news" size={16} /></span>
+            <span className="disc-main">
+              <span className="disc-t">{plainText(post.text)}</span>
+              <span className="disc-by">{t("动态")} · {assistant.name} · {fmtWhen(post.at, new Date(now))}{post.unread ? <span className="hf-new" role="img" aria-label={t("未查看")} /> : null}</span>
+            </span>
           </button>
         ))}
       </div>

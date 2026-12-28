@@ -13,9 +13,9 @@ import { draftForPrimary, ensureHomeFeed, jumpToJob, openRoutine, select, shallo
 import { clock } from "../util.ts";
 import { sendName } from "./Chat.tsx";
 import { greeting } from "./Home.tsx";
-import { SetupModelCard, AskCard, HomeFeedSection, HomeSec, HomeTiles, LiveRow, ResumeSection, StarterSection, type HomeTile } from "./HomeBits.tsx";
+import { SetupModelCard, AskCard, HomeSec, HomeTiles, LiveRow, ResumeSection, StarterSection, type HomeTile } from "./HomeBits.tsx";
 import { HomeScene } from "./HomeScene.tsx";
-import { HomeIdeas } from "./Ideas.tsx";
+import { HomeDiscover } from "./Ideas.tsx";
 import { HomeNotice } from "../hosted.tsx";
 
 type Part = "asks" | "live" | "today" | "resume" | "feed";
@@ -67,13 +67,13 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
   );
   const isIdle = ready && data.asks.length === 0 && data.live.length === 0;
   const feedEnabled = isHomeFeedEnabled(s.settings?.settings?.general);
-  const needHomeFeed = Boolean(active && isIdle && feedEnabled);
+  const needHomeFeed = Boolean(active && ready && feedEnabled);
   useEffect(() => {
     if (needHomeFeed) ensureHomeFeed();
   }, [needHomeFeed]);
   const feedPreview = useMemo(
-    () => (active && isIdle ? homeFeedPreview({ feed: s.feed, assistants: s.assistants, feedEnabled }) : []),
-    [active, isIdle, s.feed, s.assistants, feedEnabled],
+    () => (active && ready ? homeFeedPreview({ feed: s.feed, assistants: s.assistants, feedEnabled }) : []),
+    [active, ready, s.feed, s.assistants, feedEnabled],
   );
   const resumeLimit = feedPreview.length > 0 ? RESUME_WITH_FEED_LIMIT : RESUME_LIMIT;
   const resume = useMemo(
@@ -109,18 +109,18 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
           <HomeTiles tiles={tiles} calm={summaryCalm} />
       ) : <SetupModelCard home />}
 
-      {ready ? <HomeIdeas part="ideas" ideas={s.ideas} assistants={s.assistants} max={3} /> : null}
-
       {data.asks.length ? (
-        <HomeSec part="asks" title={t("等你处理")} count={data.asks.length}>
+        <HomeSec part="asks" icon="bell" title={t("等你处理")} count={data.asks.length}>
           <div className="hs-asks ph-asks">
             {data.asks.map((approval) => <AskCard key={approval.id} approval={approval} />)}
           </div>
         </HomeSec>
       ) : null}
 
+      {ready ? <HomeDiscover part="ideas" ideas={s.ideas} feed={feedPreview} assistants={s.assistants} max={3} now={now} /> : null}
+
       {data.live.length ? (
-        <HomeSec part="live" title={t("进行中")} count={data.live.length}>
+        <HomeSec part="live" icon="tasks" title={t("进行中")} count={data.live.length}>
           <div className="hs-live-list">
             {data.live.map((job) => <LiveRow key={job.id} job={job} now={now} />)}
           </div>
@@ -131,16 +131,12 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
         <ResumeSection part="resume" items={resume} assistants={s.assistants} now={now} />
       ) : null}
 
-      {isIdle && feedPreview.length ? (
-        <HomeFeedSection part="feed" items={feedPreview} now={now} />
-      ) : null}
-
       {showStarters ? (
         <StarterSection part="resume" starters={starters} onPick={(starter) => draftForPrimary(starter.prompt)} />
       ) : null}
 
       {data.routines.length || data.done.length ? (
-        <HomeSec part="today" title={t("今天")}>
+        <HomeSec part="today" icon="cal" title={t("今天")}>
           <div className="hs-group hs-today-g">
             {data.routines.slice(0, 3).map((item, idx) => (
               <button key={item.routine.id} className={`hs-row${idx === 0 ? " hs-next-up" : " hs-upcoming"}`} onClick={() => openRoutine(item.routine.id)}>

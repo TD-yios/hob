@@ -7,7 +7,7 @@ import { AgentTag } from "../brand-icons.tsx";
 import { currentLocale, t, tIn } from "../../../shared/i18n.ts";
 import type { AppSummary, Approval, AssistantSummary, Job } from "../../../shared/types.ts";
 import type { FeedPost } from "../api.ts";
-import { addModule, hiddenModules, homeFeed, idleSlotPosition, moveModule, removeModule, type HomeColumn, type HomeFeed, type HomeFeedPreviewItem, type HomeLayout, type HomeModuleId, type HomeResumeItem, type HomeStarter, type HomeUpcoming } from "../home.ts";
+import { addModule, hiddenModules, homeFeed, idleSlotPosition, moveModule, removeModule, type HomeColumn, type HomeFeed, type HomeLayout, type HomeModuleId, type HomeResumeItem, type HomeStarter, type HomeUpcoming } from "../home.ts";
 import { Icon } from "../icons.tsx";
 import { appUrl } from "../base-url.ts";
 import { prefersReducedMotion } from "../motion.ts";
@@ -20,7 +20,7 @@ import { Disclosure } from "./Disclosure.tsx";
 import { EmptyState } from "./EmptyState.tsx";
 import { ErrorState } from "./ErrorState.tsx";
 import { FeedWatchList } from "./FeedWatchList.tsx";
-import { HomeFeedSection, HomeSec, LiveRow, ResumeSection, StarterSection, AskCard } from "./HomeBits.tsx";
+import { HomeSec, LiveRow, ResumeSection, StarterSection, AskCard } from "./HomeBits.tsx";
 import { IdeaCards } from "./Ideas.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { FileAttachment } from "./MediaCard.tsx";
@@ -45,7 +45,7 @@ const NOTES: Record<HomeModuleId, () => string> = {
 /** 等你处理：一张张暖色卡片横着排，电脑上宽了两张并排，多了左右滑；选项直接点，推荐的那个实心。 */
 function Asks({ asks }: { asks: Approval[] }) {
   return (
-    <HomeSec title={t("等你处理")} count={asks.length}>
+    <HomeSec icon="bell" title={t("等你处理")} count={asks.length}>
       <div className="hs-asks">
         {asks.map((approval) => <AskCard key={approval.id} approval={approval} />)}
       </div>
@@ -59,7 +59,7 @@ function Live({ jobs, now }: { jobs: Job[]; now: number }) {
   const [all, setAll] = useState(false);
   const shown = all ? jobs : jobs.slice(0, LIVE_SHOWN);
   return (
-    <HomeSec title={t("进行中")} count={jobs.length}>
+    <HomeSec icon="tasks" title={t("进行中")} count={jobs.length}>
       <div className="hs-live-list">
         {shown.map((job) => <LiveRow key={job.id} job={job} now={now} />)}
         {shown.length < jobs.length ? (
@@ -181,7 +181,7 @@ function Today({ done, upcoming, now }: { done: Job[]; upcoming: HomeUpcoming[];
   };
 
   return (
-    <HomeSec title={t("今天")} aside={<span className="hd-date">{date}</span>}>
+    <HomeSec icon="cal" title={t("今天")} aside={<span className="hd-date">{date}</span>}>
       <div className="hs-group hs-today-g">
         <div
           className="hm-tl"
@@ -608,7 +608,7 @@ export function Apps({ apps }: { apps: AppSummary[] }) {
 
   if (pageCount <= 1) {
     return (
-      <HomeSec title={t("应用")} aside={<button className="hs-link" onClick={openApps}>{t("全部")}</button>} className="hm-apps">
+      <HomeSec icon="apps" title={t("应用")} aside={<button className="hs-link" onClick={openApps}>{t("全部")}</button>} className="hm-apps">
         <div className="hm-apps-g">
           <div className="ha-grid">
             {apps.map((app) => <AppTile key={app.id} app={app} />)}
@@ -621,7 +621,7 @@ export function Apps({ apps }: { apps: AppSummary[] }) {
   const pages = Array.from({ length: pageCount }, (_, index) => apps.slice(index * APPS_SHOWN, (index + 1) * APPS_SHOWN));
 
   return (
-    <HomeSec title={t("应用")} aside={<button className="hs-link" onClick={openApps}>{t("全部")}</button>} className="hm-apps">
+    <HomeSec icon="apps" title={t("应用")} aside={<button className="hs-link" onClick={openApps}>{t("全部")}</button>} className="hm-apps">
       <div
         className="hm-apps-g"
         onPointerEnter={(event) => { if (event.pointerType !== "touch") setHovered(true); }}
@@ -712,7 +712,6 @@ export function HomeBoard({
   feed,
   assistants: assistantsProp,
   resume,
-  feedPreview,
   starters,
   onPickStarter,
   now: nowProp,
@@ -724,7 +723,6 @@ export function HomeBoard({
   feed?: HomeFeed;
   assistants?: AssistantSummary[];
   resume?: HomeResumeItem[];
-  feedPreview?: HomeFeedPreviewItem[];
   starters?: HomeStarter[];
   onPickStarter?: (starter: HomeStarter) => void;
   now?: number;
@@ -760,8 +758,7 @@ export function HomeBoard({
   };
   const idleSlot = !editing && !has.asks && !has.live ? idleSlotPosition(layout) : null;
   const hasResume = Boolean(resume?.length);
-  const hasFeedPreview = Boolean(feedPreview?.length);
-  const hasStarters = !hasResume && !hasFeedPreview && Boolean(starters?.length && onPickStarter);
+  const hasStarters = !hasResume && Boolean(starters?.length && onPickStarter);
   const body = (id: HomeModuleId): ReactNode => {
     if (!has[id]) return <HomeSec title={NAMES[id]()}><div className="hs-group hm-empty"><p className="hm-note">{NOTES[id]()}</p></div></HomeSec>;
     switch (id) {
@@ -784,7 +781,7 @@ export function HomeBoard({
     }
     change((current) => moveModule(current, dragging, column, before));
   };
-  type Slot = { kind: "module"; id: HomeModuleId } | { kind: "idle"; idleKind: "resume" | "feed" | "starters" };
+  type Slot = { kind: "module"; id: HomeModuleId } | { kind: "idle"; idleKind: "resume" | "starters" };
   const columns = (["main", "side"] as const).map((column) => {
     if (editing) return { column, slots: layout[column].map((id): Slot => ({ kind: "module", id })) };
     const slots: Slot[] = [];
@@ -792,7 +789,6 @@ export function HomeBoard({
       if (has[id]) slots.push({ kind: "module", id });
       else if (idleSlot?.column === column && idleSlot.anchor === id) {
         if (hasResume) slots.push({ kind: "idle", idleKind: "resume" });
-        if (hasFeedPreview) slots.push({ kind: "idle", idleKind: "feed" });
         if (hasStarters) slots.push({ kind: "idle", idleKind: "starters" });
       }
     }
@@ -809,8 +805,6 @@ export function HomeBoard({
             if (slot.kind === "idle") {
               const content = slot.idleKind === "resume"
                 ? <ResumeSection items={resume!} assistants={assistants} now={now} />
-                : slot.idleKind === "feed"
-                  ? <HomeFeedSection items={feedPreview!} now={now} />
                   : <StarterSection starters={starters!} onPick={onPickStarter!} />;
               return (
                 <div key={`idle-${slot.idleKind}`} className="hm-slot hm-idle-slot" data-home-idle={slot.idleKind}>

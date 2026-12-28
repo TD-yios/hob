@@ -101,12 +101,13 @@ describe("手机底部标签栏", () => {
     }
   }, TIMEOUT);
 
-  it("灵感最多三条，点了进「发现」定位到那一条", async () => {
+  it("等你处理排在「发现」前面；「发现」最多三行，点了灵感进「发现」页定位到那一条", async () => {
     await openHome();
-    const ideas = page.locator("main.ph .idea-mini");
-    expect(await ideas.count()).toBe(3);
-    await ideas.nth(2).click();
-    await page.waitForSelector('.mfeed [data-idea-id="idea-calendar"]');
+    await page.waitForSelector("main.ph .home-disc [data-feed-preview]");
+    expect(await page.locator("main.ph > section").evaluateAll((els) => els.slice(0, 3).map((el) => (el as HTMLElement).dataset.part))).toEqual(["asks", "ideas", "live"]);
+    expect(await page.locator("main.ph .disc-row").count()).toBe(3);
+    await page.locator("main.ph [data-idea]").nth(1).click();
+    await page.waitForSelector('.mfeed [data-idea-id="idea-hike"]');
   }, TIMEOUT);
 
   it("等你处理的卡能直接答，答完这张就不在首页了", async () => {
@@ -133,9 +134,9 @@ describe("手机底部标签栏", () => {
 
   it("闲时手机首页首屏可继续上次并自然露出动态：不改未读角标，点击动态跳动态页并定位", async () => {
     await openHome("home-idle");
-    await page.waitForSelector("main.ph .hs-feed-card");
+    await page.waitForSelector("main.ph [data-feed-preview]");
     expect(await page.locator("main.ph .hs-resume-row").count()).toBe(3);
-    expect(await page.locator("main.ph .hs-feed-card").count()).toBe(2);
+    expect(await page.locator("main.ph [data-feed-preview]").count()).toBe(2);
     const homeText = await page.locator("main.ph").innerText();
     expect(homeText).toContain("整理季度复盘提纲");
     expect(homeText).toContain("周末扩容方案");
@@ -153,13 +154,13 @@ describe("手机底部标签栏", () => {
     const fits = await page.evaluate(() => {
       const tab = document.querySelector(".mtabs")?.getBoundingClientRect();
       const rows = [...document.querySelectorAll("main.ph .hs-resume-row")].map((el) => el.getBoundingClientRect());
-      const firstFeed = document.querySelector("main.ph .hs-feed-card")?.getBoundingClientRect();
+      const firstFeed = document.querySelector("main.ph [data-feed-preview]")?.getBoundingClientRect();
       return Boolean(tab && rows.length === 3 && firstFeed && firstFeed.bottom <= tab.top);
     });
     expect(fits).toBe(true);
 
     // 点动态预览切到「发现」并定位到对应完整卡片
-    await page.locator('main.ph .hs-feed-card[data-feed-preview="feed-fish"]').click();
+    await page.locator('main.ph [data-feed-preview="feed-fish"]').click();
     await page.waitForSelector('.mtabpage.mfeed:not([hidden]) .feed-card[data-feed-id="feed-fish"]');
     expect(await page.locator(".mtab.on .mtab-label").innerText()).toBe("发现");
 
