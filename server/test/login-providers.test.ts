@@ -310,6 +310,12 @@ it("iPhone 上的苹果登录：验苹果签的身份、给谁的和 nonce，对
     expect((await login(good, { nonce: "another" })).status).toBe(401);
     const done = await login(good);
     expect(done, JSON.stringify(done.body)).toMatchObject({ status: 200, body: { token: expect.any(String), deviceId: expect.any(String), user: { name: "小北", email: "a1b2@privaterelay.appleid.com" } } });
+    // 用手机号注册的 Apple 账户没有邮箱：照样建号，再登录还是这个人
+    const { email: _, email_verified: __, ...phoneOnly } = { ...claims, sub: "001234.ABC.0101" };
+    const noEmail = await idToken(phoneOnly, "https://appleid.apple.com", "com.example.app"), first = await login(noEmail), second = await login(noEmail);
+    expect(first, JSON.stringify(first.body)).toMatchObject({ status: 200, body: { user: { name: "小北", email: "" } } });
+    expect(second.body.user.id).toBe(first.body.user.id);
+    expect(first.body.user.id).not.toBe(done.body.user.id);
     expect((await world.accounts.signIns([done.body.user.id])).get(done.body.user.id)).toEqual([{ id: "apple", name: "Apple", email: "a1b2@privaterelay.appleid.com", since: expect.any(String), usedAt: expect.any(String) }]);
     // 登录时顺手开的网页会话收掉了，只剩这台手机
     expect((await world.accounts.devices(done.body.user.id, "")).map((device) => device.kind)).toEqual(["ios"]);

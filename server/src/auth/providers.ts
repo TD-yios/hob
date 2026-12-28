@@ -98,7 +98,7 @@ function feishu(clientId: string, clientSecret: string): GenericOAuthConfig {
 }
 
 /** 记下那一家账号的邮箱，绑了几个时分得清是哪一个。ponytail: 单点登录的插件不走这里，只显示名字 */
-const getAccountFields = (_: unknown, { email }: { email?: string | null }) => ({ email });
+const getAccountFields = (_: unknown, { email }: { email?: string | null }): { email?: string } => (email && !isPlaceholderEmail(email) ? { email } : {});
 
 export function loginProviders(env: NodeJS.ProcessEnv = process.env): LoginProviders {
   const views: LoginProviders["views"] = [];
@@ -121,7 +121,9 @@ export function loginProviders(env: NodeJS.ProcessEnv = process.env): LoginProvi
     const secret = (clientId = apple.ID) => appleSecret({ teamId: apple.TEAM_ID, keyId: apple.KEY_ID, clientId, key });
     try { secret(); } catch { throw new Error("HOB_OAUTH_APPLE_PRIVATE_KEY 不是有效的私钥：请填写从 Apple 下载的 .p8 文件的完整内容，换行可写成 \\n。"); }
     const app = env.HOB_OAUTH_APPLE_APP_ID?.trim();
-    social.apple = { clientId: apple.ID, get clientSecret() { return secret(); }, audience: [apple.ID, ...(app ? [app] : [])], getAccountFields };
+    social.apple = { clientId: apple.ID, get clientSecret() { return secret(); }, audience: [apple.ID, ...(app ? [app] : [])], getAccountFields,
+      // 用手机号注册的 Apple 账户可能没有邮箱，苹果给的身份里就没有这一项
+      mapProfileToUser: (profile) => (profile.email ? {} : { email: placeholderEmail(profile.sub, "apple"), emailVerified: false }) };
     views.push({ id: "apple", name: "Apple", kind: "apple", ...(app ? { app } : {}) });
     grants = appleGrants({ web: apple.ID, app }, secret);
   }
