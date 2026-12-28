@@ -21,7 +21,7 @@ const EMPTY_ORDER: Record<string, string[]> = {};
 function watchStatusText(item: FeedWatchItem): string {
   if (item.paused) return t("已暂停 · 两次不感兴趣");
   if (item.foundAt) return t("最近查到新内容：{time}", { time: fmtWhen(item.foundAt) });
-  if (item.checkedAt && !item.error) return t("尚未查到新内容");
+  if (item.checkedAt) return t("尚未查到新内容");
   return t("尚未查询");
 }
 
