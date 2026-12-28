@@ -1,6 +1,6 @@
 // 350：手机底部标签栏（首页、对话、动态、应用、我）和手机首页。
 // 演示模式（?mock=1&scene=s1）下点真页面：标签切得过去、切走再回来位置还在、三格数字滚到对应区段、
-// 推荐胶囊发给对应助手、等你处理的卡能直接答。
+// 灵感最多三条、等你处理的卡能直接答。
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -101,16 +101,12 @@ describe("手机底部标签栏", () => {
     }
   }, TIMEOUT);
 
-  it("点推荐胶囊：发给那颗胶囊对应的助手，并进它的对话", async () => {
+  it("灵感最多三条，点了进灵感页定位到那一条", async () => {
     await openHome();
-    const pill = page.locator('.ph-sug .sg[data-assistant="page"]').first();
-    const text = (await pill.innerText()).trim();
-    expect(text.length).toBeGreaterThan(0);
-    await pill.click();
-    await page.waitForSelector(".mpane.chat .mmsgs");
-    expect((await page.locator(".mpane.chat .ccap-nm").innerText()).trim()).toBe("写作");
-    // 演示对话里有时间更晚的旧消息排在后面，所以只看这条有没有发进来
-    await expect.poll(() => page.locator(".mpane.chat .hov.right .u-text").allInnerTexts(), { timeout: 10_000 }).toContain(text);
+    const ideas = page.locator("main.ph .idea-mini");
+    expect(await ideas.count()).toBe(3);
+    await ideas.nth(2).click();
+    await page.waitForSelector('.ideas-page [data-idea-id="idea-calendar"]');
   }, TIMEOUT);
 
   it("等你处理的卡能直接答，答完这张就不在首页了", async () => {
@@ -179,7 +175,6 @@ describe("手机底部标签栏", () => {
     await openHome("home-empty");
     await page.waitForSelector("main.ph .hs-starter");
     expect(await page.locator("main.ph .hs-starter").count()).toBe(4);
-    expect(await page.locator("main.ph .ph-sug").count()).toBe(0);
     expect(await page.locator("main.ph .hs-tiles").count()).toBe(0);
     expect(await page.locator("main.ph").innerText()).not.toContain("今天暂无待办事项");
 

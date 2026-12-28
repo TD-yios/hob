@@ -12,7 +12,6 @@ import type {
 
 export const DEFAULT_BACKGROUND: BackgroundSettings = {
   followUp: true,
-  homeSuggestions: true,
   ideas: true,
   sedimentHint: true,
   topicName: true,
@@ -20,7 +19,7 @@ export const DEFAULT_BACKGROUND: BackgroundSettings = {
 };
 
 /** 开关名：设置页一行一个，顺序也按这张表。 */
-export const BACKGROUND_SWITCHES = ["followUp", "homeSuggestions", "ideas", "sedimentHint", "topicName", "lookEmblem"] as const;
+export const BACKGROUND_SWITCHES = ["followUp", "ideas", "sedimentHint", "topicName", "lookEmblem"] as const;
 
 /** 能单独选模型的后台功能分类：设置页、校验、技能核对共用这份顺序。 */
 export const BACKGROUND_MODEL_CATEGORIES = ["assist", "feed", "upkeep"] as const satisfies readonly BackgroundModelCategory[];
@@ -95,7 +94,6 @@ export function backgroundSettings(general: Pick<GeneralSettings, "background">)
   const pick = (key: keyof BackgroundSettings): boolean => (typeof saved?.[key] === "boolean" ? saved[key] : DEFAULT_BACKGROUND[key]);
   return {
     followUp: pick("followUp"),
-    homeSuggestions: pick("homeSuggestions"),
     ideas: pick("ideas"),
     sedimentHint: pick("sedimentHint"),
     topicName: pick("topicName"),

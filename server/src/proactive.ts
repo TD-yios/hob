@@ -61,7 +61,7 @@ const FACT_ORDER: FactGroup[] = ["todos", "blocked", "scheduled", "checks", "ask
 export interface ProactiveFact {
   key: string;
   group: FactGroup;
-  /** 这条事实属于哪个助手；首页推荐用它决定推荐发给谁 */
+  /** 这条事实属于哪个助手 */
   assistantId: string;
   /** 在哪个对话（助手的主对话、某个话题、某个群），例如「写作 的话题「周报」」 */
   where: string;
@@ -167,7 +167,7 @@ function excerpt(text: string): string {
   return clean.length > EXCERPT_MAX ? `${clean.slice(0, EXCERPT_MAX)}…` : clean;
 }
 
-/** 间隔换成 cron：整点对齐，30 分钟是每个整点和半点，2 / 4 小时是从 0 点起每隔几个小时。首页推荐在用。 */
+/** 间隔换成 cron：整点对齐，30 分钟是每个整点和半点，2 / 4 小时是从 0 点起每隔几个小时。 */
 export function intervalCron(intervalMinutes: number): string {
   if (intervalMinutes < 60) return `*/${intervalMinutes} * * * *`;
   return `0 */${Math.max(1, Math.round(intervalMinutes / 60))} * * *`;
@@ -647,7 +647,7 @@ export class ProactiveService {
   }
 
   /** 事实清单：每条都带所在的对话，方便模型说清是哪个助手、哪个话题。 */
-  collectFacts(now: Date = new Date(), options: { includeAssistantSteps?: boolean; jobs?: Job[] } = {}): ProactiveFact[] {
+  collectFacts(now: Date = new Date(), options: { jobs?: Job[] } = {}): ProactiveFact[] {
     const facts: ProactiveFact[] = [];
     const conversations = this.conversations(now.getTime() - RECENT_MS);
     // 每样只读一遍：几百个任务一读就是几百毫秒，后台到点看的先用 jobsGently 读好传进来
@@ -655,15 +655,6 @@ export class ProactiveService {
 
     for (const conversation of conversations) {
       const where = conversation.label;
-      // 首页推荐仍可引用执行步骤；主动联系不把它们当成用户未办事项。
-      if (options.includeAssistantSteps) {
-        const book = readTodoBook(conversation.todos);
-        for (const item of book.items) {
-          if (item.status === "done") continue;
-          const bucket = book.updatedAt ? durationBucket(now.getTime() - Date.parse(book.updatedAt)) : { key: "unknown", idle: "有一阵没动" };
-          facts.push({ key: `todo:${conversation.key}:${item.text}`, group: "todos", assistantId: conversation.assistantId, where, body: item.text, label: `${item.status === "doing" ? "做到一半" : "还没开始"}，${bucket.idle}`, fingerprint: `${item.status}|${bucket.key}` });
-        }
-      }
 
       // 助手问过用户、超过半天没回
       const last = [...conversation.items].reverse().find((item) => item.kind === "user" || item.kind === "assistant");

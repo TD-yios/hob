@@ -343,7 +343,6 @@ function normalizeBackground(raw: unknown, base: BackgroundSettings): Background
   const input = (raw ?? {}) as Partial<BackgroundSettings>;
   return {
     followUp: typeof input.followUp === "boolean" ? input.followUp : base.followUp,
-    homeSuggestions: typeof input.homeSuggestions === "boolean" ? input.homeSuggestions : base.homeSuggestions,
     ideas: typeof input.ideas === "boolean" ? input.ideas : base.ideas,
     sedimentHint: typeof input.sedimentHint === "boolean" ? input.sedimentHint : base.sedimentHint,
     topicName: typeof input.topicName === "boolean" ? input.topicName : base.topicName,
@@ -485,7 +484,7 @@ function legacySeed(home: string): SettingsPatch {
 
 /**
  * 旧数据把「推荐提问」关掉记成 models.suggest = null。现在开关在 general.background，模型只记用哪个：
- * 遇到 null 就删掉（跟随对话模型），并把三个当时跟着它一起停的功能记成关。迁过要立刻落盘。
+ * 遇到 null 就删掉（跟随对话模型），并把当时跟着它一起停的话题起名也记成关。迁过要立刻落盘。
  */
 function takeLegacySuggestOff(raw: unknown): boolean {
   const settings = raw as { general?: { background?: Record<string, unknown> }; models?: { suggest?: unknown } } | undefined;
@@ -493,7 +492,7 @@ function takeLegacySuggestOff(raw: unknown): boolean {
   delete settings.models.suggest;
   settings.general = {
     ...(settings.general ?? {}),
-    background: { ...(settings.general?.background ?? {}), followUp: false, homeSuggestions: false, topicName: false },
+    background: { ...(settings.general?.background ?? {}), followUp: false, topicName: false },
   };
   return true;
 }
@@ -534,7 +533,7 @@ export class SettingsStore {
     const stored = db.read<Partial<SettingsFile> & { memory?: { provider?: unknown } }>(FILE, {});
     if (this.memoryRegistry.isProvider(stored.memory?.provider)) this.memoryProvider = stored.memory.provider;
     // 旧版的「推荐提问模型：关闭」是一个 null：现在开关和模型分开，
-    // 迁移成「推荐提问关」，首页推荐和话题起名当时也跟着它没跑，一并记成关。
+    // 迁移成「推荐提问关」，话题起名当时也跟着它没跑，一并记成关。
     const migratedSuggestOff = takeLegacySuggestOff(stored.settings);
     const legacyLocale = !stored.settings?.general?.locale
       && (db.has("system/seeded.json") || db.has("rules.json"));

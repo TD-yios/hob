@@ -192,7 +192,6 @@ describe("hob acp 端到端集成测试", () => {
           general: {
             background: {
               followUp: false,
-              homeSuggestions: false,
               ideas: false,
               sedimentHint: false,
               topicName: false,

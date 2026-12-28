@@ -2452,8 +2452,6 @@ export interface FeedSettings {
 export interface BackgroundSettings {
   /** 推荐提问：每轮结束后输入框上方那几句 */
   followUp: boolean;
-  /** 首页推荐：首页输入框下面那排胶囊 */
-  homeSuggestions: boolean;
   /** 灵感：每天最多整理一次，摆在首页和「灵感」页 */
   ideas: boolean;
   /** 任务结束后在结果里提示助手回顾、沉淀技能 */
@@ -2577,7 +2575,7 @@ export interface UsageSettings {
 /**
  * 用量的来源：助手自己的对话、任务的会话，以及后台功能自己调模型的那几种。
  * 对话、任务、沉淀技能、定时任务、会话压缩、动态和灵感从会话文件统计；主动联系按轮次标记统计；
- * 推荐提问、首页推荐、话题起名、头像标志物、头像构思记在 system/background-usage.jsonl。
+ * 推荐提问、话题起名、头像标志物、头像构思记在 system/background-usage.jsonl。
  */
 export type UsageSource =
   | "chat"
@@ -3047,15 +3045,6 @@ export interface JobFilesView {
   directoryCount: number;
 }
 
-/** 首页推荐胶囊的一颗：说给哪个助手（点一下原样发给它的主对话）、说什么。 */
-export interface HomeSuggestion {
-  assistantId: string;
-  text: string;
-}
-
-/** 首页推荐最多几颗：和对话里的一轮推荐一样，多了挤不下一行，用户也看不完。 */
-export const HOME_SUGGESTIONS_MAX = 4;
-
 export interface Bootstrap {
   /** 已有线路时才加载对话面板里的渠道选择。 */
   hasChannels?: true;
@@ -3075,8 +3064,6 @@ export interface Bootstrap {
   avatars?: AvatarGenView;
   /** 自己做的头像（预设头像在前端代码里）：火苗下挑头像用 */
   faces?: Face[];
-  /** 从手上的事里想出来的首页推荐；后台生成，变了才重来 */
-  homeSuggestions?: HomeSuggestion[];
   ideas?: Idea[];
   /** 当前静态网页版本指纹（dist/web 切换后供前端重连比对） */
   webVersion?: string;
@@ -3158,7 +3145,6 @@ export type HobEvent =
   | { type: "plugin-providers"; pluginId?: string; providerId?: string; host?: ProviderHostStatusView; signIn?: PluginSignInSessionView } // 供应商插件宿主、账号、登录或模型有变化
   | { type: "avatar-gen"; run?: AvatarGenRun; generated?: GeneratedAvatarCharacter[]; series?: AvatarSeries[]; seriesErrors?: AvatarSeriesError[]; notice?: string } // 头像生成的过程有变化（run），本机生成的图增减（换整份 generated），登记表变了（series / seriesErrors / notice，换整份）
   | { type: "faces"; faces: Face[] } // 自己做的头像增减（换整份）
-  | { type: "home-suggestions"; items: HomeSuggestion[] } // 首页推荐重新生成（换整份）
   | { type: "ideas"; items: Idea[] } // 灵感有增减（换整份，新的在前）
   | { type: "backup" } // 备份状态或待恢复状态变化
   | { type: "storage"; stats: StorageStats } // 存储空间占用或定期清理结果变化

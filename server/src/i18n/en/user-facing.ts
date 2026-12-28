@@ -856,7 +856,6 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "主动联系": "proactive check-ins",
   "首页动态": "home feed",
   "推荐提问": "follow-up suggestions",
-  "首页推荐": "home suggestions",
   "灵感": "ideas",
   "任务结束提示沉淀技能": "save-skill reminders",
   "话题自动起名": "auto topic naming",

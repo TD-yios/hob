@@ -10129,7 +10129,7 @@ button.screen,
 }
 
 /* 桌面首页：没打开对话时中间这一块。左上是问候、日期和一句可点击的简明摘要，右上是「编辑首页」和像素小景；
-   下面是输入框和推荐胶囊，再下面是用户自己排的两栏模块；头部紧凑，内容多了整页往下滚 */
+   下面是输入框和灵感，再下面是用户自己排的两栏模块；头部紧凑，内容多了整页往下滚 */
 .side-home.on { color: var(--text); background: var(--sel); }
 .home { flex: 1; min-width: 0; overflow-y: auto; display: flex; background: var(--bg); }
 /* 侧栏的 .sidepane.home 也带 home 类，顶端对齐只给首页正文，不然侧栏被撑到内容高度、滚不动 */
@@ -10408,18 +10408,10 @@ main.home { align-items: flex-start; }
   .home-who.pick:hover { background: color-mix(in srgb, var(--text) var(--tint-3), transparent); }
 }
 
-/* 推荐胶囊：输入框正下方一行，最多四颗，小头像加一句话；一行放不下就每颗自己省略号截断，不换行 */
-.home-sug { display: flex; align-items: center; gap: var(--sp-3); width: 100%; margin-top: var(--sp-4); overflow: hidden; }
-.sg { display: flex; align-items: center; gap: var(--sp-3); flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 var(--sp-5) 0 var(--sp-3); border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 4.5%, transparent); color: var(--text2); font-size: var(--fs-sm); line-height: 1.2; transition: background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out); }
-.sg-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (hover: hover) {
-  .sg:hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
-}
-
 /* 模块：左边宽的一栏、右边窄的一栏，各自从上往下排，高度跟着内容走；标题在卡片外面，通过底色深浅和留白拉开层次 */
 /* 头部和下面两栏同宽、左右对齐；只有一栏或没有模块时跟着收成 720 居中 */
-.home-in.home-empty :is(.home-head, .home-ask, .home-setup, .home-sug, .home-ideas),
-.home-in.home-single :is(.home-head, .home-ask, .home-setup, .home-sug, .home-ideas) { max-width: 720px; }
+.home-in.home-empty :is(.home-head, .home-ask, .home-setup, .home-ideas),
+.home-in.home-single :is(.home-head, .home-ask, .home-setup, .home-ideas) { max-width: 720px; }
 .home-setup {
   display: flex;
   align-items: center;
@@ -11180,20 +11172,6 @@ main.home { align-items: flex-start; }
   padding: var(--sp-8) var(--sp-8) var(--sp-9);
   border-radius: 22px; /* 手机上的整块大卡片：22–24px 比桌面的 18 大一档，先不并 */
 }
-/* 推荐胶囊一行横向滑动，一颗颗不缩，滚到头就停 */
-.mtabpage.mhome .home-sug {
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.mtabpage.mhome .home-sug::-webkit-scrollbar {
-  display: none;
-}
-.mtabpage.mhome .sg {
-  flex: none;
-  max-width: 78%;
-}
 /* 「我」：分组卡片照手机设置页 */
 .mme {
   flex: 1;
@@ -11513,7 +11491,9 @@ main.home { align-items: flex-start; }
 /* 灵感：首页两张小卡只有头像和一句话（全文，不截），整张可点；电脑并排、手机上下 */
 .home-ideas { width: 100%; }
 .home-in > .home-ideas { margin-top: 24px; }
-.idea-minis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--sp-3); }
+/* 最多两列；单出来的那条占满一行，不留半边空 */
+.idea-minis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(320px, calc(50% - var(--sp-3)))), 1fr)); gap: var(--sp-3); }
+.idea-mini:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .idea-mini {
   display: flex;
   align-items: center;
@@ -11833,7 +11813,7 @@ main.home { align-items: flex-start; }
 
 /* ---------------- 手机首页 ----------------
    按单手看一眼的节奏排——问候和日期在左、紧凑像素小景在右，下面一句可点摘要、
-   一句话入口和推荐胶囊，然后等你处理、进行中、今天各一节。内容自己竖着滚，最后一块能滚到标签栏上面。 */
+   一句话入口和灵感，然后等你处理、进行中、今天各一节。内容自己竖着滚，最后一块能滚到标签栏上面。 */
 .ph {
   flex: 1;
   min-height: 0;
@@ -11914,34 +11894,6 @@ main.home { align-items: flex-start; }
     background: var(--sel);
   }
 }
-/* 推荐胶囊：一行横着滑，不换行；每颗高一点，最长占八成宽，放不下就省略号 */
-.ph-sug {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  /* 和等你处理卡片一样伸到屏幕边，滑的时候不在内容边上被硬切 */
-  margin: var(--sp-4) -18px 0;
-  padding: 0 var(--sp-8);
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-.ph-sug::-webkit-scrollbar {
-  display: none;
-}
-.ph-sug .sg {
-  flex: none;
-  max-width: 80%;
-  height: 32px;
-  font-size: var(--fs-md);
-}
-.ph-sug .sg > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* 区段和电脑端共用 .hs-sec；手机上各节之间隔开一点，滚到这一节时不让它贴住屏幕顶 */
 .ph .hs-sec {
   margin-top: 22px;
@@ -11996,12 +11948,6 @@ main.home { align-items: flex-start; }
     bottom: 6px;
     transform: scale(0.8);
     transform-origin: bottom left;
-  }
-  .ph-sug {
-    margin-left: -14px;
-    margin-right: -14px;
-    padding-left: var(--sp-7);
-    padding-right: var(--sp-7);
   }
   .ph-asks {
     margin-left: -14px;
@@ -13237,7 +13183,6 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   .hob-btn,
   :is(button, a, [role="button"]).hob-chip,
   .more,
-  .sg,
   .hs-who,
   .hs-opt,
   .hf-foot button,
@@ -13269,7 +13214,6 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   /* 横向滚动条（overflow-x: auto）会同时裁掉垂直溢出：下边留足扩出的空间，再用负边距抵消，位置丝毫不挪 */
   .hob-chips { padding-bottom: 7px; margin-bottom: -5px; }
   .hob-chips.plugin-categories { padding-bottom: 7px; margin-bottom: 0; }
-  .ph-sug { padding-top: 5px; padding-bottom: 5px; margin-top: calc(var(--sp-5) - 5px); margin-bottom: -5px; }
   .knowledge-categories { padding-bottom: 7px; margin-bottom: -5px; }
   .me::after,
   .hob-icon-btn::after,
@@ -13281,7 +13225,6 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   .hob-btn::after,
   :is(button, a, [role="button"]).hob-chip::after,
   .more::after,
-  .sg::after,
   .hs-who::after,
   .hs-opt::after,
   .hf-foot button::after,
@@ -13388,8 +13331,6 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   .upd::after { content: ""; position: absolute; inset: -6px 0; }
   .more::after { inset: -13.5px -10px; } /* 「全部」24×17 → 44×44 */
   .home-order-bar .more::after { inset: -13.5px -6px; } /* 「编辑」与「最近活跃」隔 12px，横向扩到中线 */
-  .sg::after { inset: -7px -2.5px; } /* 高 30 → 44 */
-  .ph-sug .sg::after { inset: -5px -2.5px; } /* 手机首页推荐胶囊高 34 → 44，间距 6px */
   .hs-who::after { inset: -11px 0; } /* 高 22 → 44 */
   .hs-opt::after { inset: -3px; } /* 等你处理按钮高 38 → 44，间距 8px */
   .hf-foot button::after { inset: -5px -2px; } /* 动态「聊聊/收藏/不感兴趣」高 34 → 44，间距 4px */

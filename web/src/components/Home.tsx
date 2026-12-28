@@ -1,16 +1,16 @@
 // 桌面首页：没打开对话时中间这一块。上面是大标题的问候和日期，右边「编辑首页」；
-// 下面是输入框，输入框左上角换这句话发给哪个助手，正下方几颗推荐胶囊，点了直接把那句话发给那个助手；
+// 下面是输入框，输入框左上角换这句话发给哪个助手，正下方是灵感，最多四条；
 // 再下面一行四格数字（等你处理、进行中、今天做完、下一个定时），点了滚到对应模块或打开定时；
 // 最下面是用户自己排的模块（HomeBoard），和手机首页用同一套元素。左栏已经列过的助手、任务、定时不在这里重复成列表。
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { currentLocale, t } from "../../../shared/i18n.ts";
 import type { AssistantSummary } from "../../../shared/types.ts";
-import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, homeSuggestions, idleSlotPosition, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeLayout, type HomeModuleId, type HomeStarter, type HomeSuggestion } from "../home.ts";
+import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, idleSlotPosition, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeLayout, type HomeModuleId, type HomeStarter } from "../home.ts";
 import { Icon } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
 import { ensureHomeFeed, loadHomeLayout, openRoutine, saveHomeLayout, select, send, setNotice, shallow, useAppSelect, type State } from "../store.ts";
 import { clock } from "../util.ts";
-import { examples, sendName } from "./Chat.tsx";
+import { sendName } from "./Chat.tsx";
 import { HomeBoard } from "./HomeBoard.tsx";
 import { HomeIdeas } from "./Ideas.tsx";
 import { SetupModelCard, HomeTiles, type HomeTile } from "./HomeBits.tsx";
@@ -29,7 +29,6 @@ const pickHomePage = (s: State) => ({
   apps: s.apps,
   feed: s.feed,
   query: s.query,
-  homeSuggestions: s.homeSuggestions,
   ideas: s.ideas,
   settings: s.settings,
   tick: s.tick,
@@ -74,7 +73,7 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
   const input = useRef<HTMLTextAreaElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const primary = s.assistants.find((a) => a.primary) ?? s.assistants[0];
-  // 发给谁：默认主助手；在输入框里换了、或者点了推荐里别的助手那一句，就发给那个助手
+  // 发给谁：默认主助手；在输入框里换了、就发给那个助手
   const target = s.assistants.find((a) => a.id === to) ?? primary;
   const { now, data } = useMemo(() => {
     const ts = Date.now();
@@ -135,7 +134,6 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
       .map((a) => ({ value: a.id, label: a.name, meta: a.duty, icon: <Avatar assistantId={a.id} sprite={a.sprite} size={20} /> })),
     [s.assistants],
   );
-  const suggestions = useMemo(() => homeSuggestions(s.assistants, examples(), s.homeSuggestions), [s.assistants, s.homeSuggestions]);
   const ready = hasConfiguredChatModel(s.settings?.settings?.models, s.me);
   // 首帧即确定列数（0/1/2），让头部和输入框坐标零跳动，同时避免对 .home-in 使用 :has(.hboard)
   const hasModule: Record<HomeModuleId, boolean> = {
@@ -235,10 +233,9 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
                 </button>
               </div>
             </div>
-            {showStarters ? null : <HomeSuggest items={suggestions} assistants={s.assistants} onSend={(item) => ask(item.assistantId, item.text)} />}
           </>
         ) : <SetupModelCard home />}
-        {ready ? <HomeIdeas ideas={s.ideas} assistants={s.assistants} /> : null}
+        {ready ? <HomeIdeas ideas={s.ideas} assistants={s.assistants} max={4} /> : null}
         {boardReady ? (
           <HomeBoard
             editing={editing}
@@ -256,23 +253,5 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
         ) : null}
       </div>
     </main>
-  );
-}
-
-/** 输入框下面的推荐胶囊：一行，小头像加一句话；点一下直接把这句话发给那个助手，没有推荐就整行不出现。 */
-export function HomeSuggest({ items, assistants, onSend }: { items: HomeSuggestion[]; assistants: AssistantSummary[]; onSend: (item: HomeSuggestion) => void }) {
-  if (!items.length) return null;
-  return (
-    <div className="home-sug">
-      {items.map((item) => {
-        const owner = assistants.find((a) => a.id === item.assistantId);
-        return (
-          <button key={`${item.assistantId}|${item.text}`} className="sg" data-assistant={item.assistantId} title={owner?.name ?? item.assistantId} onClick={() => onSend(item)}>
-            <Avatar assistantId={item.assistantId} sprite={owner?.sprite ?? "hob"} size={18} />
-            <span className="sg-text">{item.text}</span>
-          </button>
-        );
-      })}
-    </div>
   );
 }

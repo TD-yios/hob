@@ -440,24 +440,6 @@ describe("background model call sites", () => {
       await waitFor(() => seenModels.length > beforeAvatar);
       expect(seenModels.at(-1)).toBe("hob-faux/work");
 
-      // 5. 首页推荐 -> assist
-      spy.mockImplementationOnce((async (model: Model<any>) => {
-        seenModels.push(`${model.provider}/${model.id}`);
-        return fakeCompleteMessage(model, '[{"assistantId":"hob","prompt":"整理一下今天待办","label":"理待办"}]');
-      }) as typeof piRuntime.completeSimple);
-      hob.runtime.store.saveRoutine({
-        id: "r1",
-        assistantId: "hob",
-        name: "每日汇总",
-        instruction: "汇总进展",
-        schedules: ["0 9 * * *"],
-        active: true,
-        createdAt: new Date().toISOString(),
-        runs: [],
-      });
-      await hob.runtime.homeSuggestions.refresh(new Date("2026-12-16T09:00:00+08:00"));
-      expect(seenModels.at(-1)).toBe("hob-faux/assist-m");
-
       // 6. 修复卡片 -> upkeep
       spy.mockImplementationOnce((async (model: Model<any>) => {
         seenModels.push(`${model.provider}/${model.id}`);

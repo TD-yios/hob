@@ -3704,7 +3704,6 @@ export class RouterManager {
     if (client) this.saveStateOf(assistantId, { client }, target);
     this.advanceReadAtForSend(assistantId, target);
     this.clearSuggestions(assistantId, target);
-    this.runtime.homeSuggestions.dismiss(assistantId);
     const delegationId = this.answerByTyping(assistantId, target);
     this.expirePendingApprovals(assistantId, target);
     const gap = await this.modelGap(assistantId, target);
@@ -4748,7 +4747,6 @@ export class RouterManager {
       delegations: this.store.delegations(),
       settings: this.runtime.settings.get(),
       desktop: { ...this.runtime.desktop.clientView(), ...this.runtime.desktopScreens.desktopVersionState() },
-      homeSuggestions: this.runtime.homeSuggestions.items(),
       ideas: this.runtime.ideas.items(),
       avatars: this.runtime.avatarGen.view(),
       faces: [...this.runtime.faces.list()],

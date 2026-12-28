@@ -10,7 +10,6 @@ type Probe = {
   columns: () => { main: string[]; side: string[] };
   askIds: () => string[];
   approvalStatus: (id: string) => string | undefined;
-  suggestions: () => string[];
   draft: () => string;
   target: () => string;
   sentTo: (assistantId: string, text: string) => boolean;
@@ -78,9 +77,8 @@ describe("电脑首页的模块", () => {
     // 点开头三个方块去下面的模块
     expect(await page.locator(".hs-tile").count()).toBe(4);
     expect(await page.locator(".hs-tile.hot .hs-l").first().innerText()).toBe("等你处理");
-    // 胶囊在输入框正下方、模块上面，最多四颗
-    expect(await page.locator(".home-ask + .home-sug .sg").count()).toBeGreaterThan(0);
-    expect(await page.locator(".sg").count()).toBeLessThanOrEqual(4);
+    // 灵感在输入框正下方、模块上面，最多四条
+    expect(await page.locator(".home-ask + .home-ideas .idea-mini").count()).toBe(4);
   }, BROWSER_TEST_TIMEOUT);
 
   it("四格数字：前三格滚到对应的模块，0 件的格子不能点", async () => {
@@ -139,7 +137,6 @@ describe("电脑首页的模块", () => {
     await fixture("home-empty");
     expect(await probe((p) => p.columns())).toEqual({ main: [], side: [] });
     expect(await page.locator(".hs-tiles").count()).toBe(0);
-    expect(await page.locator(".sg").count()).toBe(0);
     expect(await page.locator("main.home").innerText()).not.toContain("今天暂无待办事项");
     expect(await page.locator(".hs-starter").count()).toBe(4);
 

@@ -46,7 +46,6 @@ import type {
   GroupMemberModel,
   GroupSummary,
   HobEvent,
-  HomeSuggestion,
   Idea,
   ImageKeyView,
   ImageSettings,
@@ -5768,15 +5767,6 @@ export function createMock(scene: SceneId = "s1"): HobApi {
   // 票 420：?saveFail=1 存值一律失败，用来看失败提示和重试；?saveFail=once 每张卡头一次失败、重试能成功
   const saveFail = new URLSearchParams(globalThis.location?.search ?? "").get("saveFail");
   const saveFailedOnce = new Set<string>();
-  // 首页推荐：像一个真在用的账号那样，从手上的事里想出几件具体的事（不是「帮我看看 X」）；
-  // 只放 s1 / s6：这两套数据里写作、服务器、记账都在
-  const homeSuggestions: HomeSuggestion[] = scene === "s1" || scene === "s6"
-    ? [
-        { assistantId: "page", text: L("初稿里引用的数据核对一遍", "Double-check the numbers cited in the draft") },
-        { assistantId: "server", text: L("备份校验的结果发我", "Send me the backup check results") },
-        { assistantId: "coin", text: L("超支的那两笔标出来", "Flag the two categories that went over") },
-      ]
-    : [];
   // 灵感：几件要点头才开始的事，跨开不同的领域；第一条带来由
   let ideas: Idea[] = scene === "s1" || scene === "s6"
     ? [
@@ -8352,7 +8342,6 @@ export function createMock(scene: SceneId = "s1"): HobApi {
       approvals: clone(Object.values(db.approvals).filter((a) => a.status === "pending")),
       settings: clone(db.settings),
       desktop: clone(desktop),
-      homeSuggestions: clone(homeSuggestions),
       ideas: clone(ideas),
       update: clone(mockUpdate),
       pluginUpdates: mockPluginUpdates(),

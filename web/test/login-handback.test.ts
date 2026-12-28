@@ -215,7 +215,6 @@ class FakeHobBackend {
         delegations: [],
         routines: [],
         approvals: [...this.approvals.values()],
-        homeSuggestions: [],
         settings: {
           revision: 1,
           settings: {

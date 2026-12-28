@@ -1,4 +1,4 @@
-// 各助手最近几句对话：首页推荐和主动看一眼用同一份材料。
+// 各助手最近几句对话：主动看一眼用的材料。
 import type { Assistant, AssistantTopic, Item, Place } from "../../shared/types.ts";
 import { assistantHistory, type FollowUpTurn } from "./follow-up.ts";
 import type { HobRuntime } from "./runtime.ts";

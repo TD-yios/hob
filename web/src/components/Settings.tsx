@@ -3517,7 +3517,7 @@ function backgroundCategoryLabel(category: BackgroundModelCategory): string {
 function backgroundCategoryDesc(category: BackgroundModelCategory, compactionBasic = false): string {
   switch (category) {
     case "assist":
-      return t("推荐提问、首页推荐、话题自动起名、头像标志物。建议选择低成本、高速度的模型");
+      return t("推荐提问、话题自动起名、头像标志物。建议选择低成本、高速度的模型");
     case "feed":
       return t("动态、灵感、头像构思");
     case "upkeep":
@@ -4196,14 +4196,6 @@ function BackgroundSection() {
             background.followUp,
             () => saveBackground({ followUp: !background.followUp }),
             "follow-up",
-          )}
-          {featureRow(
-            "home",
-            t("首页推荐"),
-            t("根据进行中的事项生成推荐提问，显示在首页输入框下方。仅在内容变化时调用模型。"),
-            background.homeSuggestions,
-            () => saveBackground({ homeSuggestions: !background.homeSuggestions }),
-            "home",
           )}
           {featureRow(
             "ideas",

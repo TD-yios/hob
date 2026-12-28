@@ -76,7 +76,7 @@
 | 挂着的小程序 / 后台程序 | 应用（助手替你一直挂着的程序，带不带网页都叫应用） |
 | 密码 / 口令（打开应用用的） | 访问密钥 |
 | 后台功能（不用你开口、自己调模型的功能） | Background features |
-| 推荐提问 / 首页推荐 | Follow-up suggestions / Home suggestions |
+| 推荐提问 | Follow-up suggestions |
 | 话题自动起名 | Auto-name topics |
 | 头像标志物 | Avatar emblem |
 

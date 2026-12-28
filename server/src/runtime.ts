@@ -34,7 +34,6 @@ import type { WebhookManager } from "./webhooks.ts";
 import type { RoutineScheduler } from "./routines.ts";
 import type { ProactiveService } from "./proactive.ts";
 import type { FeedService } from "./feed.ts";
-import type { HomeSuggestionsService } from "./home-suggestions.ts";
 import type { IdeasService } from "./ideas.ts";
 import { sandboxFor } from "./sandbox/index.ts";
 import type { LegacyModels } from "./settings.ts";
@@ -56,7 +55,6 @@ import { WebhookManager as WebhookManagerImpl } from "./webhooks.ts";
 import { deliverWebhook } from "./webhook-delivery.ts";
 import { ProactiveService as ProactiveServiceImpl } from "./proactive.ts";
 import { FeedService as FeedServiceImpl } from "./feed.ts";
-import { HomeSuggestionsService as HomeSuggestionsServiceImpl } from "./home-suggestions.ts";
 import { IdeasService as IdeasServiceImpl } from "./ideas.ts";
 import { SettingsStore as SettingsStoreImpl } from "./settings.ts";
 import { Store as StoreImpl } from "./store.ts";
@@ -147,8 +145,6 @@ export interface HobRuntime {
   proactive: ProactiveService;
   /** 首页动态：每个助手的动态这一轮、存储和用户反应 */
   feed: FeedService;
-  /** 首页推荐：从手上正在发生的事里想，后台生成、落盘 */
-  homeSuggestions: HomeSuggestionsService;
   /** 灵感：要用户点头才开始的事 */
   ideas: IdeasService;
   /** Web Push：VAPID 密钥和订阅在 HOB_HOME/push.json，可见性只在内存里 */
@@ -453,7 +449,6 @@ export function createRuntime(options: CreateRuntimeOptions): HobRuntime {
   });
   runtime.proactive = new ProactiveServiceImpl(runtime);
   runtime.feed = new FeedServiceImpl(runtime);
-  runtime.homeSuggestions = new HomeSuggestionsServiceImpl(runtime);
   runtime.ideas = new IdeasServiceImpl(runtime);
   runtime.push = new PushServiceImpl({
     home: options.home,

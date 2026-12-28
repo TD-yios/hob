@@ -41,7 +41,6 @@ vi.mock("../store.ts", () => {
     routines: [],
     approvals: {},
     drafts: {},
-    homeSuggestions: [],
     ideas: [],
     cards: {},
     apps: [],
@@ -159,7 +158,6 @@ describe("首次使用引导卡片", () => {
     expect(emptyDesktop).toContain("添加一个模型");
     expect(emptyDesktop).toContain("添加服务商");
     expect(emptyDesktop).not.toContain("home-ask");
-    expect(emptyDesktop).not.toContain("home-sug");
     expect(emptyDesktop).not.toContain("hs-tiles");
     expect(emptyDesktop).not.toContain("hs-starters");
     expect(emptyDesktop).not.toContain("hs-resume-list");
@@ -169,7 +167,6 @@ describe("首次使用引导卡片", () => {
     expect(emptyPhone).toContain("添加一个模型");
     expect(emptyPhone).toContain("添加服务商");
     expect(emptyPhone).not.toContain("ph-say");
-    expect(emptyPhone).not.toContain("ph-sug");
     expect(emptyPhone).not.toContain("hs-tiles");
     expect(emptyPhone).not.toContain("hs-starters");
     expect(emptyPhone).not.toContain("hs-resume-list");
@@ -185,7 +182,6 @@ describe("首次使用引导卡片", () => {
     expect(readyDesktop).not.toContain("home-setup");
     expect(readyDesktop).toContain("home-ask");
     expect(readyDesktop).toContain("home-welcome");
-    expect(readyDesktop).not.toContain("home-sug");
     expect(readyDesktop).not.toContain("hs-tiles");
     expect(readyDesktop).not.toContain("今天暂无待办事项");
 
@@ -194,7 +190,6 @@ describe("首次使用引导卡片", () => {
     expect(readyPhone).toContain("ph-say");
     expect(readyPhone).toContain("hs-starters");
     expect(readyPhone).toContain("可以这样开始");
-    expect(readyPhone).not.toContain("ph-sug");
     expect(readyPhone).not.toContain("hs-tiles");
     expect(readyPhone).not.toContain("今天暂无待办事项");
     expect(readyPhone).not.toContain("现在没有要你处理的事");

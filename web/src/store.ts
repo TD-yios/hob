@@ -49,7 +49,6 @@ import type {
   AvatarGenRun,
   AvatarGenView,
   Face,
-  HomeSuggestion,
   Idea,
   LookPatch,
   Bootstrap,
@@ -317,7 +316,6 @@ export interface State {
   routines: Routine[];
   approvals: Record<string, Approval>;
   drafts: Record<string, Draft>;
-  homeSuggestions: HomeSuggestion[]; // 首页输入框下面的推荐，服务端后台生成
   ideas: Idea[]; // 灵感：首页放两条，其余在灵感页；新的在前
   ideaFocusId: string | null; // 从首页点进灵感页时要定位的那一条
   cards: Record<string, CardRecord>;
@@ -571,7 +569,6 @@ function initial(): State {
     routines: [],
     approvals: {},
     drafts: {},
-    homeSuggestions: [],
     ideas: [],
     ideaFocusId: null,
     cards: {},
@@ -1924,7 +1921,6 @@ async function loadBootstrap(reconnect = false) {
       delegations: index(boot.delegations ?? []),
       routines: boot.routines,
       approvals: index(boot.approvals),
-      homeSuggestions: boot.homeSuggestions ?? [],
       ideas: boot.ideas ?? [],
       ...(reconnect ? {} : { cards: {} }),
       update: boot.update ?? null,
@@ -2055,9 +2051,6 @@ function applyEventState(ev: HobEvent) {
       break;
     case "feed-watch":
       if (isViewingFeed() || state.panelStack.some((p) => p.kind === "watch")) void loadFeedWatch();
-      break;
-    case "home-suggestions":
-      set({ homeSuggestions: ev.items });
       break;
     case "ideas":
       set({ ideas: ev.items });

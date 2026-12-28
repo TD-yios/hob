@@ -935,7 +935,7 @@ export class UsageService {
     }
   }
 
-  /** 后台功能单独调模型的用量（推荐提问、首页推荐、话题起名、头像标志物、头像构思）：增量读入并按槽位累加。 */
+  /** 后台功能单独调模型的用量（推荐提问、话题起名、头像标志物、头像构思）：增量读入并按槽位累加。 */
   private syncBackground(assistants: Map<string, UsageAssistant>): boolean {
     const { rev, seq } = userDb(this.options.home).logStat(BACKGROUND_USAGE) ?? { rev: 0, seq: 0 };
     if (rev === this.background.rev && seq === this.background.seq) {

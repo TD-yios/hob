@@ -17,7 +17,6 @@ vi.mock("./Chat.tsx", () => ({ examples: () => [], sendName: (name: string) => n
 vi.mock("./Panel.tsx", () => ({ activityParts: () => ["", ""] }));
 
 import type { AppSummary } from "../../../shared/types.ts";
-import { HomeSuggest } from "./Home.tsx";
 import { HomeFeedSection } from "./HomeBits.tsx";
 import { Apps, FeedPage, FeedRow, isFeedTextLong } from "./HomeBoard.tsx";
 
@@ -339,23 +338,6 @@ describe("动态正文展开/收起交互", () => {
     await act(async () => {
       root.unmount();
     });
-  });
-});
-
-describe("首页推荐胶囊", () => {
-  const assistants = [{ id: "hob", name: "Hob", sprite: "hob" }, { id: "page", name: "写作", sprite: "page" }] as AssistantSummary[];
-
-  it("一颗小头像加一句话，记着这句话发给哪个助手", () => {
-    const html = renderToStaticMarkup(<HomeSuggest items={[{ assistantId: "page", text: "提纲先给我看" }]} assistants={assistants} onSend={() => {}} />);
-    expect(html).toContain("home-sug");
-    expect(html).toContain("提纲先给我看");
-    expect(html).toContain("title=\"写作\"");
-    expect(html).toContain("data-assistant=\"page\"");
-    expect(html).toContain("avatar");
-  });
-
-  it("没有推荐时整行不出现", () => {
-    expect(renderToStaticMarkup(<HomeSuggest items={[]} assistants={assistants} onSend={() => {}} />)).toBe("");
   });
 });
 

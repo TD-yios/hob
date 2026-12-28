@@ -118,7 +118,6 @@ describe("设置页引导主助手代调真实浏览器交互", () => {
       approvals: [],
       drafts: [],
       cards: [],
-      homeSuggestions: [],
       settings: {
         revision: 1,
         settings: {

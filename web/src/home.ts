@@ -4,7 +4,7 @@ import { asksUser } from "../../shared/activity-text.ts";
 import { feedSettings } from "../../shared/feed.ts";
 import { t } from "../../shared/i18n.ts";
 import { plainText } from "../../shared/plain-text.ts";
-import { HOME_SUGGESTIONS_MAX, type AppSummary, type Approval, type AssistantSummary, type AssistantTopicSummary, type Delegation, type FeedPost, type GeneralSettings, type GroupSummary, type HomeSuggestion, type Job, type ModelSettings, type Routine } from "../../shared/types.ts";
+import { type AppSummary, type Approval, type AssistantSummary, type AssistantTopicSummary, type Delegation, type FeedPost, type GeneralSettings, type GroupSummary, type Job, type ModelSettings, type Routine } from "../../shared/types.ts";
 import type { Me } from "../../shared/accounts.ts";
 import { isShared } from "./model-list.ts";
 import { topicsOf } from "./topics.ts";
@@ -381,10 +381,7 @@ export function homeGroups(s: HomeSource, now = Date.now()): HomeGroups {
 
 /* ---------------- 电脑首页：输入框下面的模块 ---------------- */
 
-/** 输入框下面最多几颗推荐胶囊。 */
-export const SUGGESTIONS = HOME_SUGGESTIONS_MAX;
-
-/** 首页上能摆的模块（推荐是输入框下面的胶囊，不占模块；动态有自己的一页）。 */
+/** 首页上能摆的模块（灵感固定在输入框下面，不占模块；动态有自己的一页）。 */
 export type HomeModuleId = "asks" | "live" | "today" | "apps";
 
 /** 左边宽的一栏、右边窄的一栏，各自从上往下排；两栏里都没有的就是用户收起来的。 */
@@ -906,7 +903,7 @@ export function hasHomeHistory(s: HomeFeedSource): boolean {
   return false;
 }
 
-/** 首次使用（完全无历史）时的 4 条上手建议：点了就能发，不用先准备附件，也不去看 Hob 所在的机器。前三条也用在空对话和首页推荐里。 */
+/** 首次使用（完全无历史）时的 4 条上手建议：点了就能发，不用先准备附件，也不去看 Hob 所在的机器。前三条也用在空对话里。 */
 export function homeStarters(): HomeStarter[] {
   return [
     { id: "daily-brief", icon: "clock", title: t("安排每日简报"), prompt: t("每天早上 9 点给我一份科技新闻简报") },
@@ -916,26 +913,3 @@ export function homeStarters(): HomeStarter[] {
   ];
 }
 
-/** 推荐里的一句：说给哪个助手、说什么。 */
-export type { HomeSuggestion };
-
-/**
- * 推荐：首页推荐（从手上的事里想出来的，服务端后台生成）在前，再补各助手最近一轮的推荐提问，
- * 最近说过话的在前；一个助手最多一句，同样的句子只说一次。凑不满四颗就少放，不凑数。
- * 只有完全新的用户（哪个助手都没说过话）才用主助手的通用例子。
- * 每颗是「说给哪个助手、说什么」；点一下就把这句话直接发给它。
- */
-export function homeSuggestions(assistants: AssistantSummary[], generic: string[], items: HomeSuggestion[] = []): HomeSuggestion[] {
-  const recent = [...assistants].sort((a, b) => (b.last?.at ?? "").localeCompare(a.last?.at ?? ""));
-  const followUps = recent.flatMap((a) => (a.suggestions?.[0] ? [{ assistantId: a.id, text: a.suggestions[0] }] : []));
-  const seen = new Set<string>();
-  const all = [...items, ...followUps].filter((item) => {
-    if (!item.text || seen.has(item.text)) return false;
-    seen.add(item.text);
-    return true;
-  });
-  if (all.length) return all.slice(0, SUGGESTIONS);
-  if (recent.some((a) => a.last)) return [];
-  const primary = assistants.find((a) => a.primary) ?? assistants[0];
-  return primary ? generic.map((text) => ({ assistantId: primary.id, text })).slice(0, SUGGESTIONS) : [];
-}

@@ -1,17 +1,17 @@
 // 手机首页（底部「首页」标签）：按单手看一眼的节奏排，不照搬电脑的两栏模块。
 // 从上往下：问候和日期；三个数字小方块（等你处理、进行中、今天做完），点了跳到下面那一块；
-// 推荐胶囊；等你处理一张张横着滑，选项直接点；进行中一行一件；今天接下来的定时和做完的。
+// 灵感最多三条；等你处理一张张横着滑，选项直接点；进行中一行一件；今天接下来的定时和做完的。
 // 跟助手说话的入口固定在标签栏上面，手指够得着，内容从它后面滚过去。
 // 方块、区段、行和卡都是两端共用的（HomeBits），这里只排顺序和间距。
 import { memo, useEffect, useMemo, useRef } from "react";
 import { AgentTag } from "../brand-icons.tsx";
 import { currentLocale, t } from "../../../shared/i18n.ts";
-import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, homeSuggestions, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeFeed } from "../home.ts";
+import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeFeed } from "../home.ts";
 import { Icon } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
-import { draftForPrimary, ensureHomeFeed, jumpToJob, openRoutine, select, send, shallow, useAppSelect, type State } from "../store.ts";
+import { draftForPrimary, ensureHomeFeed, jumpToJob, openRoutine, select, shallow, useAppSelect, type State } from "../store.ts";
 import { clock } from "../util.ts";
-import { examples, sendName } from "./Chat.tsx";
+import { sendName } from "./Chat.tsx";
 import { greeting } from "./Home.tsx";
 import { SetupModelCard, AskCard, HomeFeedSection, HomeSec, HomeTiles, LiveRow, ResumeSection, StarterSection, type HomeTile } from "./HomeBits.tsx";
 import { HomeScene } from "./HomeScene.tsx";
@@ -31,7 +31,6 @@ const pickPhoneHome = (s: State) => ({
   apps: s.apps,
   feed: s.feed,
   query: s.query,
-  homeSuggestions: s.homeSuggestions,
   ideas: s.ideas,
   settings: s.settings,
   tick: s.tick,
@@ -51,19 +50,10 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
     return next;
   }, [active, s.assistants, s.assistantTopics, s.groups, s.jobs, s.approvals, s.routines, s.apps, s.query, s.tick]);
   const primary = s.assistants.find((a) => a.primary) ?? s.assistants[0];
-  const suggestions = useMemo(
-    () => (active ? homeSuggestions(s.assistants, examples(), s.homeSuggestions) : []),
-    [active, s.assistants, s.homeSuggestions],
-  );
   const ready = hasConfiguredChatModel(s.settings?.settings?.models, s.me);
   const hour = new Date(now).getHours();
   const date = new Date(now).toLocaleDateString(currentLocale() === "en" ? "en-US" : "zh-CN", { month: "long", day: "numeric", weekday: "long" });
   const jump = (part: Part) => page.current?.querySelector(`[data-part="${part}"]`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-  // 一句话发给某个助手：进它的主对话再发，和电脑首页的胶囊同一条路
-  const say = (assistantId: string, text: string) => {
-    void select(assistantId);
-    void send(text);
-  };
   const next = data.routines[0];
   const tiles: HomeTile[] = [
     ...(data.asks.length ? [{ n: data.asks.length, label: t("等你处理"), hot: true, onClick: () => jump("asks") }] : []),
@@ -116,25 +106,10 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
       </header>
 
       {ready ? (
-        <>
           <HomeTiles tiles={tiles} calm={summaryCalm} />
-          {!showStarters && suggestions.length ? (
-            <div className="ph-sug">
-              {suggestions.map((item) => {
-                const owner = s.assistants.find((a) => a.id === item.assistantId);
-                return (
-                  <button key={`${item.assistantId}:${item.text}`} className="sg" data-assistant={item.assistantId} onClick={() => say(item.assistantId, item.text)}>
-                    <Avatar assistantId={item.assistantId} sprite={owner?.sprite ?? "hob"} size={18} />
-                    <span>{item.text}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-        </>
       ) : <SetupModelCard home />}
 
-      {ready ? <HomeIdeas part="ideas" ideas={s.ideas} assistants={s.assistants} /> : null}
+      {ready ? <HomeIdeas part="ideas" ideas={s.ideas} assistants={s.assistants} max={3} /> : null}
 
       {data.asks.length ? (
         <HomeSec part="asks" title={t("等你处理")} count={data.asks.length}>

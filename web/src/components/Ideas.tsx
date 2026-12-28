@@ -1,4 +1,4 @@
-// 灵感：助手想到、要用户点头才开始的事。首页两端放最新两条，点了进灵感页定位到那一条；灵感页能开始、聊聊、去掉。
+// 灵感：助手想到、要用户点头才开始的事。首页放最新几条（电脑四条、手机三条），点了进灵感页定位到那一条；灵感页能开始、聊聊、去掉。
 import { plainText } from "../../../shared/plain-text.ts";
 import { useRef, useState } from "react";
 import { t } from "../../../shared/i18n.ts";
@@ -12,12 +12,12 @@ import { HomeSec } from "./HomeBits.tsx";
 import { Masonry } from "./Masonry.tsx";
 
 /** 首页那一节：一条都没有就整节不出现。 */
-export function HomeIdeas({ ideas, assistants, part }: { ideas: Idea[]; assistants: AssistantSummary[]; part?: string }) {
+export function HomeIdeas({ ideas, assistants, max, part }: { ideas: Idea[]; assistants: AssistantSummary[]; max: number; part?: string }) {
   if (!ideas.length) return null;
   return (
     <HomeSec part={part} className="home-ideas" title={t("灵感")} aside={<button type="button" className="hs-link" onClick={() => openIdeas()}>{t("全部")}</button>}>
       <div className="idea-minis">
-        {ideas.slice(0, 2).map((idea) => (
+        {ideas.slice(0, max).map((idea) => (
           <button key={idea.id} type="button" className="idea-mini" data-idea={idea.id} onClick={() => openIdeas(idea.id)}>
             <Avatar assistantId={idea.assistantId} sprite={assistants.find((a) => a.id === idea.assistantId)?.sprite ?? "hob"} size={28} />
             <span>{plainText(idea.text)}</span>

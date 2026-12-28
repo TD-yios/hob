@@ -19,11 +19,11 @@ const idea = (id: string, extra: Partial<Idea> = {}): Idea => ({ id, assistantId
 
 describe("首页的灵感", () => {
   it("一条都没有时整节不出现", () => {
-    expect(renderToStaticMarkup(<HomeIdeas ideas={[]} assistants={[]} />)).toBe("");
+    expect(renderToStaticMarkup(<HomeIdeas ideas={[]} assistants={[]} max={4} />)).toBe("");
   });
 
-  it("只放最新两条，只有那句话，带「全部」", () => {
-    const html = renderToStaticMarkup(<HomeIdeas ideas={[idea("1", { why: "因为甲" }), idea("2"), idea("3")]} assistants={[]} />);
+  it("只放最新几条，只有那句话，带「全部」", () => {
+    const html = renderToStaticMarkup(<HomeIdeas ideas={[idea("1", { why: "因为甲" }), idea("2"), idea("3")]} assistants={[]} max={2} />);
     expect(html).toContain("想法 1");
     expect(html).toContain("想法 2");
     expect(html).not.toContain("想法 3");

@@ -39,7 +39,6 @@ export async function startRuntime(runtime: HobRuntime): Promise<void> {
     .then(() => runtime.channels.start()).catch(error => console.error("渠道启动失败：", error));
   runtime.routines.start();
   runtime.proactive.start();
-  runtime.homeSuggestions.start();
   runtime.ideas.start();
   runtime.feed.start();
   runtime.jobs.startWatchdog();
@@ -71,7 +70,6 @@ export async function stopRuntime(runtime: HobRuntime, options: { recordInterrup
     stopLoginCaptures(runtime);
     runtime.routines.stop();
     runtime.proactive.stop();
-    runtime.homeSuggestions.stop();
     runtime.ideas.stop();
     runtime.feed.stop();
     runtime.scriptTools.close();
@@ -109,7 +107,6 @@ export function isIdle(runtime: HobRuntime): boolean {
     || runtime.channels.working()
     || runtime.routines.ticking
     || runtime.feed.running
-    || runtime.homeSuggestions.running
     || runtime.ideas.running
     || runtime.backup.running
     || runtime.cleanup.isCleaning()

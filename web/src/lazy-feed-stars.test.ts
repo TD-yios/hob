@@ -76,7 +76,6 @@ beforeEach(() => {
     delegations: [],
     routines: [],
     approvals: [],
-    homeSuggestions: [],
     settings: { revision: 1, settings: baseSettings },
     feedUnreadCount: 3,
   });
