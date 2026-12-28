@@ -8,7 +8,7 @@
 
 助手把云桌面当成一个能执行命令、放文件的地方，和 Hob 这边、你接进来的电脑并列：命令和文件工具写 `computer: "desktop"` 就在云桌面里执行，文件写成 `desktop:/绝对路径`，用 `copy_files` 在几处之间复制。网页总是用 `browser` 在云桌面里打开，和命令在哪里执行没有关系。要一直开着的图形程序用 `desktop_app`，网页和后台服务用 `start_app`；没有托管的程序退出后不会自动重启。
 
-云桌面的 Chrome 按 agent 用浏览器配置，Chrome 自带的凭据、同步、推广和其他干扰提示已关闭，网页通知权限保持桌面默认的「询问」（`default`），不再全局强制拒绝；Chrome 159 Linux 的下载面板会短暂出现但不挡页面，网页自己的 JS 弹框仍由 agent 处理，定位、摄像头、麦克风、剪贴板等权限请求仍由 `desktop_browser_ui` 转成审批卡给用户。容器内建轻量化 PipeWire 虚拟音频输出、最小化 `libegl-mesa0` 与 `mesa-vulkan-drivers` 用户态驱动，启动参数统一修正 `Xtigervnc` 下的指针/悬停媒体查询并自动检测 `/dev/dri` 硬件渲染节点（未透传 GPU 时仅启用最小 SwiftShader 回退）；配置出口代理的屏幕会自动附加防本地 DNS 旁路规则、禁用 DNS 预解析与非代理 UDP。
+云桌面的 Chrome 按 agent 用浏览器配置，Chrome 自带的凭据、同步、推广和其他干扰提示已关闭，网页通知权限保持桌面默认的「询问」（`default`），不再全局强制拒绝；Chrome 159 Linux 的下载面板会短暂出现但不挡页面，网页自己的 JS 弹框仍由 agent 处理，定位、摄像头、麦克风、剪贴板等权限请求仍由 `desktop_browser_ui` 转成审批卡给用户。容器内建轻量化 PipeWire 虚拟音频输出、最小化 `libegl-mesa0` 与 `mesa-vulkan-drivers` 用户态驱动，启动参数统一修正 `Xtigervnc` 下的指针/悬停媒体查询并自动检测 `/dev/dri` 硬件渲染节点（没有显卡时用 Mesa 软件渲染）；配置出口代理的屏幕会自动附加防本地 DNS 旁路规则、禁用 DNS 预解析与非代理 UDP。
 各屏共享容器权限和 `/data`。独立登录只隔离浏览器登录态，不是容器内进程或磁盘安全隔离。
 
 ## 在哪
@@ -32,7 +32,7 @@
    - 默认用户 `hob`（uid 1000）可免密 `sudo`。仅开放给本机、私网或安全反代，勿加 `--privileged` 或挂载敏感目录。设 `DESKTOP_ALLOW_SUDO=0` 可禁提权，仍可在用户目录装软件。
    - 挂载 `/data` 保留用户目录 `/data/home`、每屏配置与文件。命令可装在 `~/.local/bin`、`/data/apps/bin`。系统包由 dpkg 钩子记入 `/data/system-packages/manifest.json`。用 `hob-pkg` 归档本地 `.deb` 和软件源。用 `hob-pkg list` 查看清单，用 `hob-pkg restore` 手动补装。重建后后台尝试补装（`DESKTOP_AUTO_RESTORE_PACKAGES=0` 可关闭），未持久化的改动会丢失。
    - 「出口代理预设」和「屏幕区域与网络」默认收起，展开后可改空闲长期屏的时区、语言和代理。默认出口代理给主屏、共享屏使用；独立屏可选本屏、跟随默认或直连。静态住宅 / ISP 代理支持 `http`、`https`、`socks5`、`socks5h` 及常见带连字符、下划线、点、加号、等号与特殊字符的账密（凭据经密钥卡写入 `secrets.json`，不经对话明文传递）。建议将代理出口地区与单屏/全局 `timezone` 和 `lang` 对齐自检，列表会提示「默认：…」「本屏：…」或「直连」以及地区不一致警告。默认变化后空闲重启，使用中下次启动生效；缺预设或凭据拒绝启动，不回退直连。
-   - 需硬件加速时，在 `compose.yaml` 或 `desktop/compose.yaml` 取消注释 `devices: ["/dev/dri:/dev/dri"]` 与宿主机 `render`/`video` 数字 GID 的 `group_add`，并用 `DESKTOP_RESOLUTION` 按需调整分辨率（默认 `1280x800`）。验收时确认容器内 `uid 1000` 可读写 `/dev/dri/renderD128`、浏览器 `WEBGL_debug_renderer_info` 为真实 GPU、`navigator.gpu?.requestAdapter()` 非空且无 `No available adapters.` / `GPU stall due to ReadPixels`；若另配了原生内核沙箱（`kernel.unprivileged_userns_clone`、Ubuntu 24.04+ 专用 AppArmor profile 与最小自定义 seccomp 策略），确认浏览器命令行不含 `--no-sandbox`。
+   - 需硬件加速时，在 `compose.yaml` 或 `desktop/compose.yaml` 取消注释 `devices: ["/dev/dri:/dev/dri"]`，并用 `DESKTOP_RESOLUTION` 按需调整分辨率（默认 `1280x800`）。验收时确认容器内 `uid 1000` 可读写 `/dev/dri/renderD128`、浏览器 `WEBGL_debug_renderer_info` 为真实 GPU、`navigator.gpu?.requestAdapter()` 非空且无 `No available adapters.` / `GPU stall due to ReadPixels`；若另配了原生内核沙箱（`kernel.unprivileged_userns_clone`、Ubuntu 24.04+ 专用 AppArmor profile 与最小自定义 seccomp 策略），确认浏览器命令行不含 `--no-sandbox`。
 3. **多屏、文件与接管**
    - 日常用主屏（不可删）：用户在右栏看你干活，登录态和标签页也积累在这里，方便看过程和接着操作。休眠只是空闲时省资源，用到时自动唤醒；是否换屏看事情是否需要并行、隔离、单独账号或跨任务保留工作区。临时屏随任务或会话结束清理，也支持在云桌面「更多」、「设置 → 云桌面」或用 `desktop_screen(action="promote")` 原地转为长期屏（保留登录态、标签页与文件，不重启浏览器，解除自动销毁）。长期屏留存登录态、标签页、文件。默认最多同时运行 6 屏（`DESKTOP_MAX_SCREENS`），每个助手最多 4 长期、3 临时，全局 20 长期。满额时只尝试让一块完全空闲的屏休眠再重试一次，数据保留。有人观看或接管、有活跃任务或浏览器连接、待答登录卡或运行中的托管程序时都不能让位。
    - 若要离开后让软件继续运行，在主屏或长期屏点「更多」→「保持运行」。默认关闭。开启后整块屏幕免于闲置休眠，运行时占用一个屏幕名额。软件无需登记，意外退出也不会因此自动重启。关闭开关会重新计算闲置时间，不会立即停止程序。临时屏不支持这个开关。
@@ -59,6 +59,7 @@
 - 屏幕列表里的「休眠中或尚未启动」表示用到时自动唤醒，已有标签页、登录态和文件保留。浏览器、整屏截图和在云桌面里执行的命令会按需唤醒屏幕。支持 `windows` 的镜像在整屏或区域截图后查询窗口：没有可见的普通应用窗口时说明浏览器可能还没打开，浏览器命令会打开它；查不到窗口列表时明确说明无法判断，旧镜像仍可整屏截图。
 - 连不上云桌面时，先用「测试连接」核对地址和令牌。跨容器访问请用局域网地址或服务名，反代需放行 `/api/desktop/vnc` 的 WebSocket 升级。休眠的屏幕点开即可。
 - **助手说云桌面的镜像版本较旧，不能在里面运行命令或读写文件**：从 Hob 2.0 起，在云桌面里执行命令和读写文件要用新的 `hob-desktop` 镜像，按下面「镜像版本更新」更新。浏览器、截图和 `desktop_app` 不受影响。
+- **本人点了「请验证您是真人」，页面刷新后又要求验证**：2.0.2 及更早的镜像会这样，先更新云桌面镜像。更新后第一次被打回时再点一次；仍不通过，多半是网络出口的地址信誉不好（机房地址常见），给这块屏幕换一个出口代理。宿主机有 Intel/AMD 显卡时按上面的办法接进来，也更容易通过。
 - **旧版 `hob-desktop` 镜像升级提示**
   缺少多屏、文件、命令（`link`）、托管、保持运行（`screen-keep-running`）、临时屏转长期屏（`screen-promote`）、代理（`screen-proxy`）、默认出口代理（`screen-default-proxy`）或区域（`screen-locale`）能力时，拉取或重建最新镜像并重启容器。旧版仍可用主屏与浏览器。缺 `windows` 时不支持窗口控制、窗口/区域裁剪缩放截图和窗口定向输入，仍可不带参数整屏截图、按屏幕绝对坐标点击。
 - **镜像版本更新**

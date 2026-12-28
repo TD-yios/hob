@@ -63,8 +63,10 @@ test("pointerLaunchArgs 与 chromiumArgs 输出仅含一个 --blink-settings= �
 });
 
 test("GPU 探测与软件回退参数策略", () => {
-  assert.deepEqual(gpuLaunchArgs({ hasGpu: true }), []);
-  assert.deepEqual(gpuLaunchArgs({ hasGpu: false }), ["--enable-unsafe-swiftshader"]);
+  assert.deepEqual(gpuLaunchArgs({ hasGpu: true }), ["--use-angle=vulkan", "--ignore-gpu-blocklist"]);
+  // SwiftShader 只当后备：排第一的必须是 Mesa，不然有真人验证的网站会一直重复验证
+  assert.deepEqual(gpuLaunchArgs({ hasGpu: false }), ["--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]);
+  assert.match(fs.readFileSync(new URL("../Dockerfile", import.meta.url), "utf8"), /\blibegl1\b/);
 
   assert.equal(
     hasHardwareGpu({
