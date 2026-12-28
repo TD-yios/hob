@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { join } from "node:path";
 import type { Item } from "../../shared/types.ts";
+import { t } from "../../shared/i18n.ts";
 import { call, makeHob, text, waitFor } from "./helpers.ts";
 
 const emptyNote = "";
@@ -98,6 +99,18 @@ describe("没办成、助手也没再开口的事留一行给用户", () => {
       const left = notes(hob.runtime.store.groupItems(group.id) as Item[]);
       expect(left).toHaveLength(1);
       expect(left[0]).toMatchObject({ speaker: "hob", text: "「创建任务」执行失败" });
+    } finally { hob.close(); }
+  });
+
+  it("主助手的工具名都有英文：英文界面里不留中文", async () => {
+    const hob = makeHob({}, { memory: "off" });
+    try {
+      hob.faux.setResponses([text("好")]);
+      await hob.runtime.router.send("hob", { text: "在吗" });
+      await hob.runtime.router.waitIdle("hob");
+      const { toolLabels } = (hob.runtime.router as unknown as { routers: Map<string, { toolLabels: Map<string, string> }> }).routers.get("hob")!;
+      expect(toolLabels.size).toBeGreaterThan(40);
+      expect([...toolLabels.values()].filter((label) => /\p{Script=Han}/u.test(t(label, {}, "en")))).toEqual([]);
     } finally { hob.close(); }
   });
 });

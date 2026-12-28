@@ -153,9 +153,11 @@ describe("translation completeness", () => {
   it("has an English entry for every literal t key and no orphaned entry", () => {
     const files = [...sourceFiles(join(root, "web/src")), ...sourceFiles(join(root, "server/src")), ...sourceFiles(join(root, "shared"))].filter((file) => !file.endsWith("/i18n.ts") && !file.endsWith("/i18n-en.ts"));
     const dynamicFiles = DYNAMIC_FILES.map((path) => join(root, path));
+    // 工具名写在各个工具的 label 里，「{tool}」执行失败时才翻
+    const toolLabels = sourceFiles(join(root, "server/src")).flatMap((file) => [...readFileSync(file, "utf8").matchAll(/\blabel: "([^"]+)",/g)].map((match) => match[1]!));
     const used = new Set([...files.flatMap(tKeyCalls), ...dynamicFiles.flatMap(stringLiterals).filter((key) => key in EN)]);
     expect([...used].filter((key) => !(key in EN)), "missing English entries").toEqual([]);
-    expect(Object.keys(EN).filter((key) => !used.has(key)), "orphaned English entries").toEqual([]);
+    expect(Object.keys(EN).filter((key) => !used.has(key) && !toolLabels.includes(key)), "orphaned English entries").toEqual([]);
   });
 
   it("keeps Chinese in translated web files inside t()", () => {

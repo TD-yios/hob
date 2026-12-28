@@ -2228,7 +2228,7 @@ export class RouterManager {
     const calls = state.turnCalls;
     state.turnCalls = undefined;
     if (!calls?.size) return;
-    for (const label of calls.values()) await this.note(state, "info", t("「{tool}」执行失败", { tool: label }));
+    for (const label of calls.values()) await this.note(state, "info", t("「{tool}」执行失败", { tool: t(label) }));
   }
 
   private emitSettledAssistant(assistantId: string, text: string, expectedId?: string, place?: Place, holdCards?: number[]): void {

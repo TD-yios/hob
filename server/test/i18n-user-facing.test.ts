@@ -93,7 +93,7 @@ describe("server user-facing translations", () => {
       await hob.runtime.router.send("hob", { text: "Check the disk" });
       await hob.runtime.router.waitIdle("hob");
       const note = hob.runtime.router.items("hob").items.find((item) => item.kind === "note" && item.text.includes("failed"));
-      expect(note).toMatchObject({ kind: "note", text: "“创建任务” failed" });
+      expect(note).toMatchObject({ kind: "note", text: "“Start job” failed" });
     } finally { hob.close(); }
   });
 
