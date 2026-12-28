@@ -149,10 +149,16 @@ export function byPinOrder<T extends { order?: number; since?: string; id: strin
   return at(a) - at(b) || (a.since ?? "").localeCompare(b.since ?? "") || a.id.localeCompare(b.id);
 }
 
+/** 刚开始用、只有一两个对话：不排成大头像，照普通的行列出来，看得到说什么、点得进去。 */
+export const fewConversations = (rows: ConversationEntry[]): boolean => rows.filter((row) => !row.hidden).length <= 2;
+
 /** 顶部那排置顶头像：去掉收起的、按搜索词过一遍，再按排好的先后。左栏和手机首页共用这一份。 */
 export function pinList(rows: ConversationEntry[], query: string): ConversationEntry[] {
   return rows.filter((row) => row.pinned && !row.hidden && matches(row, query)).sort(byPinOrder);
 }
+
+/** 列表顶上排成大头像的那几个。 */
+export const gridPins = (rows: ConversationEntry[]): ConversationEntry[] => (fewConversations(rows) ? [] : pinList(rows, ""));
 
 /** 还在跑的（含排队、等确认）。 */
 export const isLive = (j: Job) => j.status === "running" || j.status === "queued" || j.status === "waiting";
@@ -284,6 +290,8 @@ export interface HomeSource {
 
 export interface HomeGroups {
   searching: boolean;
+  /** 只有一两个对话：置顶的也在 rows 里 */
+  few: boolean;
   pins: ConversationEntry[];
   /** 等你处理节按最近活跃提上来的助手和群。 */
   attention: ConversationEntry[];
@@ -306,22 +314,23 @@ export interface HomeGroups {
  */
 export function homeGroups(s: HomeSource, now = Date.now()): HomeGroups {
   const searching = s.query.trim().length > 0;
-  const filter: HomeFilter = searching ? "all" : s.homeFilter ?? "all";
+  const assistantTopics = s.assistantTopics ?? [];
+  const all = conversations(s.assistants ?? [], s.groups ?? [], s.approvals ?? {}, assistantTopics, s.delegations ?? {});
+  const few = fewConversations(all);
+  const filter: HomeFilter = searching || few ? "all" : s.homeFilter ?? "all";
   const order: HomeOrder = s.homeOrder ?? "recent";
   const since = new Date(now - RECENT_MS).toISOString();
   const jobs = Object.values(s.jobs);
   const approvals = Object.values(s.approvals);
   const delegations = Object.values(s.delegations ?? {});
-  const assistantTopics = s.assistantTopics ?? [];
-  const all = conversations(s.assistants ?? [], s.groups ?? [], s.approvals ?? {}, assistantTopics, s.delegations ?? {});
-  const pins = pinList(all, s.query);
+  const pins = few ? [] : pinList(all, s.query);
   const statusOf = (row: ConversationEntry): "attention" | "assistant" => {
     if (row.kind === "group") {
       return row.g.waiting ? "attention" : "assistant";
     }
     return needsAttention(row.a, jobs, approvals, delegations, assistantTopics) ? "attention" : "assistant";
   };
-  const activeRows = all.filter((row) => !row.pinned && matches(row, s.query));
+  const activeRows = all.filter((row) => (!row.pinned || (few && !row.hidden)) && matches(row, s.query));
   const attention = searching ? [] : activeRows.filter((row) => statusOf(row) === "attention").sort(byLast);
   const remaining = activeRows.filter((row) => searching || statusOf(row) === "assistant");
   // 最近活跃：正在运行的算「现在」排最前，其余按最近一条消息；置顶时留下的位置数字不再参与（那是置顶区的先后）
@@ -367,7 +376,7 @@ export function homeGroups(s: HomeSource, now = Date.now()): HomeGroups {
           ? filteredRoutines.length > 0
           : Boolean(filteredAttention.length || filteredRows.length || filteredHidden.length || tasks.length || filteredRoutines.length);
   const empty = !categoryHasContent;
-  return { searching, pins, attention: filteredAttention, rows: filteredRows, hidden: filteredHidden, asks, live: filteredLive, recent: filteredRecent, tasks, routines: filteredRoutines, empty };
+  return { searching, few, pins, attention: filteredAttention, rows: filteredRows, hidden: filteredHidden, asks, live: filteredLive, recent: filteredRecent, tasks, routines: filteredRoutines, empty };
 }
 
 /* ---------------- 电脑首页：输入框下面的模块 ---------------- */
@@ -665,7 +674,7 @@ export type HomeResumeItem =
 /** 首次使用（完全无历史）时展示的一条具体、可用、不同类型的上手建议。 */
 export interface HomeStarter {
   id: string;
-  icon: "server" | "cal" | "clock" | "doc" | "apps";
+  icon: "cal" | "clock" | "table" | "apps";
   title: string;
   prompt: string;
 }
@@ -897,30 +906,13 @@ export function hasHomeHistory(s: HomeFeedSource): boolean {
   return false;
 }
 
-/** 首次使用（完全无历史）时的 4 条具体、可用、不同类型的上手建议。host：能不能管 Hob 所在的机器，不能的看机器状态没有意义，换一件谁都用得上的。 */
-export function homeStarters(host: boolean): HomeStarter[] {
+/** 首次使用（完全无历史）时的 4 条上手建议：点了就能发，不用先准备附件，也不去看 Hob 所在的机器。前三条也用在空对话和首页推荐里。 */
+export function homeStarters(): HomeStarter[] {
   return [
-    host
-      ? { id: "check-machine", icon: "server", title: t("检查电脑状态"), prompt: t("查看这台电脑的磁盘和内存占用") }
-      : { id: "plan-trip", icon: "cal", title: t("安排周末出行"), prompt: t("安排一次两天一晚的周末短途旅行，列出行程和要带的东西") },
-    {
-      id: "daily-brief",
-      icon: "clock",
-      title: t("安排每日简报"),
-      prompt: t("每天早上 9 点给我一份科技新闻简报"),
-    },
-    {
-      id: "meeting-notes",
-      icon: "doc",
-      title: t("整理会议纪要"),
-      prompt: t("把附件里的会议记录整理成要点"),
-    },
-    {
-      id: "mini-app",
-      icon: "apps",
-      title: t("做个日常小工具"),
-      prompt: t("帮我做一个记录喝水和运动的每日打卡页"),
-    },
+    { id: "daily-brief", icon: "clock", title: t("安排每日简报"), prompt: t("每天早上 9 点给我一份科技新闻简报") },
+    { id: "compare", icon: "table", title: t("对比后再购买"), prompt: t("对比三款通勤降噪耳机，并给出推荐") },
+    { id: "mini-app", icon: "apps", title: t("做个日常小工具"), prompt: t("帮我做一个记录喝水和运动的每日打卡页") },
+    { id: "plan-trip", icon: "cal", title: t("安排周末出行"), prompt: t("安排一次两天一晚的周末短途旅行，列出行程和要带的东西") },
   ];
 }
 

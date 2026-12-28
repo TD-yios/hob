@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import type { Me } from "../../../shared/accounts.ts";
 import { t } from "../../../shared/i18n.ts";
 import { hasAccount } from "../account.ts";
-import { conversations, pinList } from "../home.ts";
+import { conversations, gridPins } from "../home.ts";
 import { Icon, type IconName } from "../icons.tsx";
 import { useRows } from "../motion.ts";
 import { goHome, openFeed, openKnowledge, openApps, openPlugins, openSettings, openSettingsSection, openStars, setNotice, shallow, signOut, toggleSideCollapsed, useAppSelect, type State } from "../store.ts";
@@ -46,7 +46,7 @@ const pickRail = (s: State) => ({
 export const Sidebar = memo(function Sidebar() {
   const s = useAppSelect(pickSidebar, shallow);
   const pins = useMemo(
-    () => pinList(conversations(s.assistants, s.groups, s.approvals, s.assistantTopics, s.delegations), ""),
+    () => gridPins(conversations(s.assistants, s.groups, s.approvals, s.assistantTopics, s.delegations)),
     [s.assistants, s.groups, s.approvals, s.assistantTopics, s.delegations],
   );
   const drag = usePinDrag(pins, false);

@@ -4896,6 +4896,18 @@ export function newAssistant() {
   focusComposer();
 }
 
+/** 上手建议：进主助手的对话，草稿为空时填好，不自动发送、不覆盖已有草稿。 */
+export function draftForPrimary(prompt: string) {
+  const primary = state.assistants.find((a) => a.primary);
+  if (!primary) return;
+  const existing = composerDraft(state, primary.id).text.trim();
+  void select(primary.id).then(() => {
+    if (existing) setNotice(t("输入框已有内容，未覆盖草稿"));
+    else setText(prompt);
+    focusComposer();
+  });
+}
+
 /** 从设置页直达主助手一对一主对话，预填引导语并聚焦输入框（不自动发送）。 */
 export function askPrimaryToAdjustSettings(options?: { section?: SettingsSection | null; query?: string }) {
   const primary = state.assistants.find((a) => a.primary);

@@ -5,7 +5,6 @@
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { currentLocale, t } from "../../../shared/i18n.ts";
 import type { AssistantSummary } from "../../../shared/types.ts";
-import { canHost } from "../account.ts";
 import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, homeSuggestions, idleSlotPosition, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeLayout, type HomeModuleId, type HomeStarter, type HomeSuggestion } from "../home.ts";
 import { Icon } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
@@ -136,7 +135,7 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
       .map((a) => ({ value: a.id, label: a.name, meta: a.duty, icon: <Avatar assistantId={a.id} sprite={a.sprite} size={20} /> })),
     [s.assistants],
   );
-  const suggestions = useMemo(() => homeSuggestions(s.assistants, examples(canHost(s.me)), s.homeSuggestions), [s.assistants, s.homeSuggestions, s.me]);
+  const suggestions = useMemo(() => homeSuggestions(s.assistants, examples(), s.homeSuggestions), [s.assistants, s.homeSuggestions]);
   const ready = hasConfiguredChatModel(s.settings?.settings?.models, s.me);
   // 首帧即确定列数（0/1/2），让头部和输入框坐标零跳动，同时避免对 .home-in 使用 :has(.hboard)
   const hasModule: Record<HomeModuleId, boolean> = {
@@ -171,8 +170,8 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
     [s.assistants, s.assistantTopics, s.groups, s.jobs, s.approvals],
   );
   const starters = useMemo(
-    () => (isIdle && idleSlot && resume.length === 0 && feedPreview.length === 0 && !hasHistory && !s.ideas.length ? homeStarters(canHost(s.me)) : []),
-    [isIdle, idleSlot, resume.length, feedPreview.length, hasHistory, s.ideas.length, s.me],
+    () => (isIdle && idleSlot && resume.length === 0 && feedPreview.length === 0 && !hasHistory && !s.ideas.length ? homeStarters() : []),
+    [isIdle, idleSlot, resume.length, feedPreview.length, hasHistory, s.ideas.length],
   );
   const showStarters = starters.length > 0;
   const summaryCalm = data.asks.length === 0 && (tiles.length > 0 || resume.length > 0 || feedPreview.length > 0)

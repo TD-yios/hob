@@ -15,7 +15,7 @@ import { Icon } from "../icons.tsx";
 import { ChannelBadge } from "../channel-icons.tsx";
 import { Avatar, type AvatarMark } from "../sprites.tsx";
 import { useRows } from "../motion.ts";
-import { closePanelPages, jumpToJob, openAssistant, openAssistantTopic, openJobs, openRoutine, select, selectGroup, setHomeFilter, setHomeOrder, shallow, useAppSelect, type State } from "../store.ts";
+import { closePanelPages, jumpToJob, newAssistant, openAssistant, openAssistantTopic, openJobs, openRoutine, select, selectGroup, setHomeFilter, setHomeOrder, shallow, useAppSelect, type State } from "../store.ts";
 import { cronText, fmtElapsed, fmtList } from "../util.ts";
 import { useAssistantMenu } from "./AssistantMenu.tsx";
 import { useRowToPin, type PinDragTarget } from "./PinDrag.ts";
@@ -183,7 +183,7 @@ export function AssistantRow({
           <span className="tm">{fmtList(a.last?.at)}</span>
         </div>
         <div className="l2">
-          <div className="pv">{a.last ? `${where}${plainText(a.last.text)}` : a.duty}</div>
+          <div className="pv">{a.last ? `${where}${plainText(a.last.text)}` : (!a.primary && a.duty) || t("可以直接告诉我要做什么")}</div>
           <UnreadCount n={a.unread} />
         </div>
       </div>
@@ -319,7 +319,7 @@ export const HomeSections = memo(function HomeSections({ size = 42, markSel = fa
 
   return (
     <>
-      {!g.searching ? <HomeFilters filter={filter} /> : null}
+      {!g.searching && !g.few ? <HomeFilters filter={filter} /> : null}
 
       {(filter === "all" || filter === "assistants") && g.attention.length ? (
         <Section title={t("等你处理")}>
@@ -327,7 +327,13 @@ export const HomeSections = memo(function HomeSections({ size = 42, markSel = fa
         </Section>
       ) : null}
 
-      {(filter === "all" || filter === "assistants") && (g.rows.length || g.hidden.length) ? (
+      {g.few && !g.searching ? (
+        <div className="home-few">
+          <ConversationRows rows={g.rows} size={size} assistantId={markSel ? s.sel ?? undefined : undefined} groupId={markSel ? s.gsel ?? undefined : undefined} reorder={false} allowPin={false} />
+        </div>
+      ) : null}
+
+      {(filter === "all" || filter === "assistants") && (g.few && !g.searching ? g.hidden.length : g.rows.length || g.hidden.length) ? (
         <Section
           title={t("助手")}
           more={<span className="home-order-bar">
@@ -339,7 +345,7 @@ export const HomeSections = memo(function HomeSections({ size = 42, markSel = fa
             </button>
           </span>}
         >
-          <ConversationRows rows={g.rows} size={size} assistantId={markSel ? s.sel ?? undefined : undefined} groupId={markSel ? s.gsel ?? undefined : undefined} reorder={order === "custom" && editing} allowPin />
+          <ConversationRows rows={g.few && !g.searching ? [] : g.rows} size={size} assistantId={markSel ? s.sel ?? undefined : undefined} groupId={markSel ? s.gsel ?? undefined : undefined} reorder={order === "custom" && editing} allowPin />
           {g.hidden.length && !g.searching ? (
             <button className="fold" onClick={() => setFolded((v) => !v)}>
               <span>{t("收起的助手")}</span>
@@ -421,6 +427,13 @@ export const HomeSections = memo(function HomeSections({ size = 42, markSel = fa
                 <Slot title={t("任务")} icon="tasks" text={t("分派的任务会显示在这里")} />
                 <Slot title={t("定时任务")} icon="clock" text={t("定时任务会显示在这里")} />
               </>
+      ) : null}
+
+      {g.few && !g.searching && g.attention.length + g.rows.length + g.hidden.length === 1 ? (
+        <button className="list-row home-row home-add-row" onClick={newAssistant}>
+          <span className="home-add" style={{ width: size, height: size }}><Icon name="plus" size={18} /></span>
+          <span className="main"><span className="nm">{t("添加助手")}</span><span className="pv">{t("负责一类事情，例如写作、理财、学习")}</span></span>
+        </button>
       ) : null}
     </>
   );

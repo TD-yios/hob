@@ -565,8 +565,8 @@ const ChatHead = memo(function ChatHead({
 });
 
 /** 交给主助手的几类事，点一下填进输入框（不直接发送）。首页什么都没有时也用这几条。 */
-export function examples(host: boolean): string[] {
-  return homeStarters(host).slice(0, 3).map((starter) => starter.prompt);
+export function examples(): string[] {
+  return homeStarters().slice(0, 3).map((starter) => starter.prompt);
 }
 
 /**
@@ -574,7 +574,6 @@ export function examples(host: boolean): string[] {
  */
 function EmptyChat({ a }: { a: AssistantSummary }) {
   const ready = useAppSelect((s) => hasConfiguredChatModel(s.settings?.settings?.models, s.me));
-  const host = useAppSelect((s) => canHost(s.me));
   return (
     <div className="hello">
       <Avatar assistantId={a.id} sprite={a.sprite} size={88} free motion="home" />
@@ -583,7 +582,7 @@ function EmptyChat({ a }: { a: AssistantSummary }) {
       {ready ? (
         a.primary ? (
           <div className="ex">
-            {examples(host).map((text) => (
+            {examples().map((text) => (
               <button
                 key={text}
                 className="hob-btn"

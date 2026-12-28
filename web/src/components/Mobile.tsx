@@ -3,13 +3,14 @@ import { asksUser } from "../../../shared/activity-text.ts";
 import { Fragment, memo, useMemo, useRef, type ReactNode } from "react";
 import { t } from "../../../shared/i18n.ts";
 import { useLayerMotion } from "../motion.ts";
-import { conversations, pinList } from "../home.ts";
+import { conversations, gridPins, hasConfiguredChatModel, hasHomeHistory, homeStarters } from "../home.ts";
 import { Icon, type IconName } from "../icons.tsx";
 import { hasAccount } from "../account.ts";
 import { hostedPages, useHostedNews, useHostedPageNews } from "../hosted.tsx";
-import { openKnowledge, openPlugins, openSettings, openSettingsSection, openStars, setMobileTab, shallow, useAppSelect, type MobileTab, type PanelPage, type State } from "../store.ts";
+import { draftForPrimary, openKnowledge, openPlugins, openSettings, openSettingsSection, openStars, setMobileTab, shallow, useAppSelect, type MobileTab, type PanelPage, type State } from "../store.ts";
 import { triggerCommandPalette } from "./CommandPalette.tsx";
 import { PhoneHome } from "./PhoneHome.tsx";
+import { StarterSection } from "./HomeBits.tsx";
 import { FeedPage } from "./HomeBoard.tsx";
 import { Apps } from "./Apps.tsx";
 import { HomeSections, pinLayout, Pin } from "./HomeSections.tsx";
@@ -28,10 +29,16 @@ const pickList = (s: State) => ({
   delegations: s.delegations,
 });
 
+/** 还没和谁说过话时，列表下面给几件能直接开口的事，点了填进主助手的输入框。 */
+function ListStarters() {
+  const fresh = useAppSelect((s: State) => s.assistants.length > 0 && hasConfiguredChatModel(s.settings?.settings?.models, s.me) && !hasHomeHistory(s));
+  return fresh ? <StarterSection starters={homeStarters()} onPick={(starter) => draftForPrimary(starter.prompt)} /> : null;
+}
+
 export const MobileList = memo(function MobileList() {
   const s = useAppSelect(pickList, shallow);
   const pins = useMemo(
-    () => pinList(conversations(s.assistants, s.groups, s.approvals, s.assistantTopics, s.delegations), ""),
+    () => gridPins(conversations(s.assistants, s.groups, s.approvals, s.assistantTopics, s.delegations)),
     [s.assistants, s.groups, s.approvals, s.assistantTopics, s.delegations],
   );
   const drag = usePinDrag(pins, false);
@@ -59,7 +66,8 @@ export const MobileList = memo(function MobileList() {
         ))}
       </div>
       <div className="mlist">
-        <HomeSections size={36} />
+        <HomeSections size={pins.length ? 36 : 44} />
+        {pins.length ? null : <ListStarters />}
       </div>
     </>
   );

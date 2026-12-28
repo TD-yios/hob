@@ -1,15 +1,15 @@
 // 手机首页（底部「首页」标签）：按单手看一眼的节奏排，不照搬电脑的两栏模块。
 // 从上往下：问候和日期；三个数字小方块（等你处理、进行中、今天做完），点了跳到下面那一块；
-// 跟助手说话的入口和推荐胶囊；等你处理一张张横着滑，选项直接点；进行中一行一件；今天接下来的定时和做完的。
+// 推荐胶囊；等你处理一张张横着滑，选项直接点；进行中一行一件；今天接下来的定时和做完的。
+// 跟助手说话的入口固定在标签栏上面，手指够得着，内容从它后面滚过去。
 // 方块、区段、行和卡都是两端共用的（HomeBits），这里只排顺序和间距。
 import { memo, useEffect, useMemo, useRef } from "react";
 import { AgentTag } from "../brand-icons.tsx";
 import { currentLocale, t } from "../../../shared/i18n.ts";
-import { canHost } from "../account.ts";
-import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, homeSuggestions, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeFeed, type HomeStarter } from "../home.ts";
+import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, homeSuggestions, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeFeed } from "../home.ts";
 import { Icon } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
-import { composerDraft, ensureHomeFeed, focusComposer, getState, jumpToJob, openRoutine, select, send, setNotice, setText, shallow, useAppSelect, type State } from "../store.ts";
+import { draftForPrimary, ensureHomeFeed, jumpToJob, openRoutine, select, send, shallow, useAppSelect, type State } from "../store.ts";
 import { clock } from "../util.ts";
 import { examples, sendName } from "./Chat.tsx";
 import { greeting } from "./Home.tsx";
@@ -52,8 +52,8 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
   }, [active, s.assistants, s.assistantTopics, s.groups, s.jobs, s.approvals, s.routines, s.apps, s.query, s.tick]);
   const primary = s.assistants.find((a) => a.primary) ?? s.assistants[0];
   const suggestions = useMemo(
-    () => (active ? homeSuggestions(s.assistants, examples(canHost(s.me)), s.homeSuggestions) : []),
-    [active, s.assistants, s.homeSuggestions, s.me],
+    () => (active ? homeSuggestions(s.assistants, examples(), s.homeSuggestions) : []),
+    [active, s.assistants, s.homeSuggestions],
   );
   const ready = hasConfiguredChatModel(s.settings?.settings?.models, s.me);
   const hour = new Date(now).getHours();
@@ -63,19 +63,6 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
   const say = (assistantId: string, text: string) => {
     void select(assistantId);
     void send(text);
-  };
-  // 首次上手建议：进主助手对话并仅在草稿为空时预填，不自动发送、不覆盖已有草稿
-  const pickStarter = (starter: HomeStarter) => {
-    if (!primary) return;
-    const existing = composerDraft(getState(), primary.id).text.trim();
-    void select(primary.id).then(() => {
-      if (existing) {
-        setNotice(t("输入框已有内容，未覆盖草稿"));
-      } else {
-        setText(starter.prompt);
-      }
-      focusComposer();
-    });
   };
   const next = data.routines[0];
   const tiles: HomeTile[] = [
@@ -108,8 +95,8 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
     [active, s.assistants, s.assistantTopics, s.groups, s.jobs, s.approvals],
   );
   const starters = useMemo(
-    () => (active && isIdle && resume.length === 0 && feedPreview.length === 0 && !hasHistory && !s.ideas.length ? homeStarters(canHost(s.me)) : []),
-    [active, isIdle, resume.length, feedPreview.length, hasHistory, s.ideas.length, s.me],
+    () => (active && isIdle && resume.length === 0 && feedPreview.length === 0 && !hasHistory && !s.ideas.length ? homeStarters() : []),
+    [active, isIdle, resume.length, feedPreview.length, hasHistory, s.ideas.length],
   );
   const showStarters = starters.length > 0;
   const summaryCalm = data.asks.length === 0 && (tiles.length > 0 || resume.length > 0 || feedPreview.length > 0)
@@ -117,7 +104,8 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
     : undefined;
 
   return (
-    <main className={`ph${showStarters ? " ph-welcome" : ""}`} ref={page}>
+    <>
+    <main className="ph" ref={page}>
       <HomeNotice />
       <header className="ph-head">
         <div className="ph-hi">
@@ -130,13 +118,6 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
       {ready ? (
         <>
           <HomeTiles tiles={tiles} calm={summaryCalm} />
-          {primary ? (
-            <button className="ph-say" onClick={() => void select(primary.id)}>
-              <Avatar assistantId={primary.id} sprite={primary.sprite} size={26} />
-              <span>{t("向{assistant}说明需求", { assistant: sendName(primary.name) })}</span>
-              <Icon name="send" size={16} />
-            </button>
-          ) : null}
           {!showStarters && suggestions.length ? (
             <div className="ph-sug">
               {suggestions.map((item) => {
@@ -180,7 +161,7 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
       ) : null}
 
       {showStarters ? (
-        <StarterSection part="resume" starters={starters} onPick={pickStarter} />
+        <StarterSection part="resume" starters={starters} onPick={(starter) => draftForPrimary(starter.prompt)} />
       ) : null}
 
       {data.routines.length || data.done.length ? (
@@ -208,5 +189,15 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
         </HomeSec>
       ) : null}
     </main>
+    {ready && primary ? (
+      <div className="ph-dock">
+        <button className="ph-say" onClick={() => void select(primary.id)}>
+          <Avatar assistantId={primary.id} sprite={primary.sprite} size={26} />
+          <span>{t("向{assistant}说明需求", { assistant: sendName(primary.name) })}</span>
+          <Icon name="send" size={16} />
+        </button>
+      </div>
+    ) : null}
+    </>
   );
 });

@@ -219,7 +219,7 @@ export type SceneId = "job-agent" | "job-agent-ask" | "job-agent-dark" | "cards-
   | "cast-new" | "cast-review" | "cast-base" | "cast-lineup"
   | "proactive" | "proactive-mobile" | "proactive-routines" | "proactive-act"
   // 337：电脑首页（输入框下面的四块），一个空状态、一个问题多到要折起来的；另补日常空闲、跨天有日程、仅动态和从忙到闲场景
-  | "home-empty" | "home-asks" | "home-idle" | "home-idle-day" | "home-feed-only" | "home-one-ask"
+  | "home-empty" | "home-new" | "home-asks" | "home-idle" | "home-idle-day" | "home-feed-only" | "home-one-ask"
   // 380：卡片答完、结束以后保留内容的三种状态对照（单问题卡、多问题卡、助手表单卡）
   | "cards-380-single-pending" | "cards-380-single-answered" | "cards-380-single-expired"
   | "cards-380-multi-pending" | "cards-380-multi-answered" | "cards-380-multi-expired"
@@ -410,6 +410,7 @@ export const SCENE_UI: Record<
   "ask-rounds-mobile": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "home-attention": { sel: null, panel: "now", collapsed: false, dark: false, mobile: "list" },
   "home-empty": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
+  "home-new": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
   "home-asks": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
   "home-idle": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
   "home-idle-day": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
@@ -1180,7 +1181,7 @@ interface Db {
  * 演示数据按界面语言出两份。只有 README 截图用到的场景有英文版：界面英文时这些场景的数据
  * 也换成英文，免得截图里一半英文一半中文。别的场景照旧只有中文数据。
  */
-const ENGLISH_DEMO_SCENES: SceneId[] = [...SITE_SCENES, "job-agent", "job-agent-ask", "s1", "s6", "home-empty", "home-idle", "home-idle-day", "home-feed-only", "home-one-ask", "desktop-delete-card", "readme-plugins", "readme-group-now", "readme-mobile-list", "readme-mobile-chat", "readme-mobile-todos", "readme-apps", "cast-lineup", "avatar-pixel"];
+const ENGLISH_DEMO_SCENES: SceneId[] = [...SITE_SCENES, "job-agent", "job-agent-ask", "s1", "s6", "home-empty", "home-new", "home-idle", "home-idle-day", "home-feed-only", "home-one-ask", "desktop-delete-card", "readme-plugins", "readme-group-now", "readme-mobile-list", "readme-mobile-chat", "readme-mobile-todos", "readme-apps", "cast-lineup", "avatar-pixel"];
 
 function englishDemo(scene: SceneId): boolean {
   return currentLocale() === "en" && ENGLISH_DEMO_SCENES.includes(scene);
@@ -5787,7 +5788,7 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     : [];
   // 票 326、333：演示的应用和动态（话题里的应用只在多话题场景里有，那边才有话题）
   // 337：首页空状态、纯空闲历史与仅动态场景不挂演示应用
-  const appList = scene === "home-empty" || scene === "home-idle" || scene === "home-feed-only" ? [] : demoApps(at, minsAgo, scene, L);
+  const appList = scene === "home-empty" || scene === "home-new" || scene === "home-idle" || scene === "home-feed-only" ? [] : demoApps(at, minsAgo, scene, L);
   const computersParam = new URLSearchParams(globalThis.location?.search).get("computers");
   const computersMode = computersParam === "here" ? "here" : computersParam !== null ? "all" : "none";
   if (computersMode === "all") appList.unshift(...demoComputerApps(at, L));
@@ -5848,7 +5849,7 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     db.settings.settings.general.feed = { enabled: false, dailyLimit: 5, searchBudget: 30 };
   }
   // 首页的动态：几个助手按聊过的事找来的东西，有链接、有图；一条标了不感兴趣，一条收藏了；README 和空状态里没有
-  const feedPosts: FeedPost[] = scene === "home-empty" || scene.startsWith("readme") || feedMode === "empty" ? [] : [
+  const feedPosts: FeedPost[] = scene === "home-empty" || scene === "home-new" || scene.startsWith("readme") || feedMode === "empty" ? [] : [
     ...(feedMode === "long"
       ? [{
           id: "feed-long-guide",
@@ -5962,7 +5963,7 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     // 改版以前发的：正文只有标题，还是从任务里看产出
     feedPosts.splice(1, 0, { id: "feed-proactive-old", kind: "done", jobId, assistantId: "hob", at: minsAgo(26 * 60), text: L("整理观测准备清单", "Prepare an observation checklist") });
   }
-  if (scene === "home-empty" || scene === "home-feed-only") {
+  if (scene === "home-empty" || scene === "home-new" || scene === "home-feed-only") {
     // 337：刚装好、还没有活干过（或仅留动态无历史）：没有任务、问题、定时，也没有应用；对话和群都还没说过话
     db.jobs = {};
     db.approvals = {};
@@ -5971,6 +5972,11 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     db.assistants = db.assistants.map((a) => ({ ...a, busy: false, unread: 0, last: undefined, suggestions: undefined }));
     db.groups = db.groups.map((g) => ({ ...g, busy: [], unread: 0, last: undefined, activity: undefined }));
     db.items = {};
+    // 刚注册：只有主助手一个，没有群
+    if (scene === "home-new") {
+      db.assistants = db.assistants.filter((a) => a.primary);
+      db.groups = [];
+    }
   }
   if (scene === "home-idle" || scene === "home-idle-day" || scene === "home-one-ask") {
     const homeGroup = db.groups.find((g) => g.id === "g-home");

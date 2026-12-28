@@ -1645,6 +1645,13 @@ svg.i {
   color: var(--text3);
   width: 100%;
 }
+/* 只有一两个对话时：照普通的行列出来，最后一行是添加助手 */
+.home-few { padding-top: var(--sp-2); }
+.home-add { flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--field); color: var(--text2); }
+.home-add-row .main > :is(.nm, .pv) { display: block; white-space: normal; }
+.mlist .hs-sec { margin-top: var(--sp-8); padding: 0 var(--sp-4); }
+.mlist .hs-starters { grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.mlist .hs-starter { padding: var(--sp-5) var(--sp-6); }
 .side-foot {
   margin-top: auto;
   padding-top: var(--sp-3);
@@ -11861,23 +11868,32 @@ main.home { align-items: flex-start; }
 .ph .hs-tiles { margin-top: var(--sp-5); gap: 6px 0; }
 .ph .hs-tile { padding: 5px 8px; }
 .ph .hs-tile.hot { padding: 5px 11px 5px 9px; }
-/* 有事跟助手说：整行一颗胶囊，左边小头像，右边发送图标；点了进主助手的对话 */
 .ph .home-setup {
   margin-top: var(--sp-6);
   padding: var(--sp-7) var(--sp-8);
 }
+/* 有事跟助手说：整行一颗胶囊，左边小头像，右边发送图标；点了进主助手的对话 */
 .ph-say {
   display: flex;
   align-items: center;
   gap: var(--sp-5);
   width: 100%;
   height: 48px;
-  margin-top: var(--sp-5);
   padding: 0 var(--sp-7) 0 var(--sp-5);
   border-radius: var(--r-pill);
   background: var(--field);
   text-align: left;
+  pointer-events: auto;
 }
+/* 固定在标签栏上面；底下垫一层渐隐，滚过来的内容不和它混在一起 */
+.ph-dock {
+  position: absolute;
+  inset: auto 0 0;
+  padding: var(--sp-9) calc(18px + env(safe-area-inset-right, 0px)) calc(64px + var(--tabbar-bottom) + 10px) calc(18px + env(safe-area-inset-left, 0px));
+  background: linear-gradient(transparent, var(--bg) 32px);
+  pointer-events: none;
+}
+.mhome > .ph { padding-bottom: calc(var(--tabbar-space) + 58px); }
 .ph-say > span {
   flex: 1;
   min-width: 0;
@@ -11950,9 +11966,6 @@ main.home { align-items: flex-start; }
 }
 .ph .hs-starter {
   padding: var(--sp-5) var(--sp-6);
-}
-.ph.ph-welcome .ph-say {
-  margin-top: var(--sp-6);
 }
 /* 等你处理：左右伸到屏幕边，多张时露出下一张一点边（卡片本身共用 .hs-ask） */
 .ph-asks {
