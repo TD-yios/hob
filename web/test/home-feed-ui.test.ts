@@ -190,10 +190,10 @@ describe("电脑首页的模块", () => {
     // 首页预览不触发 seenFeed，未读数不变
     expect(await probe((p) => p.feedUnreadCount())).toBe(unreadBefore);
 
-    // 点已完成任务直达任务详情面板，不切会话
+    // 点已完成任务进它的对话，不开详情
     await page.locator(".hs-resume-row", { hasText: "整理季度复盘提纲" }).click();
-    expect(await probe((p) => p.panelTop())).toEqual({ kind: "job", id: "t-idle-report" });
-    expect(await probe((p) => p.sel())).toBeNull();
+    await expect.poll(() => probe((p) => p.sel())).toBe("page");
+    expect(await probe((p) => p.panelTop())).toBeNull();
     expect(await probe((p) => p.gsel())).toBeNull();
 
     // 点开放群话题准确回到该话题

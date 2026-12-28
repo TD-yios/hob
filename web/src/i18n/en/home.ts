@@ -38,7 +38,6 @@ export const homeEn: Record<string, TranslationEntry> = {
   "有用": "Useful",
   "不再执行此类事项": "Don't do this kind again",
   "已反馈：不再执行此类事项": "Feedback saved: don't do this kind again",
-  "查看任务和产出": "View task and outputs",
   "不感兴趣": "Not interested",
   "已减少这类推荐": "Showing fewer like this",
   "撤销": "Undo",

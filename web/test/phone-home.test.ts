@@ -167,12 +167,12 @@ describe("手机底部标签栏", () => {
     await page.waitForSelector('.mtabpage.mfeed:not([hidden]) .feed-card[data-feed-id="feed-fish"]');
     expect(await page.locator(".mtab.on .mtab-label").innerText()).toBe("动态");
 
-    // 回到首页点已完成任务直达任务结果页
+    // 回到首页点已完成任务进它的对话，停在任务卡上，不开详情
     await openTab("首页");
     await page.waitForSelector("main.ph .hs-resume-row");
     await page.locator("main.ph .hs-resume-row", { hasText: "整理季度复盘提纲" }).click();
-    await page.waitForSelector(".jd");
-    expect(await page.locator(".jd").innerText()).toContain("整理季度复盘提纲");
+    await page.waitForSelector('.mpane.chat [data-item-id="idle-report-card"]');
+    expect(await page.locator(".jd").count()).toBe(0);
   }, TIMEOUT);
 
   it("完全无历史时手机首页展示上手建议，点选只预填不发送且不覆盖已有草稿", async () => {

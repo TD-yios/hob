@@ -17,11 +17,11 @@ import {
   closeAssistantTopic,
   closeTopic,
   goHome,
+  jumpToJob,
   leaveTopicList,
   openAssistantMain,
   openAssistantTopic,
   openGroupHome,
-  openJob,
   openNewAssistantTopic,
   openGroupSheet,
   openAssistantSheet,
@@ -626,7 +626,7 @@ export function PlaceJobs({ ids, where = true }: { ids: string[]; where?: boolea
         const place = s.groups.find((g) => g.id === job.groupId);
         const parts = [a?.name ?? job.assistantId, where ? (place?.parentId ? t("「{name}」", { name: place.name }) : t("综合")) : "", job.retrying ?? `${JOB_STATUS[job.status].text} ${fmtElapsed(job.startedAt ?? job.createdAt)}`].filter(Boolean);
         return (
-          <button key={job.id} className="gm-row" onClick={() => openJob(job.id)}>
+          <button key={job.id} className="gm-row" onClick={() => void jumpToJob(job.id)}>
             {a ? <Avatar assistantId={a.id} sprite={a.sprite} size={30} /> : null}
             <span>
               <strong>{job.title}</strong>

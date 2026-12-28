@@ -15,10 +15,9 @@ import { appUrl } from "../base-url.ts";
 import { answerHere, whereOf, type HomeFeedPreviewItem, type HomeResumeItem, type HomeStarter } from "../home.ts";
 import { Icon } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
-import { answer, jumpToApproval, openAddProvider, openAssistantMain, openAssistantTopic, openFeed, openJob, openJobs, photoUrl, select, selectGroup, useApp, useAppSelect } from "../store.ts";
+import { answer, jumpToApproval, jumpToJob, openAddProvider, openAssistantMain, openAssistantTopic, openFeed, openJobs, photoUrl, select, selectGroup, useApp, useAppSelect } from "../store.ts";
 import { fmtElapsed, fmtWhen } from "../util.ts";
 import { GroupCluster } from "./Groups.tsx";
-import { openJobRow } from "./HomeSections.tsx";
 
 /** 还没有可用的对话模型：去添加一个；不能用自己 Key 的，模型是管理员给的，说明情况和找谁。首页和对话里各有各的样式。 */
 export function SetupModelCard({ home }: { home?: boolean }) {
@@ -115,7 +114,7 @@ export function LiveRow({ job, now }: { job: Job; now: number }) {
   const s = useApp();
   const owner = s.assistants.find((a) => a.id === job.assistantId);
   return (
-    <button className="hs-row live" onClick={() => openJobRow(job, owner, s.groups, s.assistantTopics ?? [])}>
+    <button className="hs-row live" onClick={() => void jumpToJob(job.id)}>
       <Avatar assistantId={job.assistantId} sprite={owner?.sprite ?? "hob"} size={34} motion="peek" />
       <span className="hs-main">
         <span className="hs-live-top">
@@ -162,7 +161,7 @@ export function ResumeRow({ item, assistants, now }: { item: HomeResumeItem; ass
         className="hs-row hs-resume-row"
         data-resume-kind="job"
         data-resume-id={item.job.id}
-        onClick={() => openJob(item.job.id)}
+        onClick={() => void jumpToJob(item.job.id)}
       >
         <Avatar assistantId={item.assistant.id} sprite={item.assistant.sprite} size={34} />
         <span className="hs-main">

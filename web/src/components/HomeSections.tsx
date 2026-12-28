@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { AgentTag } from "../brand-icons.tsx";
 import { activityParts } from "../../../shared/activity-text.ts";
 import { t } from "../../../shared/i18n.ts";
-import type { AssistantSummary, AssistantTopicSummary, GroupSummary, Job } from "../../../shared/types.ts";
+import type { AssistantSummary, GroupSummary, Job } from "../../../shared/types.ts";
 import { plainText } from "../../../shared/plain-text.ts";
 import { isFollowUpRoutine } from "../../../shared/proactive.ts";
 import { assistantEndedMark, homeGroups, placeText, type AssistantRowData, type ConversationEntry } from "../home.ts";
@@ -15,7 +15,7 @@ import { Icon } from "../icons.tsx";
 import { ChannelBadge } from "../channel-icons.tsx";
 import { Avatar, type AvatarMark } from "../sprites.tsx";
 import { useRows } from "../motion.ts";
-import { assistantSessionKey, closePanelPages, getState, openAssistant, openAssistantTopic, openJob, openJobs, openRoutine, select, selectGroup, setHomeFilter, setHomeOrder, shallow, useAppSelect, type State } from "../store.ts";
+import { closePanelPages, jumpToJob, openAssistant, openAssistantTopic, openJobs, openRoutine, select, selectGroup, setHomeFilter, setHomeOrder, shallow, useAppSelect, type State } from "../store.ts";
 import { cronText, fmtElapsed, fmtList } from "../util.ts";
 import { useAssistantMenu } from "./AssistantMenu.tsx";
 import { useRowToPin, type PinDragTarget } from "./PinDrag.ts";
@@ -206,23 +206,6 @@ function liveText(job: Job, owner: AssistantSummary | undefined, groups: GroupSu
 }
 
 /**
- * 点首页的任务行：先进这个任务所在的地方——群里派的进那个群（话题），助手话题进那个话题，否则进助手的对话，
- * 手机上就是对话页；再展开任务详情。都不在了就只开详情。
- */
-export function openJobRow(job: Job, owner: AssistantSummary | undefined, groups: GroupSummary[], assistantTopics: AssistantTopicSummary[]) {
-  const before = getState();
-  const currentKey = before.gsel ?? (before.sel ? assistantSessionKey(before.sel, before.tsel) : null);
-  const targetKey = job.groupId ?? assistantSessionKey(job.assistantId, job.topicId);
-  const switching = targetKey !== currentKey;
-  closePanelPages();
-  if (job.groupId && groups.some((g) => g.id === job.groupId)) void selectGroup(job.groupId, true, false, true);
-  else if (job.topicId && assistantTopics.some((topic) => topic.id === job.topicId && topic.assistantId === job.assistantId)) void openAssistantTopic(job.assistantId, job.topicId, true);
-  else if (owner) void select(job.assistantId);
-  const approval = Object.values(before.approvals).find((item) => item.status === "pending" && item.jobId === job.id);
-  openJob(job.id, undefined, switching, approval?.id);
-}
-
-/**
  * 任务行：右边一列是时间和状态，分别和左边标题、摘要的基线对齐（见 styles.css 的 .row.job）；
  * 左边第二行只放一行摘要，占满宽度。
  */
@@ -390,7 +373,7 @@ export const HomeSections = memo(function HomeSections({ size = 42, markSel = fa
                 time={live ? fmtElapsed(job.startedAt ?? job.createdAt) : fmtList(job.endedAt ?? job.createdAt)}
                 text={live ? liveText(job, owner(job.assistantId), s.groups) : job.summary || job.statusReason || ""}
                 size={size}
-                onClick={() => openJobRow(job, owner(job.assistantId), s.groups, s.assistantTopics ?? [])}
+                onClick={() => void jumpToJob(job.id)}
               />
             );
           })}

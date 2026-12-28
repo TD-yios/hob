@@ -3995,8 +3995,9 @@ export async function retryDelegation(id: string) {
   catch (e) { set({ notice: t("重新转交失败：{error}", { error: errText(e) }) }); }
 }
 
-async function findGroupItem(groupId: string, matches: (item: GroupItem) => boolean): Promise<boolean> {
-  while (state.gsel === groupId && !(state.groupItems[groupId] ?? []).some(matches) && state.groupPages[groupId]?.hasMore) {
+/** since：要找的条目不会比这更早，翻过了就不再往前翻 */
+async function findGroupItem(groupId: string, matches: (item: GroupItem) => boolean, since = ""): Promise<boolean> {
+  while (state.gsel === groupId && !(state.groupItems[groupId] ?? []).some(matches) && state.groupPages[groupId]?.hasMore && (state.groupItems[groupId]?.[0]?.at ?? since) >= since) {
     const first = state.groupItems[groupId]?.[0]?.id;
     await loadOlderGroupItems(groupId);
     if (state.groupPages[groupId]?.error) throw new Error(state.groupPages[groupId].error!);
@@ -4020,16 +4021,18 @@ async function jumpToConversationTarget(options: {
   conversation: JumpTargetConversation;
   itemId?: string;
   domId?: string;
-  notFound: string;
+  notFound: string | (() => void);
   errorPrefix: (message: string) => string;
   clearPanels?: boolean;
   ignoreNotFound?: boolean;
+  since?: string;
 }) {
-  const { conversation, itemId, domId, notFound, errorPrefix, clearPanels = true, ignoreNotFound = false } = options;
+  const { conversation, itemId, domId, notFound, errorPrefix, clearPanels = true, ignoreNotFound = false, since } = options;
   const key = conversation.kind === "group"
     ? `group:${conversation.groupId}`
     : assistantSessionKey(conversation.assistantId, conversation.topicId);
   const nonce = ++scrollNonce;
+  const missing = () => (typeof notFound === "string" ? set({ notice: notFound }) : notFound());
   const sameConv = conversation.kind === "group"
     ? state.gsel === conversation.groupId
     : state.sel === conversation.assistantId && (state.tsel ?? null) === (conversation.topicId ?? null) && !state.newTopic;
@@ -4072,7 +4075,7 @@ async function jumpToConversationTarget(options: {
         : (state.items[key] ?? []).some(conversation.matches);
       if (!found) {
         clearScrollTarget(nonce);
-        set({ notice: notFound });
+        missing();
         return;
       }
       set({ scrollTarget: { key, itemId, ...(domId ? { domId } : {}), ready: true, nonce } });
@@ -4087,15 +4090,17 @@ async function jumpToConversationTarget(options: {
     if (scrollNonce !== nonce) return;
 
     const found = conversation.kind === "group"
-      ? await findGroupItem(conversation.groupId, conversation.matches)
-      : await findConversationItem(conversation.assistantId, conversation.matches, conversation.topicId);
+      ? await findGroupItem(conversation.groupId, conversation.matches, since)
+      : await findConversationItem(conversation.assistantId, conversation.matches, conversation.topicId, since);
     if (scrollNonce !== nonce) return;
     if (!found) {
       clearScrollTarget(nonce);
-      if (!ignoreNotFound) set({ notice: notFound });
+      if (!ignoreNotFound) missing();
       return;
     }
-    set({ scrollTarget: { key, ...(itemId ? { itemId } : {}), ...(domId ? { domId } : {}), ready: true, nonce } });
+    // 只给了条件的，停在符合的最后一条
+    const hit = domId ? undefined : conversation.kind === "group" ? state.groupItems[conversation.groupId]?.filter(conversation.matches).at(-1)?.id : state.items[key]?.filter(conversation.matches).at(-1)?.id;
+    set({ scrollTarget: { key, ...(hit ? { itemId: hit } : {}), ...(domId ? { domId } : {}), ready: true, nonce } });
   } catch (error) {
     if (scrollNonce === nonce) {
       clearScrollTarget(nonce);
@@ -4107,8 +4112,10 @@ async function jumpToConversationTarget(options: {
 export async function jumpToApproval(approvalId: string) {
   const approval = state.approvals[approvalId];
   if (!approval) return;
+  // 这一问等的是助手，对话里没有卡片，只在任务详情里
   if (!asksUser(approval) && approval.jobId) {
-    await jumpToJob(approval.jobId);
+    if (!state.jobs[approval.jobId]) await loadTranscript(approval.jobId);
+    if (state.jobs[approval.jobId]) openJob(approval.jobId, undefined, false, approval.status === "pending" ? approval.id : undefined);
     return;
   }
   const conversation: JumpTargetConversation = approval.groupId
@@ -4187,9 +4194,9 @@ export async function jumpToDelegation(assistantId: string, id: string, forwarde
   );
 }
 
-async function findConversationItem(assistantId: string, matches: (item: Item) => boolean, topicId?: string | null): Promise<boolean> {
+async function findConversationItem(assistantId: string, matches: (item: Item) => boolean, topicId?: string | null, since = ""): Promise<boolean> {
   const key = assistantSessionKey(assistantId, topicId);
-  while (state.sel === assistantId && (state.tsel ?? null) === (topicId ?? null) && !(state.items[key] ?? []).some(matches) && state.itemPages[key]?.hasMore) {
+  while (state.sel === assistantId && (state.tsel ?? null) === (topicId ?? null) && !(state.items[key] ?? []).some(matches) && state.itemPages[key]?.hasMore && (state.items[key]?.[0]?.at ?? since) >= since) {
     const first = state.items[key]?.[0]?.id;
     await loadOlderItems(assistantId, false, topicId);
     if (state.itemPages[key]?.error) throw new Error(state.itemPages[key].error!);
@@ -4909,19 +4916,31 @@ export function askPrimaryToAdjustSettings(options?: { section?: SettingsSection
   focusComposer();
 }
 
-export async function jumpToJob(assistantOrJobId: string, requestedJobId?: string) {
-  const jobId = requestedJobId ?? assistantOrJobId;
+/**
+ * 从对话外面点一个任务：进它所在的对话，停在它最近的那张任务卡上，不开详情；要看过程再点那张卡。
+ * 只往前翻到任务创建的时候。对话里已经没有这张卡、助手或群不在了，才开详情，免得点了没反应。
+ */
+export async function jumpToJob(jobId: string) {
   if (!state.jobs[jobId]) await loadTranscript(jobId);
   const job = state.jobs[jobId];
   if (!job) return;
-  const approval = Object.values(state.approvals).find((item) => item.status === "pending" && item.jobId === jobId);
-  if (!requestedJobId) {
-    openJob(jobId, undefined, false, approval?.id);
+  const matches = (item: Item) => item.kind === "job" && item.jobId === jobId;
+  const conversation: JumpTargetConversation | null = job.groupId
+    ? state.groups.some((group) => group.id === job.groupId) ? { kind: "group", groupId: job.groupId, matches } : null
+    : state.assistants.some((assistant) => assistant.id === job.assistantId)
+      ? { kind: "assistant", assistantId: job.assistantId, matches, ...(state.assistantTopics.some((topic) => topic.id === job.topicId && topic.assistantId === job.assistantId) ? { topicId: job.topicId } : {}) }
+      : null;
+  if (!conversation) {
+    set({ page: "main", ...CLEAR_APP_STATE, ...CLEAR_FEED_STATE, settingsReturn: null });
+    openJob(jobId);
     return;
   }
-  if (job.groupId && state.groups.some((group) => group.id === job.groupId)) await selectGroup(job.groupId, true, true, true);
-  else if (state.assistants.some((assistant) => assistant.id === assistantOrJobId)) await select(assistantOrJobId, true, true);
-  openJob(jobId, undefined, false, approval?.id);
+  await jumpToConversationTarget({
+    conversation,
+    since: job.createdAt,
+    notFound: () => openJob(jobId),
+    errorPrefix: (error) => t("无法定位对话消息：{error}", { error }),
+  });
 }
 
 export function openRoutine(id: string) {

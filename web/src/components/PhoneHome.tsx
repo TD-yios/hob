@@ -9,7 +9,7 @@ import { canHost } from "../account.ts";
 import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, homeSuggestions, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeFeed, type HomeStarter } from "../home.ts";
 import { Icon } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
-import { composerDraft, ensureHomeFeed, focusComposer, getState, openJob, openRoutine, select, send, setNotice, setText, shallow, useAppSelect, type State } from "../store.ts";
+import { composerDraft, ensureHomeFeed, focusComposer, getState, jumpToJob, openRoutine, select, send, setNotice, setText, shallow, useAppSelect, type State } from "../store.ts";
 import { clock } from "../util.ts";
 import { examples, sendName } from "./Chat.tsx";
 import { greeting } from "./Home.tsx";
@@ -196,7 +196,7 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
             {data.done.length ? (
               <div className={`hs-done-list${data.routines.length ? " has-up" : ""}`}>
                 {data.done.slice(0, 5).map((job) => (
-                  <button key={job.id} className="hs-row hs-done" onClick={() => openJob(job.id)}>
+                  <button key={job.id} className="hs-row hs-done" onClick={() => void jumpToJob(job.id)}>
                     <span className="hs-ic done"><Icon name="check" size={14} /></span>
                     <span className="hs-main"><span className="hs-t"><AgentTag agent={job.agent} named={false} />{job.title}</span></span>
                     <span className="hs-time">{clock(new Date(job.endedAt ?? job.createdAt))}</span>

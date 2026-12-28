@@ -208,7 +208,7 @@ export function buildLocalPaletteItems(
       icon: <span className="cmdk-ico"><Icon name="tasks" size={15} /></span>,
       run: () => {
         ensureMain();
-        void jumpToJob(job.assistantId, job.id);
+        void jumpToJob(job.id);
       },
     });
     jobCount++;

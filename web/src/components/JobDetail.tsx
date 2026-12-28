@@ -20,14 +20,13 @@ import { procRows, usedDesktop } from "../run-steps.ts";
 import {
   closePanelPages,
   fetchFileMeta,
+  jumpToJob,
   loadJobFiles,
   loadWorklog,
   moreWorklog,
   openFilePreview,
   openJob,
   replyJob,
-  select,
-  selectGroup,
   sedimentJob,
   setJobKeepWork,
   shallow,
@@ -629,12 +628,6 @@ function DirectoryFolder({ jobId, entry, depth }: { jobId: string; entry: Extrac
   </>;
 }
 
-export function openWorklogJob(job: Job, hasGroup: boolean, hasOwner: boolean) {
-  if (hasGroup && job.groupId) void selectGroup(job.groupId, true, true, true);
-  else if (hasOwner) void select(job.assistantId, true, true);
-  openJob(job.id);
-}
-
 function WorklogPage() {
   const s = useApp();
   const log = s.worklog;
@@ -664,9 +657,7 @@ function WorklogPage() {
               <button
                 className="list-row history-row"
                 key={job.id}
-                onClick={() => {
-                  openWorklogJob(job, !!group, !!owner);
-                }}
+                onClick={() => void jumpToJob(job.id)}
               >
                 {owner ? <Avatar assistantId={owner.id} sprite={owner.sprite} size={26} /> : <span style={{ width: 26 }} />}
                 <span className="history-content">

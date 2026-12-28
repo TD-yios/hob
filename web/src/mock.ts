@@ -6002,6 +6002,11 @@ export function createMock(scene: SceneId = "s1"): HobApi {
           last: { at: at(1, 14, 0), speaker: "server", text: L("已释放 9 GB", "Freed 9 GB") },
         }
       : null;
+    db.items.page = [
+      { kind: "user", id: "idle-ask", at: at(1, 17, 29), text: L("把三份会议纪要整理成季度复盘提纲", "Turn the three meeting notes into a quarterly review outline") },
+      { kind: "job", id: "idle-report-card", at: at(1, 17, 30), jobId: "t-idle-report" },
+      { kind: "assistant", id: "idle-report-done", at: at(1, 18, 10), text: L("复盘提纲整理好了，分为目标达成、瓶颈分析与下季度重点三节。", "The review outline is ready: goals, bottlenecks, and priorities for next quarter.") },
+    ];
     db.jobs = {
       "t-idle-report": {
         id: "t-idle-report",

@@ -14,7 +14,6 @@ vi.mock("../store.ts", () => ({
 }));
 vi.mock("../sprites.tsx", () => ({ Avatar: () => <span className="avatar" /> }));
 vi.mock("./Chat.tsx", () => ({ examples: () => [], sendName: (name: string) => name }));
-vi.mock("./HomeSections.tsx", () => ({ openJobRow: vi.fn() }));
 vi.mock("./Panel.tsx", () => ({ activityParts: () => ["", ""] }));
 
 import type { AppSummary } from "../../../shared/types.ts";
@@ -39,8 +38,8 @@ describe("动态一整页", () => {
     feed.posts = [{ id: "f-done", kind: "done", jobId: "t-guide", assistantId: "hob", at, text: "整理了观测条件对比。" }];
     const html = renderToStaticMarkup(<FeedPage />);
     expect(html).toContain("替你做了");
-    expect(html).toContain("查看任务和产出");
-    expect(html).toContain("#/chat/hob/job/t-guide");
+    expect(html).toContain("在对话中查看");
+    expect(html).toContain('href="#/chat/hob"');
     expect(html).toContain("有用");
     expect(html).toContain("不再执行此类事项");
     expect(html).not.toContain("不感兴趣");
@@ -52,13 +51,13 @@ describe("动态一整页", () => {
     const html = renderToStaticMarkup(<FeedPage />);
     expect(html).toContain("去对话");
     expect(html).not.toContain("聊聊");
-    expect(html).not.toContain("查看任务和产出");
+    expect(html).not.toContain("在对话中查看");
     expect(html).toContain("filecard");
     expect(html).toContain("行李清单.md");
     expect(html).toContain("imgcard");
     feed.posts = [{ id: "f-old", kind: "done", jobId: "t-guide", assistantId: "hob", at, text: "整理行李清单" }];
     const old = renderToStaticMarkup(<FeedPage />);
-    expect(old).toContain("查看任务和产出");
+    expect(old).toContain("在对话中查看");
     expect(old).toContain("聊聊");
     expect(old).not.toContain("去对话");
   });
