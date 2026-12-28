@@ -295,7 +295,9 @@ export class UserPool {
   }
 
   async close(): Promise<void> {
+    // 先叫停市场的下载：刚启动时有人的服务正等着它，不然要等几百个图标下完才停得下来
+    const market = this.officialMarket.close();
     await Promise.all(this.loadedIds().map((id) => this.unload(id).catch((error) => console.error(`没能停掉用户 ${id}：`, error))));
-    await this.officialMarket.close();
+    await market;
   }
 }
