@@ -1,4 +1,5 @@
 // 灵感：助手想到、要用户点头才开始的事。首页两端放最新两条，点了进灵感页定位到那一条；灵感页能开始、聊聊、去掉。
+import { plainText } from "../../../shared/plain-text.ts";
 import { useRef, useState } from "react";
 import { t } from "../../../shared/i18n.ts";
 import type { AssistantSummary, Idea } from "../../../shared/types.ts";
@@ -19,7 +20,7 @@ export function HomeIdeas({ ideas, assistants, part }: { ideas: Idea[]; assistan
         {ideas.slice(0, 2).map((idea) => (
           <button key={idea.id} type="button" className="idea-mini" data-idea={idea.id} onClick={() => openIdeas(idea.id)}>
             <Avatar assistantId={idea.assistantId} sprite={assistants.find((a) => a.id === idea.assistantId)?.sprite ?? "hob"} size={28} />
-            <span>{idea.text}</span>
+            <span>{plainText(idea.text)}</span>
           </button>
         ))}
       </div>
@@ -43,8 +44,8 @@ function IdeaCard({ idea, owner }: { idea: Idea; owner: AssistantSummary | undef
           <Icon name="close" size={14} />
         </button>
       </div>
-      <p className="idea-text">{idea.text}</p>
-      {idea.why ? <p className="idea-why">{idea.why}</p> : null}
+      <p className="idea-text">{plainText(idea.text)}</p>
+      {idea.why ? <p className="idea-why">{plainText(idea.why)}</p> : null}
       <div className="idea-acts">
         <button type="button" className="hob-btn hob-btn-primary" disabled={busy} onClick={() => void start()}>{idea.action}</button>
         <button type="button" className="hob-btn" disabled={busy} onClick={() => void chatIdea(idea)}>{t("聊聊")}</button>

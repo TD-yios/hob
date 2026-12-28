@@ -1063,7 +1063,7 @@ export const TopicCard = memo(function TopicCard({ topicId, fresh, itemId }: { t
         </div>
         {/* 关了的：右上角已经标了「已关闭」，这里只写关闭时留的话 */}
         {g.closedAt
-          ? g.closeNote ? <div className="topic-line"><span>{g.closeNote}</span></div> : null
+          ? g.closeNote ? <div className="topic-line"><span>{plain(g.closeNote)}</span></div> : null
           : <div className="topic-line"><span>{preview}</span></div>}
       </div>
     </div>
@@ -1095,7 +1095,7 @@ export const AssistantTopicCard = memo(function AssistantTopicCard({ topicId, fr
           {topic.closedAt ? <StatusTag meta={{ text: t("已关闭"), icon: "archive", color: "", spin: false }} card /> : <button className="topic-enter" onClick={(event) => { event.stopPropagation(); open(); }}>{t("进入话题")} <Icon name="chev" size={13} /></button>}
         </div>
         {topic.closedAt
-          ? topic.closeNote ? <div className="topic-line"><span>{topic.closeNote}</span></div> : null
+          ? topic.closeNote ? <div className="topic-line"><span>{plain(topic.closeNote)}</span></div> : null
           : topic.last ? <div className="topic-line"><span>{plain(topic.last.text)}</span></div> : null}
       </div>
     </div>

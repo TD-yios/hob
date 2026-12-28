@@ -1,3 +1,4 @@
+import { plainText } from "../../../shared/plain-text.ts";
 import { t } from "../../../shared/i18n.ts";
 import type { FeedWatchItem, FeedWatchView } from "../../../shared/types.ts";
 import {
@@ -95,7 +96,7 @@ function WatchItemRow({
       <span className={`watch-kind kind-${item.kind}`}>{kindText(item.kind)}</span>
       <div className="watch-main">
         <div className="watch-target">{item.target}</div>
-        <div className="watch-why">{item.why}</div>
+        <div className="watch-why">{plainText(item.why)}</div>
         <div className={`watch-status${!item.paused && item.error ? " watch-status-error" : ""}`}>
           {watchStatusText(item)}
         </div>
@@ -129,7 +130,7 @@ function UnwatchedItemRow({
       <span className={`watch-kind kind-${item.kind}`}>{kindText(item.kind)}</span>
       <div className="watch-main">
         <div className="watch-target">{item.target}</div>
-        <div className="watch-why">{item.why}</div>
+        <div className="watch-why">{plainText(item.why)}</div>
         <div className="watch-status">
           {t("已取消关注 · {status}", { status: watchStatusText(item) })}
         </div>

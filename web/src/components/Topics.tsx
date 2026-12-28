@@ -755,7 +755,7 @@ export function ClosedTopic({ g }: { g: GroupSummary | AssistantTopicSummary }) 
         <div className="comp closed-comp">
           <div className="closed-main">
             <strong>{t("这个话题已关闭")}</strong>
-            {g.closeNote ? <span className="closed-note">{g.closeNote}</span> : null}
+            {g.closeNote ? <span className="closed-note">{plainText(g.closeNote)}</span> : null}
             {error ? <span className="badline">{t("重新打开失败：{error}", { error })}</span> : null}
           </div>
           <button

@@ -14911,7 +14911,7 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 
 .run-body { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
 .run-term { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--term); color: var(--term-text); font: var(--fs-sm)/1.65 var(--mono, ui-monospace, monospace); white-space: pre; overflow: auto; max-height: 260px; }
-.run-think { white-space: pre-wrap; font-size: var(--fs-md); line-height: 1.7; color: var(--text2); overflow-wrap: anywhere; }
+.run-think { font-size: var(--fs-md); line-height: 1.7; color: var(--text2); overflow-wrap: anywhere; }
 .run-say { font-size: var(--fs-base); line-height: 1.75; overflow-wrap: anywhere; }
 .run-kv { font-size: var(--fs-sm); color: var(--text3); }
 .run-path { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--fs-sm) var(--mono, ui-monospace, monospace); color: var(--text2); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }

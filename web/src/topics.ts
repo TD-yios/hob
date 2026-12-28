@@ -97,7 +97,7 @@ export function topicPreview<T extends { last?: { speaker?: string | "user"; tex
         ? `${t("{name}：", { name: speaker === "user" ? t("你") : (assistants.find((a) => a.id === speaker)?.name ?? speaker) })}${plainText(g.last.text)}`
         : plainText(g.last.text))
     : "";
-  if (g.closedAt) return g.closeNote?.trim() || last || g.purpose || "";
+  if (g.closedAt) return (g.closeNote && plainText(g.closeNote)) || last || g.purpose || "";
   return last || g.purpose || "";
 }
 

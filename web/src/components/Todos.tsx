@@ -1,4 +1,5 @@
 // 待办：会话输入框上方那一条（连同在跑的任务）和只读清单。待办只归助手，任务没有；界面只显示进度，改由模型调 update_todos。
+import { plainText } from "../../../shared/plain-text.ts";
 import { AgentTag } from "../brand-icons.tsx";
 import { t } from "../../../shared/i18n.ts";
 import { memo, useState } from "react";
@@ -43,7 +44,7 @@ export function TodoList({ items, className = "" }: { items: TodoItem[]; classNa
               <Icon name={state.icon} size={13} />
             </span>
             <span className="sr-only">{t(state.label)}</span>
-            <span className="todo-text">{item.text}</span>
+            <span className="todo-text">{plainText(item.text)}</span>
           </li>
         );
       })}
