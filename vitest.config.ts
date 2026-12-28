@@ -106,6 +106,7 @@ export default defineConfig({
           include: [
             ...ISOLATED_SERVER_TESTS,
             "web/test/**/*.test.ts",
+            "web/test/**/*.test.tsx",
             "web/src/**/*.test.ts",
             "web/src/**/*.test.tsx",
           ],
