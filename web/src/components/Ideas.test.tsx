@@ -33,8 +33,17 @@ describe("首页的灵感", () => {
 
 describe("「发现」里的灵感", () => {
   it("一张卡：名字、那句话、来由、一个动作，聊聊和不需要收在「…」里", () => {
-    const html = renderToStaticMarkup(<IdeaCards ideas={[idea("1", { why: "因为甲" })]} assistants={[{ id: "hob", name: "Hob", sprite: "hob" } as AssistantSummary]} focused={null} />);
+    const html = renderToStaticMarkup(<IdeaCards ideas={[idea("1", { why: "因为甲" })]} assistants={[{ id: "hob", name: "Hob", sprite: "hob" } as AssistantSummary]} focusId={null} focused={null} />);
     for (const piece of ["Hob", "想法 1", "因为甲", "来吧", "聊聊 不需要"]) expect(html).toContain(piece);
     expect(html.match(/<button/g)).toHaveLength(1);
+  });
+
+  it("超过三张时先收着，带「全部 N 条」；从首页点进来的那条收着就直接展开", () => {
+    const four = ["1", "2", "3", "4"].map((id) => idea(id));
+    const render = (focusId: string | null, ideas = four) => renderToStaticMarkup(<IdeaCards ideas={ideas} assistants={[]} focusId={focusId} focused={null} />);
+    expect(render(null)).toContain("全部 4 条");
+    expect(render("2")).toContain("全部 4 条");
+    expect(render("4")).toContain("收起");
+    expect(render(null, four.slice(0, 3))).not.toContain("全部");
   });
 });

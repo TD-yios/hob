@@ -460,8 +460,8 @@ export function FeedPage({ full = false, standalone = false, active = true }: { 
         <header className="feed-head">
           <h1>{t("发现")}</h1>
         </header>
-        <IdeaCards ideas={s.ideas} assistants={s.assistants} focused={focusedIdea} />
-        <HomeSec title={t("动态")} count={fresh} aside={watchTotal > 0 ? (
+        <IdeaCards ideas={s.ideas} assistants={s.assistants} focusId={active ? s.ideaFocusId : null} focused={focusedIdea} />
+        <HomeSec icon="news" title={t("动态")} count={fresh} aside={watchTotal > 0 ? (
           <button type="button" className="hs-link feed-watch-entry" onClick={openFeedWatch}>
             {t("正在关注 · {n} 项", { n: watchTotal })}
             {watchFailing > 0 ? <span className="feed-watch-warn">{t("，其中 {m} 项最近查不到", { m: watchFailing })}</span> : null}

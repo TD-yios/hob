@@ -79,6 +79,7 @@ export const homeEn: Record<string, TranslationEntry> = {
   "{n} 个事件": { one: "{n} event", other: "{n} events" },
   "时间轴事件": "Timeline events",
   "灵感": "Ideas",
+  "全部 {n} 条": "Show all {n}",
   "去对话": "Open chat",
   "不需要": "Dismiss",
 };

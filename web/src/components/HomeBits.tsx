@@ -13,7 +13,7 @@ import type { ActivityLine, Approval, AssistantSummary, Job } from "../../../sha
 import { canUseOwnKeys } from "../account.ts";
 import { appUrl } from "../base-url.ts";
 import { answerHere, whereOf, type HomeFeedPreviewItem, type HomeResumeItem, type HomeStarter } from "../home.ts";
-import { Icon } from "../icons.tsx";
+import { Icon, type IconName } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
 import { answer, jumpToApproval, jumpToJob, openAddProvider, openAssistantMain, openAssistantTopic, openFeed, openJobs, photoUrl, select, selectGroup, useApp, useAppSelect } from "../store.ts";
 import { fmtElapsed, fmtWhen } from "../util.ts";
@@ -70,10 +70,11 @@ export function HomeTiles({ tiles, calm }: { tiles: HomeTile[]; calm?: string })
 }
 
 /** 一个区段：标题小、浅，后面的数是更浅的灰，右边可以放「全部」这类小东西；内容在下面。 */
-export function HomeSec({ part, title, count, aside, className, children }: { part?: string; title: string; count?: number; aside?: ReactNode; className?: string; children: ReactNode }) {
+export function HomeSec({ part, icon, title, count, aside, className, children }: { part?: string; icon?: IconName; title: string; count?: number; aside?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section className={`hs-sec${className ? ` ${className}` : ""}`} {...(part ? { "data-part": part } : {})}>
       <h2>
+        {icon ? <Icon name={icon} size={20} /> : null}
         {title}
         {count ? <span>{count}</span> : null}
         {aside ? <span className="hs-aside">{aside}</span> : null}

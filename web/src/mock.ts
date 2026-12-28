@@ -5774,6 +5774,8 @@ export function createMock(scene: SceneId = "s1"): HobApi {
         { id: "idea-hike", assistantId: "travel", at: minsAgo(70), text: L("周末山里是晴天，我可以排一条当天往返、不用早起的路线。", "It'll be sunny in the hills this weekend. I can plan a day trip that doesn't need an early start."), action: L("先排一条", "Plan one"), say: L("排一条周末当天往返、不用早起的徒步路线。", "Plan a weekend day hike that doesn't need an early start.") },
         { id: "idea-calendar", assistantId: "house", at: minsAgo(80), text: L("相册里今年有两百多张家里人的照片，挑十二张排成一份年历？", "You have over two hundred family photos from this year. Pick twelve for a calendar?"), action: L("挑挑看", "Pick some"), say: L("从今年的照片里挑十二张，排一份年历给我看。", "Pick twelve photos from this year and lay out a calendar for me.") },
         { id: "idea-chapter", assistantId: "book", at: minsAgo(90), text: L("那本书停在第三章两个月了，我用十分钟讲给你听，再决定要不要接着读。", "That book has sat at chapter three for two months. Let me talk you through it in ten minutes, then you decide whether to go on."), action: L("讲给我听", "Tell me"), say: L("把第三章讲给我听，十分钟那种。", "Talk me through chapter three in about ten minutes.") },
+        { id: "idea-dinner", assistantId: "hob", at: minsAgo(100), text: L("朋友周六来家里吃饭，我按冰箱里现有的菜配一桌四人份？", "Friends are coming on Saturday. Shall I plan dinner for four around what's in the fridge?"), action: L("配一桌", "Plan it"), say: L("按冰箱里现有的菜，配一桌四个人的晚饭。", "Plan a dinner for four around what's already in the fridge.") },
+        { id: "idea-packing", assistantId: "travel", at: minsAgo(110), text: L("下个月出差两趟，我做一份能反复用的行李清单？", "You have two trips next month. Want a packing list you can reuse?"), action: L("做一份", "Make one"), say: L("做一份能反复用的出差行李清单。", "Make a reusable packing list for work trips.") },
       ]
     : [];
   // 票 326、333：演示的应用和动态（话题里的应用只在多话题场景里有，那边才有话题）

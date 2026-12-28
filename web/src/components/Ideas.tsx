@@ -8,7 +8,9 @@ import { Avatar } from "../sprites.tsx";
 import { chatIdea, dismissIdea, openIdeas, startIdea } from "../store.ts";
 import { CardMore, onCard } from "./CardMore.tsx";
 import { HomeSec } from "./HomeBits.tsx";
-import { Masonry } from "./Masonry.tsx";
+
+/** 宽屏上收着时放几张，和样式里 .idea-row 的列数一致 */
+const ROW = 3;
 
 /** 首页那一节：一条都没有就整节不出现。 */
 export function HomeIdeas({ ideas, assistants, max, part }: { ideas: Idea[]; assistants: AssistantSummary[]; max: number; part?: string }) {
@@ -37,7 +39,7 @@ function IdeaCard({ idea, owner }: { idea: Idea; owner: AssistantSummary | undef
   return (
     <article className="idea" onClick={onCard(() => void chatIdea(idea))}>
       <div className="idea-head">
-        <Avatar assistantId={idea.assistantId} sprite={owner?.sprite ?? "hob"} size={32} />
+        <Avatar assistantId={idea.assistantId} sprite={owner?.sprite ?? "hob"} size={28} />
         <span className="hf-name">{owner?.name ?? idea.assistantId}</span>
         <CardMore items={[{ label: t("聊聊"), run: () => void chatIdea(idea) }, { label: t("不需要"), run: () => void dismissIdea(idea.id) }]} />
       </div>
@@ -48,18 +50,26 @@ function IdeaCard({ idea, owner }: { idea: Idea; owner: AssistantSummary | undef
   );
 }
 
-/** 「发现」页上面那一节：全部灵感，能直接开始、聊聊、去掉；一条都没有就整节不出现。 */
-export function IdeaCards({ ideas, assistants, focused }: { ideas: Idea[]; assistants: AssistantSummary[]; focused: string | null }) {
+/**
+ * 「发现」页上面那一节：能直接开始、聊聊、去掉；一条都没有就整节不出现。
+ * 宽屏上只占一行三张，其余点「全部」展开，好让动态在第一屏就看得到；窄的地方是一排横着滑。
+ */
+export function IdeaCards({ ideas, assistants, focusId, focused }: { ideas: Idea[]; assistants: AssistantSummary[]; focusId: string | null; focused: string | null }) {
+  const [all, setAll] = useState(false);
+  // 从首页点进来的那条收着时先展开，不然滚不到它
+  if (!all && focusId && ideas.findIndex((idea) => idea.id === focusId) >= ROW) setAll(true);
   if (!ideas.length) return null;
   return (
-    <HomeSec className="idea-cards" title={t("灵感")}>
-      <Masonry className="feed-list" gap={16}>
+    <HomeSec className="idea-cards" icon="bulb" title={t("灵感")} aside={ideas.length > ROW ? (
+      <button type="button" className="hs-link idea-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t("收起") : t("全部 {n} 条", { n: ideas.length })}</button>
+    ) : undefined}>
+      <div className={`idea-row${all ? " all" : ""}`}>
         {ideas.map((idea) => (
           <div className={`feed-card${focused === idea.id ? " focus" : ""}`} data-idea-id={idea.id} key={idea.id}>
             <IdeaCard idea={idea} owner={assistants.find((a) => a.id === idea.assistantId)} />
           </div>
         ))}
-      </Masonry>
+      </div>
     </HomeSec>
   );
 }

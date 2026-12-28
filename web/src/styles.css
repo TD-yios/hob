@@ -11440,20 +11440,35 @@ main.home { align-items: flex-start; }
 .idea-go { display: inline-flex; align-items: center; gap: var(--sp-1); align-self: flex-start; min-height: 32px; margin-top: var(--sp-4); color: var(--accent-text); font-size: var(--fs-md); font-weight: 500; }
 @media (max-width: 767px) { .card-more { width: 44px; height: 44px; margin: -12px -14px -12px auto; } .idea-go { min-height: 44px; margin-top: var(--sp-2); } }
 /* 「发现」：灵感在上、动态在下；手机上灵感一张张横着滑，不把动态推到两屏以下 */
-.feedpage .hs-sec { margin-top: var(--sp-9); }
+/* 「发现」里的两节：标题带图标、字大一档，一眼分得开 */
+.feedpage .hs-sec { margin-top: 30px; }
+.feedpage .hs-sec + .hs-sec { margin-top: 44px; }
+.feedpage .hs-sec > h2 { align-items: center; gap: var(--sp-3); color: var(--text); font-size: var(--fs-xl); font-weight: 600; }
+.feedpage .hs-sec > h2 > svg { flex: none; }
+.feedpage .hs-sec > h2 > span { font-size: var(--fs-md); font-weight: 400; }
 .feedpage.setpage .hs-sec .feed-list,
 .feedpage .hs-sec .feed-list { margin-top: var(--sp-5); }
-.mfeed .idea-cards .feed-list { flex-direction: row; gap: var(--sp-5); margin-inline: -14px; padding-inline: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 14px; scrollbar-width: none; }
-.mfeed .idea-cards .feed-list::-webkit-scrollbar { display: none; }
-.mfeed .idea-cards .feed-list > * { display: grid; flex: none; width: calc(100% - 28px); scroll-snap-align: start; }
-.mfeed .idea-cards .feed-list > :only-child { width: 100%; }
-.mfeed .idea-cards .feed-list { align-items: stretch; }
-.mfeed .idea-cards .idea { display: flex; flex-direction: column; height: 100%; }
-.mfeed .idea-cards .idea-go { margin-top: auto; }
+/* 灵感：窄的地方一排横着滑，露出下一张；宽屏一行三张，其余收在「全部」里 */
+.idea-row { display: flex; align-items: stretch; gap: var(--sp-5); margin: var(--sp-5) -14px 0; padding-inline: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 14px; scrollbar-width: none; }
+.idea-row::-webkit-scrollbar { display: none; }
+.idea-row > * { flex: none; width: min(360px, 100% - 28px); scroll-snap-align: start; }
+.idea-row > :only-child { width: 100%; }
+.idea { display: flex; flex-direction: column; height: 100%; }
+.idea-go { margin-top: auto; padding-top: var(--sp-3); }
+.idea-all { display: none; }
+@media (min-width: 1000px) {
+  .idea-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-inline: 0; padding-inline: 0; overflow: visible; }
+  .idea-row > * { width: auto; }
+  .idea-row > .feed-card { padding: var(--sp-7); }
+  .idea-row:not(.all) > :nth-child(n + 4) { display: none; }
+  .idea-row:not(.all) .idea-why { display: none; }
+  .idea-row:not(.all) .idea-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .idea-all { display: inline-flex; }
+}
 .idea { overflow-wrap: anywhere; }
 .idea-head { display: flex; align-items: center; gap: var(--sp-5); }
 .idea-head .hf-name { flex: 1; min-width: 0; }
-.idea-text { margin-top: var(--sp-5); font-size: var(--fs-lg); font-weight: 600; line-height: 1.6; }
+.idea-text { margin-top: var(--sp-4); font-size: var(--fs-lg); font-weight: 600; line-height: 1.6; }
 .idea-why { margin-top: var(--sp-2); color: var(--text2); font-size: var(--fs-md); line-height: 1.6; }
 @media (hover: hover) {
   .idea-mini:hover { background: var(--sel); }
