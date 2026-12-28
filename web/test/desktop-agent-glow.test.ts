@@ -41,6 +41,11 @@ const event = { type: "desktop-agent-activity", screen: "desk", active: true, at
 async function open() {
   const page = await browser.newPage();
   page.setDefaultTimeout(8_000);
+  // 这一页没有后端：真去连的话每次重连失败都会按断线收起光标，机器慢时正好打断动作
+  await page.addInitScript(() => {
+    class Idle { readyState = 0; close() {} send() {} }
+    Object.assign(window, { WebSocket: Object.assign(Idle, { CONNECTING: 0, OPEN: 1 }) });
+  });
   await page.goto(`${vite.url}/__agent-glow`);
   await page.waitForSelector(".desktop-agent-glow.is-active", { state: "attached" });
   await page.clock.install();
@@ -72,6 +77,7 @@ describe.skipIf(!findChromeExecutable())("desktop agent theatrics in Chrome", ()
       }
       await page.clock.runFor(19_500 - elapsed);
       await waitActive(page, false);
+      await page.clock.runFor(300); // 光标淡出 220ms
       expect(await page.locator(".desktop-agent-cursor").count()).toBe(0);
     } finally { await page.close(); }
   });
