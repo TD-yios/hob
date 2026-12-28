@@ -23,7 +23,7 @@ import type {
 } from "../../shared/types.ts";
 import {
   BACKGROUND_MODEL_CATEGORIES,
-  BACKGROUND_MODEL_FALLBACK,
+  COMPACTION_THINKING,
   BACKGROUND_MODEL_LABELS,
   compactionModeOf,
   isBackgroundModelCategory,
@@ -477,7 +477,7 @@ function capThinking(level: ThinkingLevel, max: ThinkingLevel | undefined): Thin
  * 后台功能统一模型解析：
  * 1. 该分类单独选了模型且当前可用 -> 使用它；
  * 2. 单独选了但不可用（服务商已删或未配置 Key）-> 记一条告警日志，退回该分类的默认模型；
- * 3. 未单独选 -> 辅助跟随对话模型，动态跟随任务执行模型，整理跟随当前会话模型。
+ * 3. 未单独选 -> 跟随任务执行模型（助手自己有默认任务模型的用它的）。
  * 默认模型同样未配置或不可用时返回 undefined。
  */
 export function backgroundModelPick(
@@ -487,7 +487,6 @@ export function backgroundModelPick(
   options: BackgroundModelOptions = {},
 ): ModelPick | undefined {
   const warn = options.warn ?? console.warn;
-  const fallbackRole = BACKGROUND_MODEL_FALLBACK[category];
   const explicit = savedBackgroundModel(settings, category);
   if (explicit) {
     const info = catalog.current(explicit.ref);
@@ -498,25 +497,14 @@ export function backgroundModelPick(
         thinking: fitThinking(thinkingLevelsOf(info), wanted),
       };
     }
-    const fallbackLabel =
-      fallbackRole === "work" ? "任务执行模型" : fallbackRole === "session" ? "当前会话模型" : "对话模型";
-    warn(`[hob] 后台功能「${BACKGROUND_MODEL_LABELS[category]}」配置的模型 ${explicit.ref} 当前不可用，已退回${fallbackLabel}。`);
+    warn(`[hob] 后台功能「${BACKGROUND_MODEL_LABELS[category]}」配置的模型 ${explicit.ref} 当前不可用，已退回任务执行模型。`);
   }
 
   let fallback: ModelPick;
-  if (fallbackRole === "work") {
-    try {
-      fallback = jobModel({ settings, assistant: options.assistant ?? GLOBAL_ASSISTANT_STUB, catalog }).model;
-    } catch {
-      return undefined;
-    }
-  } else {
-    try {
-      fallback = conversationPick(settings, options.assistant ?? GLOBAL_ASSISTANT_STUB);
-    } catch (error) {
-      if (error instanceof NoModelError) return undefined;
-      throw error;
-    }
+  try {
+    fallback = jobModel({ settings, assistant: options.assistant ?? GLOBAL_ASSISTANT_STUB, catalog }).model;
+  } catch {
+    return undefined;
   }
   const info = catalog.current(fallback.ref);
   if (!info) return undefined;
@@ -527,37 +515,21 @@ export function backgroundModelPick(
   };
 }
 
-/**
- * 解析长对话压缩摘要模型：优先采用「设置 → 模型 → 后台功能 → 整理（upkeep）」里单独指定的可用模型；
- * 未单独指定或不可用时返回 undefined，调用方直接使用当前会话模型（避免覆写话题/群/任务自带模型）。
- */
-export function resolveUpkeepSummaryModelRef(
-  settings: ModelSettings,
-  catalog: ModelCatalog,
-  options: { warn?: (message: string) => void } = {},
-): string | undefined {
-  const explicit = savedBackgroundModel(settings, "upkeep");
-  if (!explicit) return undefined;
-  const info = catalog.current(explicit.ref);
-  if (info) return info.ref;
-  const warn = options.warn ?? console.warn;
-  warn(`[hob] 后台功能「${BACKGROUND_MODEL_LABELS.upkeep}」配置的模型 ${explicit.ref} 当前不可用，已退回当前会话模型。`);
-  return undefined;
-}
-
-/** 构造 PiHost.open 共用的压缩摘要选项（整理模型解析、压缩方式与会话时区），供 Router 与 Worker 复用。 */
-export function compactionSummaryOptions<TModel>(runtime: {
+/** 构造 PiHost.open 共用的压缩摘要选项（整理模型和思考档、压缩方式与会话时区），供 Router 与 Worker 复用。一个可用的都没有时用当前会话模型。 */
+export function compactionSummaryOptions<TModel extends { provider: string; id: string }>(runtime: {
   settings: { settings: { models: ModelSettings; general: { timezone?: string } } };
   models: ModelCatalog;
   pi: { model: (ref: string) => Promise<TModel> };
-}): {
+}, assistant?: Assistant): {
   resolveSummaryModel: (sessionModel: TModel) => Promise<TModel>;
+  summaryThinking: (model: { provider: string; id: string }) => ThinkingLevel;
   compactionMode: () => CompactionMode;
   getTimezone: () => string | undefined;
 } {
+  const models = () => runtime.settings.settings.models;
   return {
     resolveSummaryModel: async (sessionModel) => {
-      const ref = resolveUpkeepSummaryModelRef(runtime.settings.settings.models, runtime.models);
+      const ref = backgroundModelPick("upkeep", models(), runtime.models, { assistant })?.ref;
       if (!ref) return sessionModel;
       try {
         return await runtime.pi.model(ref);
@@ -565,7 +537,12 @@ export function compactionSummaryOptions<TModel>(runtime: {
         return sessionModel;
       }
     },
-    compactionMode: () => compactionModeOf(runtime.settings.settings.models),
+    summaryThinking: (model) => {
+      const wanted = savedBackgroundModel(models(), "upkeep")?.thinking ?? COMPACTION_THINKING;
+      const info = runtime.models.current(`${model.provider}/${model.id}`);
+      return info ? fitThinking(thinkingLevelsOf(info), wanted) : wanted;
+    },
+    compactionMode: () => compactionModeOf(models()),
     getTimezone: () => runtime.settings.settings.general.timezone,
   };
 }

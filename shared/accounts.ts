@@ -122,7 +122,7 @@ export interface MultiUserView {
 /** PATCH /api/multi-user：写了哪项改哪项。models 是给大家用的那几个的整张单子 */
 export type MultiUserPatch = Partial<Pick<MultiUserView, "signUp"> & Record<SharedWay, boolean> & { models: string[] }>;
 
-/** 新用户先选着哪几个共用模型，写编号；没写的 conversation、work 用第一个，辅助、动态、整理跟着对话或任务走 */
+/** 新用户先选着哪几个共用模型，写编号；没写的 conversation、work 用第一个，后台功能那三类跟着任务走 */
 export type SharedDefaults = Partial<Record<"conversation" | "work" | "assist" | "feed" | "upkeep", string>>;
 
 /** 管理的人看到的一个用户 */

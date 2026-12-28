@@ -1,7 +1,6 @@
 // 设置登记表：把设置页的每一块登记在一处，HTTP 接口与主助手设置工具共用校验、保存与生效动作。
 import {
   BACKGROUND_MODEL_CATEGORIES,
-  BACKGROUND_MODEL_FALLBACK,
   BACKGROUND_MODEL_LABELS,
   BACKGROUND_SWITCHES,
   backgroundSettings,
@@ -1751,9 +1750,9 @@ const MODELS_AREA: SettingsArea = {
       label: "后台功能模型",
       type: "object",
       description:
-        "对象 { assist?（辅助：推荐提问、首页推荐、话题自动起名、头像标志物、头像构思；默认跟随对话模型）, feed?（动态：动态生成与挑选判断；默认跟随任务执行模型）, upkeep?（整理：长对话压缩摘要、修复卡片；默认跟随当前会话模型） }；每项为 { ref: \"\" | \"provider/modelId\", thinking?: \"off|minimal|low|medium|high|xhigh|max\" }，ref 留空或传 null 表示恢复默认跟随",
+        "对象 { assist?（轻量处理：推荐提问、首页推荐、话题自动起名、头像标志物；次数多、内容短，适合低成本高速度的模型，不用思考）, feed?（内容生成：动态、灵感、头像构思）, upkeep?（整理：长对话压缩摘要、修复卡片；压缩摘要默认 medium 思考） }；都不单独选时跟随默认任务模型；每项为 { ref: \"\" | \"provider/modelId\", thinking?: \"off|minimal|low|medium|high|xhigh|max\" }，ref 留空或传 null 表示恢复默认跟随",
     },
-    { name: "suggest", label: "推荐提问模型（旧字段）", type: "object", description: "旧字段，等同于 background.assist（辅助模型）；推荐改用 background" },
+    { name: "suggest", label: "推荐提问模型（旧字段）", type: "object", description: "旧字段，等同于 background.assist（轻量处理模型）；推荐改用 background" },
     { name: "thinkingChoice", label: "任务思考档选择", type: "enum", description: "auto（按任务选择）或 fixed（固定默认档）", options: ["auto", "fixed"] },
     { name: "compaction", label: "压缩方式", type: "enum", description: "smart（智能压缩：提前压缩长对话，先精简旧工具结果，用整理模型写摘要，闲置时自动整理）或 basic（基础压缩：上下文快满时才压缩，保留最近对话，用内置写法写摘要，不提前精简也不闲置整理）；改动对所有会话立即生效", options: ["smart", "basic"] },
     { name: "retry", label: "模型出错时", type: "object", description: "{ maxRetries: 0|3|5|10|20, maxAgentDelayMs: 10000|30000|60000|300000, extraErrors?: string[] }；等待从 2 秒起翻倍，到单次最长等待为止；额度用完、密钥失效、参数不对和内容被拒绝通常不重试；extraErrors 是额外重试的错误码或关键词，最多 20 条，每条最多 100 个字符" },
@@ -1826,14 +1825,11 @@ const MODELS_AREA: SettingsArea = {
           const nextPick = savedBackgroundModel(after, category);
           if (JSON.stringify(nextPick ?? null) === JSON.stringify(prevPick ?? null)) continue;
           const label = `${BACKGROUND_MODEL_LABELS[category]}模型`;
-          const role = BACKGROUND_MODEL_FALLBACK[category];
-          const fallbackText =
-            role === "work" ? "跟随任务执行模型" : role === "session" ? "跟随当前会话模型" : "跟随对话模型";
           const afterText = nextPick
             ? category === "assist"
               ? nextPick.ref
               : `${nextPick.ref}（${nextPick.thinking}）`
-            : fallbackText;
+            : "跟随任务执行模型";
           changed.push(label);
           details.push(`${label}：${afterText}`);
         }

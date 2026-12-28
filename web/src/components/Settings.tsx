@@ -60,7 +60,7 @@ import { proactiveSettings } from "../../../shared/proactive.ts";
 import { FEED_SEARCH_BUDGETS, feedSettings } from "../../../shared/feed.ts";
 import {
   BACKGROUND_MODEL_CATEGORIES,
-  BACKGROUND_MODEL_FALLBACK,
+  COMPACTION_THINKING,
   backgroundSettings,
   compactionModeOf,
   configuredBackgroundModels,
@@ -3506,9 +3506,9 @@ function retryWaitText(maxRetries: number, maxDelayMs: number): string {
 function backgroundCategoryLabel(category: BackgroundModelCategory): string {
   switch (category) {
     case "assist":
-      return t("辅助");
+      return t("轻量处理");
     case "feed":
-      return t("动态");
+      return t("内容生成");
     case "upkeep":
       return t("整理");
   }
@@ -3517,22 +3517,15 @@ function backgroundCategoryLabel(category: BackgroundModelCategory): string {
 function backgroundCategoryDesc(category: BackgroundModelCategory, compactionBasic = false): string {
   switch (category) {
     case "assist":
-      return t("推荐提问、首页推荐、灵感、话题自动起名、头像标志物、头像构思");
+      return t("推荐提问、首页推荐、话题自动起名、头像标志物。建议选择低成本、高速度的模型");
     case "feed":
-      return t("动态生成与挑选判断");
+      return t("动态、灵感、头像构思");
     case "upkeep":
       // 基础压缩的摘要由引擎用当前会话模型生成，整理模型只剩修复卡片一项用途
       return compactionBasic
         ? t("修复卡片；基础压缩的摘要跟随当前会话模型")
         : t("长对话压缩摘要、修复卡片");
   }
-}
-
-function backgroundCategoryFollowLabel(category: BackgroundModelCategory): string {
-  const role = BACKGROUND_MODEL_FALLBACK[category];
-  if (role === "work") return t("跟随任务执行模型");
-  if (role === "session") return t("跟随当前会话模型");
-  return t("跟随对话模型");
 }
 
 /** 模型设置的读写：名单（可用模型）、默认角色和后台功能分类模型。 */
@@ -3599,7 +3592,7 @@ function ModelsHome({ view, providerNames = {} }: { view: ModelsView; providerNa
     if (category === "assist") return "off";
     const info = byRef.get(ref);
     const entry = models.roster.find((item) => item.ref === ref);
-    const preferred = category === "feed" ? (entry?.thinking ?? models.work.thinking) : "off";
+    const preferred = category === "feed" ? (entry?.thinking ?? models.work.thinking) : COMPACTION_THINKING;
     return fitThinking(info, preferred);
   };
   const backgroundRow = (category: BackgroundModelCategory, compactionBasic = false) => {
@@ -3607,7 +3600,7 @@ function ModelsHome({ view, providerNames = {} }: { view: ModelsView; providerNa
     const currentRef = saved?.ref ?? "";
     const info = currentRef ? byRef.get(currentRef) : undefined;
     const label = backgroundCategoryLabel(category);
-    const options = [{ value: "", text: backgroundCategoryFollowLabel(category) }, ...pickOptions(currentRef)];
+    const options = [{ value: "", text: t("跟随任务执行模型") }, ...pickOptions(currentRef)];
     return (
       <div className="mline bg-model-row" key={category}>
         <span className="rmain">
@@ -3702,8 +3695,8 @@ function ModelsHome({ view, providerNames = {} }: { view: ModelsView; providerNa
           {BACKGROUND_MODEL_CATEGORIES.map((category) => backgroundRow(category, compactionBasic))}
         </div>
         <div className="note">{compactionBasic
-          ? t("未单独指定时，辅助跟随对话模型，动态跟随任务执行模型，整理跟随当前会话模型；压缩方式为基础压缩时，压缩摘要不单独使用整理模型。")
-          : t("未单独指定时，辅助跟随对话模型，动态跟随任务执行模型，整理跟随当前会话模型；所选模型不可用或整理模型窗口放不下时自动退回对应模型。")}</div>
+          ? t("未单独指定时，均跟随任务执行模型；所选模型不可用时自动退回任务执行模型。压缩方式为基础压缩时，压缩摘要使用当前会话模型。")
+          : t("未单独指定时，均跟随任务执行模型，压缩摘要默认使用中等思考强度；所选模型不可用时自动退回任务执行模型，整理模型窗口放不下时使用当前会话模型。")}</div>
         <div className="lbl">{t("压缩方式")}</div>
         <Seg
           items={[{ key: "smart", label: t("智能压缩") }, { key: "basic", label: t("基础压缩") }]}

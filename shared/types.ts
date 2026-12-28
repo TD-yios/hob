@@ -592,7 +592,7 @@ export type BackgroundModelCategory = "assist" | "feed" | "upkeep";
 /** 对话压缩方式：smart 为 Hob 自己的一套（提前触发、先瘦身、自建摘要）；basic 与引擎原生行为一致。 */
 export type CompactionMode = "smart" | "basic";
 
-/** 各后台分类单独选的模型：未设或 ref 为空则跟随默认模型（辅助跟随对话模型，动态跟随任务执行模型，整理跟随当前会话模型）。 */
+/** 各后台分类单独选的模型：未设或 ref 为空则跟随默认模型（都跟随任务执行模型）。 */
 export type BackgroundModelSettings = Partial<Record<BackgroundModelCategory, ModelPick>>;
 
 export interface ModelRetrySettings {
@@ -613,7 +613,7 @@ export interface ModelSettings {
   retry?: ModelRetrySettings;
   /** 旧版推荐提问模型字段：并入 background.assist，保留兼容旧设置文件 */
   suggest?: ModelPick;
-  /** 各后台分类单独选的模型：未设时辅助跟随对话模型，动态跟随任务执行模型，整理跟随当前会话模型 */
+  /** 各后台分类单独选的模型：未设时都跟随任务执行模型 */
   background?: BackgroundModelSettings;
   thinkingChoice?: "auto" | "fixed"; // 缺省 auto：助手按任务选择；fixed：使用模型默认档
   /** 压缩方式：缺省（旧设置文件没有这个字段）按智能压缩；每次判断要不要压缩时现读，切换对已打开的会话生效。 */

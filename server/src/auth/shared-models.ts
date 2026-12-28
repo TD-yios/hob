@@ -80,7 +80,7 @@ export class SharedModels {
     }
     const wanted = this.options.sharing.defaults(), given = (use: keyof SharedDefaults) => { const id = wanted[use]; return id && offers.has(id) ? `${SHARED_PROVIDER}/${id}` : undefined; };
     const follow = (pick: ModelPick, use: "conversation" | "work"): ModelPick => (!pick.ref || isShared(pick.ref) ? { ...pick, ref: given(use) ?? refs[0]! } : pick);
-    // 辅助、动态、整理没单独选过的，指定了就用指定的，没定就跟着对话或任务走
+    // 后台功能那三类没单独选过的，指定了就用指定的，没定就跟着任务走
     const quiet = Object.fromEntries(BACKGROUND_MODEL_CATEGORIES.flatMap((use) => { const ref = given(use), now = background?.[use]; return ref && (!now?.ref || isShared(now.ref)) ? [[use, { ...now, ref }]] : []; })) as BackgroundModelSettings;
     runtime.settings.patch(revision, { models: { ...more, conversation: follow(conversation, "conversation"), work: follow(work, "work"), background: quiet } });
   }

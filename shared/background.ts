@@ -27,17 +27,13 @@ export const BACKGROUND_MODEL_CATEGORIES = ["assist", "feed", "upkeep"] as const
 
 /** 各后台分类的中文名称（日志、报错、工具摘要和技能核对共用）。 */
 export const BACKGROUND_MODEL_LABELS: Record<BackgroundModelCategory, string> = {
-  assist: "辅助",
-  feed: "动态",
+  assist: "轻量处理",
+  feed: "内容生成",
   upkeep: "整理",
 };
 
-/** 未单独选模型时各分类默认跟随的角色：辅助跟随对话模型，动态跟随任务执行模型，整理跟随当前会话模型。 */
-export const BACKGROUND_MODEL_FALLBACK: Record<BackgroundModelCategory, "conversation" | "work" | "session"> = {
-  assist: "conversation",
-  feed: "work",
-  upkeep: "session",
-};
+/** 长对话压缩摘要的默认思考档：漏掉一件事后面就接不上，值得想一想。 */
+export const COMPACTION_THINKING = "medium";
 
 export function isBackgroundModelCategory(value: unknown): value is BackgroundModelCategory {
   return typeof value === "string" && (BACKGROUND_MODEL_CATEGORIES as readonly string[]).includes(value);

@@ -4,7 +4,6 @@ import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import {
   BACKGROUND_MODEL_CATEGORIES,
-  BACKGROUND_MODEL_FALLBACK,
   BACKGROUND_MODEL_LABELS,
 } from "../../shared/background.ts";
 import { PLUGIN_HOOK_EVENTS, PLUGIN_HOOK_FIELDS } from "../../shared/plugin-hooks.ts";
@@ -294,14 +293,6 @@ describe("自带技能 hob-guide", () => {
     expect(listedKeys.map((item) => item.key)).toEqual([...BACKGROUND_MODEL_CATEGORIES]);
     for (const item of listedKeys) {
       expect(item.label).toBe(BACKGROUND_MODEL_LABELS[item.key as keyof typeof BACKGROUND_MODEL_LABELS]);
-      const fallbackRole = BACKGROUND_MODEL_FALLBACK[item.key as keyof typeof BACKGROUND_MODEL_FALLBACK];
-      expect(item.body).toContain(
-        fallbackRole === "work"
-          ? "跟随任务执行模型"
-          : fallbackRole === "session"
-            ? "跟随当前会话模型"
-            : "对话模型",
-      );
     }
   });
 

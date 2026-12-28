@@ -1009,7 +1009,7 @@ export class JobManager {
       log: this.store.workerLog(job.id),
       cwd: place ? ownDir : job.cwd ?? homedir(),
       ...(computers ? { computers } : {}),
-      ...compactionSummaryOptions(this.runtime),
+      ...compactionSummaryOptions(this.runtime, assistant),
       agentsFiles,
       writeGuard: { home: this.runtime.home, roots: workerWriteRoots },
       model: job.model ?? this.runtime.settings.settings.models.work.ref,

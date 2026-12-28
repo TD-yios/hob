@@ -1479,7 +1479,7 @@ export class RouterManager {
       onBeforeCompact: async (payload) => {
         await this.runtime.memory.onBeforeCompact(this.memoryContext(state), payload);
       },
-      ...compactionSummaryOptions(this.runtime),
+      ...compactionSummaryOptions(this.runtime, assistant),
       cwd: sessionCwd,
       ...(computers ? { computers } : {}),
       agentsFiles,

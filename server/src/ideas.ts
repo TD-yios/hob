@@ -435,7 +435,7 @@ export class IdeasService {
     await runtime.models.get();
     const settings = runtime.settings.settings.models;
     const assistant = assistantForPlace(runtime.store, primary, undefined, runtime.models, settings);
-    const picked = backgroundModelPick("assist", settings, runtime.models, { assistant });
+    const picked = backgroundModelPick("feed", settings, runtime.models, { assistant });
     if (!picked) throw new Error("没有可用模型");
     const tools = [...runtime.feed.searchTools(), searchHistoryTool(runtime), this.tool(primary.id)];
     const dir = join(assistantDir(runtime.home, primary.id), "ideas");
@@ -449,7 +449,7 @@ export class IdeasService {
       thinking: picked.thinking,
       memory: "off",
       prune: { enabled: false },
-      ...compactionSummaryOptions(runtime),
+      ...compactionSummaryOptions(runtime, assistant),
       systemPrompt: () => [IDEAS_PROMPT, "", ...runtime.feed.profilePrompt(primary, memory)].join("\n"),
       tools: tools.map((tool) => tool.name),
       customTools: tools,

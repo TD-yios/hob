@@ -171,6 +171,8 @@ export interface OpenSessionOptions {
   onBeforeCompact?: (payload: CompactionPreHookPayload) => void | Promise<void>;
   /** 解析本次压缩使用的摘要模型（A21：「整理」upkeep 分类；返回 undefined 则用当前会话模型）。 */
   resolveSummaryModel?: (sessionModel: Model<any>) => Model<any> | undefined | Promise<Model<any> | undefined>;
+  /** 写摘要用的思考档 */
+  summaryThinking?: (model: Model<any>) => ThinkingLevel;
   /** 读取当前压缩方式（每次判断时现读）：基础压缩时回到引擎原生行为，切换对已打开的会话生效。 */
   compactionMode?: () => CompactionMode;
   /** 读取当前用户时区，用于摘要时间锚定日期（A26）。 */
@@ -1629,6 +1631,7 @@ export class PiHost {
       ...(options.isSessionClosed ? { isSessionClosed: options.isSessionClosed } : {}),
       ...(options.onBeforeCompact ? { onBeforeCompact: options.onBeforeCompact } : {}),
       ...(options.resolveSummaryModel ? { resolveSummaryModel: options.resolveSummaryModel } : {}),
+      ...(options.summaryThinking ? { summaryThinking: options.summaryThinking } : {}),
       ...(options.compactionMode ? { getCompactionMode: options.compactionMode } : {}),
       ...(options.getTimezone ? { getTimezone: options.getTimezone } : {}),
     });
