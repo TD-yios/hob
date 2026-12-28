@@ -52,8 +52,8 @@ function dayLabel(d: Date, diff: number, time: string, locale?: Locale): string 
   return `${monthDay(d, locale)} ${time}`;
 }
 
-/** 2027-01-23 → 2027年1月23日，就是这一天，不按时区换算 */
-export const fmtDay = (day: string): string => monthDay(new Date(`${day}T00:00`), undefined, true);
+/** 2027-01-23 → 2027年1月23日，就是这一天，不按时区换算；带时刻的按本地是哪一天写 */
+export const fmtDay = (day: string): string => monthDay(new Date(day.includes("T") ? day : `${day}T00:00`), undefined, true);
 
 /** 对话里用的完整时间：今天 10:05 / 昨天 17:05 / 10月30日 09:00 */
 export function fmtWhen(iso: string, now = new Date(), locale?: Locale): string {
