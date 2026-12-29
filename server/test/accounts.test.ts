@@ -133,6 +133,8 @@ describe("注册", () => {
     world = setup({ signUp: "open", mail: { verifyEmail: async (to, url) => { sent.push({ kind: "verify", to, url }); }, resetPassword: async (to, url) => { sent.push({ kind: "reset", to, url }); } } });
     expect((await world.ask("POST", "/api/auth/sign-up", { body: { email: "a@example.com", password: "member-password" } })).body).toMatchObject({ ok: true, verify: true });
     expect(await world.signIn("a@example.com", "member-password")).toMatchObject({ status: 403, body: { code: "auth.email_unverified" } });
+    // 注册完马上点登录：不再补发一封
+    expect(sent).toHaveLength(1);
     const link = new URL(sent.find((mail) => mail.kind === "verify")!.url);
     const verified = await world.ask("GET", `${link.pathname}${link.search}`);
     expect(verified.status).toBe(302);

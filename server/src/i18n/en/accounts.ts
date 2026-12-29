@@ -37,7 +37,7 @@ export const accountsEn: Record<string, TranslationEntry> = {
   "此服务器未启用密码登录，请选择其他登录方式。": "This server does not use passwords. Choose another way to sign in.",
   "邮箱或密码不正确": "Incorrect email or password.",
   "邮箱格式不正确": "Enter a valid email address.",
-  "邮箱尚未验证。验证邮件已重新发送，请点击邮件中的链接完成验证。": "Your email isn't verified yet. We sent the link again. Check your inbox.",
+  "邮箱尚未验证，请点击验证邮件中的链接完成验证。未收到时，请在两分钟后重新登录，验证邮件将再次发送。": "Your email isn't verified yet. Open the link in the email we sent. If it didn't arrive, sign in again after two minutes and we'll send another.",
   "重设 Hob 密码": "Reset your Hob password",
   "验证 Hob 邮箱": "Verify your email for Hob",
   "共用模型": "Shared models",

@@ -11,7 +11,7 @@ import { enterAfterLogin, setLocale, useApp, whoAmI } from "../store.ts";
 import { HomeScene } from "./HomeScene.tsx";
 import { ProviderIcon, providerName } from "./ProviderIcon.tsx";
 
-type View = "signIn" | "signUp" | "forgot" | "reset" | "app" | "held";
+type View = "signIn" | "signUp" | "forgot" | "reset" | "app" | "held" | "sent";
 
 export function Field({ label, error, ...input }: { label: string; error?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "id">) {
   const id = useId();
@@ -107,8 +107,7 @@ export function AccountLogin({ auth }: { auth: AuthInfo }) {
         await more?.before();
         const { verify } = await accountApi.signUp(email.trim(), password, name.trim());
         if (!verify) return signedIn();
-        go("signIn");
-        setNotice(t("验证邮件已发送至 {email}，点击邮件中的链接即可登录。", { email: email.trim() }));
+        go("sent");
       } else if (view === "forgot") {
         await accountApi.forgot(email.trim());
         go("signIn");
@@ -130,13 +129,21 @@ export function AccountLogin({ auth }: { auth: AuthInfo }) {
   if (cliCode) return <CliCodeStep code={cliCode} />;
 
   const cli = authEntry.app === "cli";
+  const link = (label: ReactNode, onClick: () => void) => <button type="button" className="login-link" onClick={onClick}>{label}</button>;
+  if (view === "sent") return (
+    <LoginFrame>
+      <h1 className="nm">{t("请查收邮件")}</h1>
+      <p className="ds">{t("验证邮件已发送至 {email}，点击邮件中的链接即可登录。", { email: email.trim() })}</p>
+      <div className="login-links">{link(t("返回登录"), () => go("signIn"))}</div>
+    </LoginFrame>
+  );
+
   const title = { signIn: t("登录 Hob"), signUp: t("注册 Hob"), forgot: t("重设密码"), reset: t("设置新密码"), app: cli ? t("登录命令行") : t("登录 Hob App") }[view];
   const action = { signIn: t("登录"), signUp: t("注册"), forgot: t("发送邮件"), reset: t("保存"), app: t("继续") }[view];
   const passwordField = (label: string, isNew: boolean) => (
     <Field label={label} type="password" autoComplete={isNew ? "new-password" : "current-password"} minLength={isNew ? 8 : undefined} placeholder={isNew ? t("至少 8 位") : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
   );
   const extra = view === "signUp" ? more?.field : null;
-  const link = (label: ReactNode, onClick: () => void) => <button type="button" className="login-link" onClick={onClick}>{label}</button>;
 
   return (
     <LoginFrame>

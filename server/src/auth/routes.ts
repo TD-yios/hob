@@ -68,7 +68,7 @@ function explain(code: string | undefined, status: number): { status: number; co
     case "INVALID_EMAIL": return { status: 400, code: "auth.invalid_email", error: t("邮箱格式不正确") };
     case "PASSWORD_TOO_SHORT": return { status: 400, code: "auth.weak_password", error: t("密码至少 8 位") };
     case "PASSWORD_TOO_LONG": return { status: 400, code: "auth.weak_password", error: t("密码最多 128 位") };
-    case "EMAIL_NOT_VERIFIED": return { status: 403, code: "auth.email_unverified", error: t("邮箱尚未验证。验证邮件已重新发送，请点击邮件中的链接完成验证。") };
+    case "EMAIL_NOT_VERIFIED": return { status: 403, code: "auth.email_unverified", error: t("邮箱尚未验证，请点击验证邮件中的链接完成验证。未收到时，请在两分钟后重新登录，验证邮件将再次发送。") };
     case "ACCOUNT_DISABLED": return { status: 403, code: "auth.disabled", error: t("账号已停用，请联系{admin}。", { admin: admin() }) };
     case "SIGN_UP_CLOSED": return { status: 403, code: "auth.sign_up_closed", error: t("未开放注册") };
     case "USER_ALREADY_EXISTS":

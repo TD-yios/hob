@@ -169,7 +169,13 @@ export class Accounts {
         sendOnSignUp: true,
         sendOnSignIn: true,
         autoSignInAfterVerification: true,
-        ...(options.mail ? { sendVerificationEmail: async ({ user, url }) => options.mail!.verifyEmail(user.email, url) } : {}),
+        ...(options.mail ? { sendVerificationEmail: async ({ user, url }) => {
+          // 没验证就登录会补发一封：刚发过的不再发，注册完顺手点了登录的人不会收到两封
+          const key = `verify-mail:${user.email}`;
+          if (await kv.increment(key, 120) > 1) return;
+          try { await options.mail!.verifyEmail(user.email, url); }
+          catch (error) { await kv.delete(key); throw error; }
+        } } : {}),
       },
       user: {
         additionalFields: {
