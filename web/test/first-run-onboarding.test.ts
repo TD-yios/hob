@@ -193,10 +193,10 @@ describe("全新安装首次配模型端到端", () => {
       await expect.poll(() => modelSwitch.getAttribute("aria-pressed")).toBe("true");
       await expect.poll(() => page.locator(".provider-model").count()).toBe(1);
 
-      // 保存后自动回到首页，卡片消失、输入框与灵感出现，此时仍未收到回复，不弹通知
+      // 保存后自动回到首页，卡片消失、输入框和三件能马上开始的事出现，此时仍未收到回复，不弹通知
       await page.getByRole("button", { name: "保存", exact: true }).click();
       await page.waitForSelector("main.home .home-ask");
-      await page.waitForSelector("main.home .home-disc");
+      await page.waitForSelector("main.home .hs-starters");
       expect(await page.locator(".home-setup").count()).toBe(0);
       expect(await page.locator(".hs-tiles").count()).toBe(0);
       expect(await page.locator(".push-prompt").count()).toBe(0);
