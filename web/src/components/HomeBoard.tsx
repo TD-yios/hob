@@ -9,6 +9,7 @@ import type { AppSummary, Approval, AssistantSummary, Job } from "../../../share
 import type { FeedPost } from "../api.ts";
 import { addModule, hiddenModules, homeFeed, idleSlotPosition, moveModule, removeModule, type HomeColumn, type HomeFeed, type HomeLayout, type HomeModuleId, type HomeResumeItem, type HomeStarter, type HomeUpcoming } from "../home.ts";
 import { Icon } from "../icons.tsx";
+import { ChannelBadge } from "../channel-icons.tsx";
 import { appUrl } from "../base-url.ts";
 import { prefersReducedMotion } from "../motion.ts";
 import { AppIcon } from "./AppIcon.tsx";
@@ -152,6 +153,8 @@ function Today({ done, upcoming, now }: { done: Job[]; upcoming: HomeUpcoming[];
   const x = (at: number) => `${(Math.min(Math.max(at, from), to) - from) / (to - from) * 100}%`;
   const date = new Date(now).toLocaleDateString(currentLocale() === "en" ? "en-US" : "zh-CN", { month: "long", day: "numeric", weekday: "short" });
 
+  const channels = useAppSelect((s) => s.channels);
+  const channelPlatform = (lineId?: string) => (lineId ? channels?.lines.find((line) => line.id === lineId)?.platform : undefined);
   const events: TimelineEvent[] = [
     ...done.map((job) => ({
       id: `job:${job.id}`,
@@ -256,13 +259,16 @@ function Today({ done, upcoming, now }: { done: Job[]; upcoming: HomeUpcoming[];
             </div>
           ) : null}
         </div>
-        {upcoming.map((item, idx) => (
-          <button key={item.routine.id} className={`hs-row${idx === 0 ? " hs-next-up" : " hs-upcoming"}`} onClick={() => openRoutine(item.routine.id)}>
-            <span className={`hs-ic${idx === 0 ? " next" : " soon"}`}><Icon name="clock" size={idx === 0 ? 15 : 14} /></span>
-            <span className="hs-main"><span className="hs-t">{item.routine.name}</span></span>
-            <span className="hs-time">{clock(new Date(item.at))}</span>
-          </button>
-        ))}
+        {upcoming.map((item, idx) => {
+          const platform = channelPlatform(item.routine.channel);
+          return (
+            <button key={item.routine.id} className={`hs-row${idx === 0 ? " hs-next-up" : " hs-upcoming"}`} onClick={() => openRoutine(item.routine.id)}>
+              <span className={`hs-ic${idx === 0 ? " next" : " soon"}`}><Icon name="clock" size={idx === 0 ? 15 : 14} /></span>
+              <span className="hs-main"><span className="hs-t">{item.routine.name}{platform ? <ChannelBadge platform={platform} /> : null}</span></span>
+              <span className="hs-time">{clock(new Date(item.at))}</span>
+            </button>
+          );
+        })}
         {done.length ? (
           <div className={`hs-done-list${upcoming.length ? " has-up" : ""}`}>
             {done.slice(0, 5).map((job) => (

@@ -8,6 +8,7 @@ import { AgentTag } from "../brand-icons.tsx";
 import { currentLocale, t } from "../../../shared/i18n.ts";
 import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeFeed } from "../home.ts";
 import { Icon } from "../icons.tsx";
+import { ChannelBadge } from "../channel-icons.tsx";
 import { Avatar } from "../sprites.tsx";
 import { draftForPrimary, ensureHomeFeed, jumpToJob, openRoutine, select, shallow, useAppSelect, type State } from "../store.ts";
 import { clock } from "../util.ts";
@@ -28,6 +29,7 @@ const pickPhoneHome = (s: State) => ({
   jobs: s.jobs,
   approvals: s.approvals,
   routines: s.routines,
+  channels: s.channels,
   apps: s.apps,
   feed: s.feed,
   query: s.query,
@@ -138,13 +140,16 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
       {data.routines.length || data.done.length ? (
         <HomeSec part="today" icon="cal" title={t("今天")}>
           <div className="hs-group hs-today-g">
-            {data.routines.slice(0, 3).map((item, idx) => (
-              <button key={item.routine.id} className={`hs-row${idx === 0 ? " hs-next-up" : " hs-upcoming"}`} onClick={() => openRoutine(item.routine.id)}>
-                <span className={`hs-ic${idx === 0 ? " next" : " soon"}`}><Icon name="clock" size={idx === 0 ? 15 : 14} /></span>
-                <span className="hs-main"><span className="hs-t">{item.routine.name}</span></span>
-                <span className="hs-time">{clock(new Date(item.at))}</span>
-              </button>
-            ))}
+            {data.routines.slice(0, 3).map((item, idx) => {
+              const platform = item.routine.channel ? s.channels?.lines.find((line) => line.id === item.routine.channel)?.platform : undefined;
+              return (
+                <button key={item.routine.id} className={`hs-row${idx === 0 ? " hs-next-up" : " hs-upcoming"}`} onClick={() => openRoutine(item.routine.id)}>
+                  <span className={`hs-ic${idx === 0 ? " next" : " soon"}`}><Icon name="clock" size={idx === 0 ? 15 : 14} /></span>
+                  <span className="hs-main"><span className="hs-t">{item.routine.name}{platform ? <ChannelBadge platform={platform} /> : null}</span></span>
+                  <span className="hs-time">{clock(new Date(item.at))}</span>
+                </button>
+              );
+            })}
             {data.done.length ? (
               <div className={`hs-done-list${data.routines.length ? " has-up" : ""}`}>
                 {data.done.slice(0, 5).map((job) => (

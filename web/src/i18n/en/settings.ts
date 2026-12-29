@@ -838,6 +838,7 @@ export const settingsEn: Record<string, TranslationEntry> = {
   "重新配对": "Pair again",
   "当前账号将无法继续使用该线路，需要使用新的配对码重新配对。": "The current account can no longer use this line. You'll need to pair again with a new code.",
   "删除「{name}」？再次使用时需要重新填写凭据并配对。": "Delete “{name}”? To use it again you'll have to re-enter the credentials and pair again.",
+  "删除「{name}」？有 {n} 个定时任务正在使用该线路，删除后将改回跟随对话发送。再次使用时需要重新填写凭据并配对。": { one: "Delete “{name}”? {n} schedule uses this line and will fall back to following its conversation. To use it again you'll have to re-enter the credentials and pair again.", other: "Delete “{name}”? {n} schedules use this line and will fall back to following their conversations. To use it again you'll have to re-enter the credentials and pair again." },
   "暂无可用的聊天平台，请先安装提供聊天平台的插件": "No chat platforms yet. Install a plugin that adds one",
   "查看插件": "Browse plugins",
   "使用手机扫码登录": "Sign in with your phone",

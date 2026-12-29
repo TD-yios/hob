@@ -595,7 +595,7 @@ export interface HobApi {
   createDraft(draftId: string, options?: { topics?: boolean }): Promise<void>;
   dismissDraft(draftId: string): Promise<void>;
   createRoutine(body: Omit<Routine, "id" | "createdAt" | "runs">): Promise<{ routine: Routine }>;
-  patchRoutine(routineId: string, patch: Partial<Routine>): Promise<void>;
+  patchRoutine(routineId: string, patch: Omit<Partial<Routine>, "channel"> & { channel?: string | null }): Promise<void>;
   deleteRoutine(routineId: string): Promise<void>;
   runRoutine(routineId: string): Promise<RoutineTick | undefined>;
   /** 入站 Webhook：列出触发器、最近的投递记录和拼地址用的根地址 */

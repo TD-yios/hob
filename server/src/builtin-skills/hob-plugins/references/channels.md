@@ -36,7 +36,7 @@
 - `capabilities`：只有 `maxText`（一条消息最多多少字）必填，其余没写就是不会，Hob 只发平台说了会的。只写 `maxText` 也能用全部卡片，用户靠回复编号来选。
 - `pairingUrl`：平台支持「点开就带着一句话找机器人」时才写，配对时会变成二维码和按钮。
 
-常用的能力：`format: "markdown"`、`maxBlocks`（一条最多几块，里面套的、列表每一项、表格每一行都算）、`images`、`imageRatio`（图片的高最多是宽的几倍还看得清，更长的卡片拆成几张图；聊天软件把长图缩得很小才写）、`mixed`（图片能和文字放在同一条里）、`caption`（单独成条的图片和文件能带说明，最多多少字）、`files`、`maxFile`（字节）、`buttons {perRow, max, confirm}`、`fields {kinds, max, dialog, options, prefill}`（输入项；`kinds` 是会哪几种：`choice` `choices` `toggle` `text` `number` `date` `time` `datetime`，`dialog` 是点了按钮再弹窗填，`options` 是所有选项加起来最多几个，`prefill` 是输入框里最多能先填好多少字，超了 Hob 换成按钮或网页）、`blocks`（自己会画哪些块：`list` `table` `code` `quote` `details` `divider` `thumb`）、`edit`、`threads`、`silent`、`commandsMenu`、`identity`（每条消息能换名字头像）。写之前先查平台的官方文档，把一条消息的长度、按钮个数、能不能改消息这些限制抄准：写多了发不出去，写少了只是样子朴素一点。
+常用的能力：`format: "markdown"`、`maxBlocks`（一条最多几块，里面套的、列表每一项、表格每一行都算）、`images`、`imageRatio`（图片的高最多是宽的几倍还看得清，更长的卡片拆成几张图；聊天软件把长图缩得很小才写）、`mixed`（图片能和文字放在同一条里）、`caption`（单独成条的图片和文件能带说明，最多多少字）、`files`、`maxFile`（字节）、`buttons {perRow, max, confirm}`、`fields {kinds, max, dialog, options, prefill}`（输入项；`kinds` 是会哪几种：`choice` `choices` `toggle` `text` `number` `date` `time` `datetime`，`dialog` 是点了按钮再弹窗填，`options` 是所有选项加起来最多几个，`prefill` 是输入框里最多能先填好多少字，超了 Hob 换成按钮或网页）、`blocks`（自己会画哪些块：`list` `table` `code` `quote` `details` `divider` `thumb`）、`edit`、`threads`、`silent`、`commandsMenu`、`identity`（每条消息能换名字头像）、`replyHours`（用户说过话以后多少小时内才发得到，大于 0 的数字；没有回话时限就不写）。写之前先查平台的官方文档，把一条消息的长度、按钮个数、能不能改消息这些限制抄准：写多了发不出去，写少了只是样子朴素一点。
 
 ### 工具
 

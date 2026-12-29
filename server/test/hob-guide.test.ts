@@ -205,6 +205,8 @@ describe("自带技能 hob-guide", () => {
       hob.runtime.plugins.credentialRolesForPlugin = () => ["list", "secret", "save"];
       hob.runtime.plugins.supportsPasskeys = () => true;
       hob.runtime.settings.setImage(hob.runtime.settings.get().revision, { source: "openai", baseUrl: "http://127.0.0.1:8080/v1", model: "gpt-image-1" });
+      // 有已配对、未停用的线路时才有 send_to_channel
+      hob.runtime.channels.store.saveLine({ id: "ln-guide", platform: "telegram", config: {}, secrets: { token: "t" }, owner: { userId: "u1", chatId: "c1" }, createdAt: "2026-12-01T00:00:00Z" });
 
       const desktopSession = new DesktopToolSession(hob.runtime, "hob");
       const realTools = new Set<string>([

@@ -18,6 +18,8 @@ import { activityParts } from "../../../shared/activity-text.ts";
 import type { PluginView, ActivityLine, Assistant, AssistantTopicSummary, EffectiveRule, Face, GroupProfile, GroupSummary, LookPatch, ModelInfo, ModelsView, Routine, Rule, ThinkingLevel, TopicConfigView } from "../../../shared/types.ts";
 import { readGroupDefaultModel } from "../../../shared/group-models.ts";
 import { Icon } from "../icons.tsx";
+import { ChannelBadge, ChannelIcon } from "../channel-icons.tsx";
+import { lineName } from "../channels-view.ts";
 import { AgentTag, BrandIcon, brandForRef } from "../brand-icons.tsx";
 import { assistantStatus, followingModel, formatNext, nextRoutine, sidebarJobs } from "../sidebar-data.ts";
 import { PanelRootDetails } from "./PanelRootDetails.tsx";
@@ -826,7 +828,7 @@ function PanelNow({ mobile, focus, deskOnly = false, topic, children }: { mobile
         <>
           <div className="caprow"><span className="cap"><AgentTag agent={job.agent} named={false} />{[job.title, topicTag(job.topicId), job.routineId ? t("定时执行") : "", t("已进行 {time}", { time: fmtElapsed(job.startedAt ?? job.createdAt) })].filter(Boolean).join(" · ")}</span><button className="more" onClick={() => openJob(job.id)}>{t("任务详情")} ›</button></div>
         </>
-      ) : <div className="sidebar-facts">{last ? <button onClick={() => void jumpToJob(last.id)}>{t("上次")} <span>{jobStatusIcon(last.status, 14)}<span>{last.title}{topicTag(last.topicId) ? ` · ${topicTag(last.topicId)}` : ""}</span></span><small>{fmtWhen(last.endedAt!)}</small></button> : null}{next ? <div>{t("下一次")} <span><span aria-hidden="true">⏱</span><span>{next.routine.name}{topicTag(next.routine.topicId) ? ` · ${topicTag(next.routine.topicId)}` : ""}</span></span><small>{formatNext(next.at, s.settings.settings.general.timezone)}</small></div> : null}</div>}
+      ) : <div className="sidebar-facts">{last ? <button onClick={() => void jumpToJob(last.id)}>{t("上次")} <span>{jobStatusIcon(last.status, 14)}<span>{last.title}{topicTag(last.topicId) ? ` · ${topicTag(last.topicId)}` : ""}</span></span><small>{fmtWhen(last.endedAt!)}</small></button> : null}{next ? (() => { const nextLine = next.routine.channel ? s.channels?.lines.find((l) => l.id === next.routine.channel) : undefined; return <div>{t("下一次")} <span><span aria-hidden="true">⏱</span><span>{next.routine.name}{topicTag(next.routine.topicId) ? ` · ${topicTag(next.routine.topicId)}` : ""}{nextLine ? <ChannelBadge platform={nextLine.platform} /> : null}</span></span><small>{formatNext(next.at, s.settings.settings.general.timezone)}</small></div>; })() : null}</div>}
 
       {Object.values(s.delegations).filter((delegation) => !delegation.fromGroupId && delegation.from === aid && (topic ? delegation.fromTopicId === topic.id : true) && (delegation.status === "running" || delegation.status === "waiting")).map((delegation) => {
         const target = s.assistants.find((assistant) => assistant.id === delegation.to);
@@ -955,7 +957,10 @@ function RoutineList({ groupId, topicId }: { groupId?: string; topicId?: string 
   const target = groupId ? s.groups.find((g) => g.id === groupId) : undefined;
   const isTopic = Boolean(target?.parentId);
   const routines = s.routines.filter((r) => groupId ? (isTopic ? r.groupId === groupId : r.groupId === groupId || s.groups.some((g) => g.id === r.groupId && g.parentId === groupId)) : r.assistantId === panelAssistant(s.panelStack, s.sel) && !r.groupId && (!topicId || r.topicId === topicId));
-  return routines.length ? <div className="group-card sidebar-card-group card-rows">{routines.map((r) => <DetailRow key={r.id} leading={<Icon name={r.active ? "clock" : "pause"} size={18} />} title={r.name} detail={routineDetail(r, s)} onClick={() => openRoutine(r.id)} />)}</div> : <EmptyState size="compact" icon="clock" title={isTopic || topicId ? t("这个话题还没有定时任务") : groupId ? t("这个群还没有定时任务") : t("这个助手还没有定时任务")} action={{ label: t("新建定时任务"), onClick: openNewRoutine }} />;
+  return routines.length ? <div className="group-card sidebar-card-group card-rows">{routines.map((r) => {
+    const line = r.channel ? s.channels?.lines.find((item) => item.id === r.channel) : undefined;
+    return <DetailRow key={r.id} leading={<Icon name={r.active ? "clock" : "pause"} size={18} />} title={<>{r.name}{line ? <ChannelBadge platform={line.platform} /> : null}</>} detail={routineDetail(r, s)} onClick={() => openRoutine(r.id)} />;
+  })}</div> : <EmptyState size="compact" icon="clock" title={isTopic || topicId ? t("这个话题还没有定时任务") : groupId ? t("这个群还没有定时任务") : t("这个助手还没有定时任务")} action={{ label: t("新建定时任务"), onClick: openNewRoutine }} />;
 }
 
 function AssistantRules({ aid, group = false }: { aid: string; group?: boolean }) {
@@ -1303,6 +1308,7 @@ function NewRoutine({ groupId, topicId }: { groupId?: string; topicId?: string }
   const [name, setName] = useState("");
   const [instruction, setInstruction] = useState("");
   const [schedule, setSchedule] = useState("0 9 * * *");
+  const [channel, setChannel] = useState<string | null>(null);
   const [active, setActive] = useState(true);
   const [busy, setBusy] = useState(false);
   const ready = name.trim() !== "" && instruction.trim() !== "" && !busy;
@@ -1315,6 +1321,7 @@ function NewRoutine({ groupId, topicId }: { groupId?: string; topicId?: string }
       name: name.trim(),
       instruction: instruction.trim(),
       schedules: [schedule],
+      ...(channel ? { channel } : {}),
       active,
     });
     setBusy(false);
@@ -1344,6 +1351,7 @@ function NewRoutine({ groupId, topicId }: { groupId?: string; topicId?: string }
       </div>
 
       {group ? <RoutineTarget group={group} destination={destination} onDestination={setDestination} /> : null}
+      <RoutineChannel value={channel ?? undefined} onChange={setChannel} />
       <div className="ctl">
         <span className="sp" />
         <button className="hob-btn" onClick={backPanel}>
@@ -1360,6 +1368,39 @@ function NewRoutine({ groupId, topicId }: { groupId?: string; topicId?: string }
 function RoutineTarget({ group, destination, onDestination }: { group: GroupSummary; destination: string; onDestination: (id: string) => void }) {
   const s = useApp();
   return <><div className="lbl">{t("发到")}</div><div className="group-card sidebar-card-group"><Select aria-label={t("发到")} value={destination} onChange={onDestination} options={[{ value: group.id, label: t("综合") }, ...s.groups.filter((topic) => topic.parentId === group.id && !topic.closedAt).map((topic) => ({ value: topic.id, label: t("话题「{name}」", { name: topic.name }) }))]} /></div></>;
+}
+
+function RoutineChannel({ value, onChange }: { value?: string; onChange: (channel: string | null) => void }) {
+  const s = useApp();
+  const platforms = s.channels?.platforms ?? [];
+  const lines = s.channels?.lines ?? [];
+  const usable = lines.filter((line) => !line.disabled && Boolean(line.owner));
+  if (!usable.length && !value) return null;
+  const options: { value: string; label: string; icon?: ReactNode; disabled?: boolean }[] = [
+    { value: "", label: t("跟随对话") },
+    ...usable.map((line) => ({
+      value: line.id,
+      label: lineName(line, platforms),
+      icon: <ChannelIcon platform={line.platform} size={14} plain />,
+    })),
+  ];
+  if (value && !usable.some((line) => line.id === value)) {
+    const stale = lines.find((line) => line.id === value);
+    options.push({
+      value,
+      label: stale ? `${lineName(stale, platforms)}（${stale.disabled ? t("已停用") : t("待配对")}）` : t("已删除的线路"),
+      ...(stale ? { icon: <ChannelIcon platform={stale.platform} size={14} plain /> } : {}),
+      disabled: true,
+    });
+  }
+  return (
+    <>
+      <div className="lbl">{t("发送至")}</div>
+      <div className="group-card sidebar-card-group">
+        <Select aria-label={t("发送至")} value={value ?? ""} onChange={(next) => onChange(next || null)} options={options} />
+      </div>
+    </>
+  );
 }
 
 function RoutineEditor({ id }: { id: string }) {
@@ -1439,6 +1480,7 @@ function RoutineEditor({ id }: { id: string }) {
       ) : null}
 
       {group ? <RoutineTarget group={group} destination={r.groupId ?? group.id} onDestination={(groupId) => void saveRoutine(r.id, { groupId })} /> : null}
+      <RoutineChannel value={r.channel} onChange={(channel) => void saveRoutine(r.id, { channel })} />
       {r.check ? (
         <>
           <div className="lbl">{t("检查")}</div>

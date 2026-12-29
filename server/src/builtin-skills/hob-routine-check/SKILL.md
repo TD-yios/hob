@@ -3,7 +3,7 @@ name: hob-routine-check
 description: 给定时任务写检查脚本（create_routine、update_routine 的 check）之前读：输出怎么处理、怎么记住上次看到哪里、脚本里怎么调你的工具、存之前怎么验。
 metadata:
   title: 写检查脚本
-  checked: 2026-12-27 15:20
+  checked: 2026-12-29 11:30
   sources: server/src/router-tools.ts server/src/routines.ts server/src/script-tools.ts
 ---
 
@@ -39,7 +39,11 @@ metadata:
 node --input-type=module -e 'console.log(await tools.find_knowledge({ days: 1 }))'
 ```
 
-脚本里只提供可脚本化工具（联网、知识库、生图与插件工具），不含 Webhook 管理这类仅限对话的工具，也不含任何云桌面工具（如 `browser`、`desktop_screen`、`desktop_app` 和窗口工具）；不确定有哪些，用 `tools.$list()` 看。
+脚本里提供可脚本化工具（联网、知识库、生图、`send_to_channel` 与插件工具），不含 Webhook 管理这类仅限对话的工具，也不含任何云桌面工具（如 `browser`、`desktop_screen`、`desktop_app` 和窗口工具）；不确定有哪些，用 `tools.$list()` 看。
+
+- `tools.send_to_channel({ text?, files?, channel? })` 可直接发消息和文件到用户的聊天软件（有已配对且启用的线路时可用；`files` 里的相对路径以脚本当前目录为准）。
+- `create_routine` / `update_routine` 存之前的试跑里，它会照样校验参数和文件，但不会真的发出、也不会往对话加条目，直接返回「试跑：没有真的发出」，试跑结果里会写明脚本调用了几次。
+- 脚本自己调了 `send_to_channel` 且没有标准输出时，算没有新情况，不叫醒助手。检查失败后 30 秒自动重跑时，前一次已发出的相同消息不会重复发。
 
 ## 存之前先跑一遍
 

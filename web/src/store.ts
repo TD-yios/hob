@@ -4330,10 +4330,19 @@ export async function sedimentJob(id: string) {
 
 /* ---------------- 定时任务 ---------------- */
 
-export async function saveRoutine(id: string, patch: Partial<Routine>) {
+export async function saveRoutine(id: string, patch: Omit<Partial<Routine>, "channel"> & { channel?: string | null }) {
   const before = state.routines.find((r) => r.id === id);
   if (!before) return;
-  set((s) => ({ routines: s.routines.map((r) => r.id === id ? { ...r, ...patch } : r) }));
+  set((s) => ({
+    routines: s.routines.map((r) => {
+      if (r.id !== id) return r;
+      const { channel, ...rest } = patch;
+      const next: Routine = { ...r, ...rest };
+      if (channel === null) delete next.channel;
+      else if (channel !== undefined) next.channel = channel;
+      return next;
+    }),
+  }));
   try {
     await api.patchRoutine(id, patch);
   } catch (e) {
