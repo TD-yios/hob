@@ -161,7 +161,7 @@ export class ChannelOutbox {
       let allDone = true;
       for (const id of postIds) {
         const post = store.post(id);
-        if (!post) continue;
+        if (!post) return { state: "failed", reason: "这条内容没有能发到聊天软件的部分" };
         const why = post.failed ?? post.todo?.error;
         if (why) return { state: "failed", reason: why };
         if (post.todo) allDone = false;

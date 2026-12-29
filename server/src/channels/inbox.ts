@@ -126,16 +126,10 @@ export class ChannelInbox {
   private target(line: ChannelLine, event: Message, home: boolean): { node: OwnerNode; borrowed?: true } | undefined {
     const { store, runtime } = this.channels;
     const replied = event.replyTo ? store.postByMessage(line.id, event.replyTo) : undefined;
-    if (replied) {
-      const node = parseNodeKey(replied.node);
-      if (node && nodeState(runtime, node)) {
-        if (this.channels.lineOf(node)?.id === line.id) return { node };
-        if (replied.borrowed) return { node, borrowed: true };
-      }
-    }
-    const threadKey = home && event.chat.threadId ? store.nodeOfThread(line.id, event.chat.threadId) : undefined;
-    if (threadKey) {
-      const node = parseNodeKey(threadKey);
+    const lender = replied?.borrowed ? parseNodeKey(replied.node) : undefined;
+    if (lender && nodeState(runtime, lender) && this.channels.lineOf(lender)?.id !== line.id) return { node: lender, borrowed: true };
+    for (const key of [home && event.chat.threadId && store.nodeOfThread(line.id, event.chat.threadId), replied?.node]) {
+      const node = key ? parseNodeKey(key) : undefined;
       if (node && nodeState(runtime, node) && this.channels.lineOf(node)?.id === line.id) return { node };
     }
     const current = this.channels.currentNode(line);

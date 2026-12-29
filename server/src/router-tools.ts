@@ -1388,9 +1388,7 @@ export function buildRouterTools(
         return ok("已发送。");
       },
     },
-    ...(buildSendToChannelTool(runtime, assistantId, place, cwd, { boundComputer, currentGroup, desktop })
-      ? [buildSendToChannelTool(runtime, assistantId, place, cwd, { boundComputer, currentGroup, desktop })!]
-      : []),
+    ...[buildSendToChannelTool(runtime, assistantId, place, cwd, { boundComputer, currentGroup, desktop })].filter((tool) => tool !== undefined),
     {
       name: "set_avatar",
       label: "更换头像",

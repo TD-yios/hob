@@ -985,7 +985,7 @@ export class GroupManager {
     // 后台回流轮次在当前话题仍有其他在跑/排队/等待中的任务时，不推中间进度播报
     if (!candidate.bypassBusy && this.runtime.router.hasPendingWork(candidate.assistantId, { groupId: gid })) return;
     const dest = wave.destination;
-    const destLine = dest && dest.to !== "web" ? dest.to : undefined;
+    const destLine = dest?.auto || dest?.borrowed ? dest.to : undefined;
     const group = this.store.group(gid);
     const channelTakesPush = destLine && group ? this.runtime.channels.takesPushForLine(destLine, groupNodeOf(group)) : false;
     if (channelTakesPush) return;

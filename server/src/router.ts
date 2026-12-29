@@ -3571,8 +3571,9 @@ export class RouterManager {
           !outcome.delegation &&
           (Boolean(error) || (!outcome.silent && !outcome.dispatched && Boolean(outcome.text) && !suppressedByPendingWork));
       if (shouldPush) {
+        // 发到平时那条线路的由 suppressTarget 判断；这里只管定时任务指定的和借用的线路
         const dest = state.turnDestination;
-        const destLine = dest && dest.to !== "web" ? dest.to : undefined;
+        const destLine = dest?.auto || dest?.borrowed ? dest.to : undefined;
         const channelTakesPush = destLine
           ? this.runtime.channels.takesPushForLine(destLine, nodeOf(state.assistantId, state.place, this.store))
           : false;
