@@ -10,6 +10,7 @@ import { isRoutineDueNote } from "../../../shared/routine-note.ts";
 import { Markdown } from "./Markdown.tsx";
 import { splitTables } from "../markdown.ts";
 import { AppCard } from "./Apps.tsx";
+import { canPeek } from "./FilePeek.tsx";
 import { FileAttachment, MediaCard } from "./MediaCard.tsx";
 import { ImageGenCard } from "./ImageGen.tsx";
 import { Brief } from "./Brief.tsx";
@@ -1722,7 +1723,7 @@ function estimateItemHeight(item: Item): number {
   if (item.kind === "draft") return 180;
   if (item.kind === "card") return 160;
   if (item.kind === "image") return 280;
-  if (item.kind === "file") return 76;
+  if (item.kind === "file") return canPeek(item.path ?? "") ? 260 : 76;
   if (item.kind === "topic") return 92;
   if (item.kind === "user" || item.kind === "assistant") {
     const lines = Math.min(20, Math.max(1, Math.ceil(item.text.length / 36)));

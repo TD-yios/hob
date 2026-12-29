@@ -6,6 +6,7 @@ import { fileIcon } from "../file-icons.ts";
 import { Icon } from "../icons.tsx";
 import { fileUrl, openFilePreview, photoUrl } from "../store.ts";
 import { samplePeaks } from "../waveform.ts";
+import { canPeek, FilePeek } from "./FilePeek.tsx";
 
 let playing: HTMLAudioElement | null = null;
 
@@ -77,8 +78,11 @@ export const MediaCard = memo(function MediaCard({ path, name, fallback, itemId 
 });
 
 function FileCard({ name, path, meta, fresh, itemId }: { name: string; path: string; meta?: string; fresh?: boolean; itemId?: string }) {
+  const peek = canPeek(path);
+  const label = meta || /\.([a-z0-9]{1,8})$/i.exec(path)?.[1]?.toUpperCase();
   return (
-    <button className={`att filecard${fresh ? " enter" : ""}`} data-item-id={itemId} onClick={e => openFilePreview(path, name, { origin: e.currentTarget })}>
+    <button className={`att filecard${peek ? " peek" : ""}${fresh ? " enter" : ""}`} data-item-id={itemId} onClick={e => openFilePreview(path, name, { origin: e.currentTarget })}>
+      {peek ? <FilePeek path={path} /> : null}
       <span className="ico">
         <Icon name={fileIcon(path)} size={18} />
       </span>
@@ -86,7 +90,7 @@ function FileCard({ name, path, meta, fresh, itemId }: { name: string; path: str
         <span className="n" style={{ display: "block" }}>
           {name}
         </span>
-        {meta ? <span className="m">{meta}</span> : null}
+        {label ? <span className="m">{label}</span> : null}
       </span>
     </button>
   );

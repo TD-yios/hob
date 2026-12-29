@@ -3837,8 +3837,9 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       const thumb = await thumbnail(options.home, info);
       if (thumb) return c.body(new Uint8Array(thumb.data), 200, { ...nosniff, "content-type": thumb.mime, "cache-control": "private, max-age=604800" });
     }
-    // 文本只拉 1 MB：预览面板对超大文件只显示前 1 MB，剩下的走下载
-    const { size, body } = streamChecked(info.path, info.text && c.req.query("truncate") === "1" ? MAX_TEXT_BYTES : undefined);
+    // 文本只拉开头：truncate=1 是预览面板要的前 1 MB，其余数字是字节数（对话里的预览小窗只要几 KB）
+    const cut = Math.floor(Number(c.req.query("truncate")));
+    const { size, body } = streamChecked(info.path, info.text && cut > 0 ? (cut === 1 ? MAX_TEXT_BYTES : Math.min(cut, MAX_TEXT_BYTES)) : undefined);
     return c.body(body, 200, { ...headers, "content-length": String(size) });
   });
 

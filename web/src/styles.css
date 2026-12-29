@@ -2727,6 +2727,21 @@ svg.i {
   max-width: 100%;
   margin-top: var(--sp-2);
 }
+/* 能预览的文件：上面一块小窗露出开头，下面还是图标和名字 */
+.filecard.peek.peek.peek { flex-wrap: wrap; row-gap: 0; width: 360px; max-width: 100%; padding: var(--sp-3); }
+.mmsgs .filecard.peek.peek.peek { max-width: 88%; }
+.filecard.peek > .ico { margin: var(--sp-4) 0 var(--sp-3) var(--sp-3); }
+.filecard.peek > span:last-child { flex: 1 1 0; min-width: 0; padding: var(--sp-2) var(--sp-3) 0 0; }
+.fpeek { flex: 0 0 100%; display: block; position: relative; max-height: 176px; min-height: 64px; overflow: hidden; border-radius: 12px; background: var(--bg); color: var(--text); text-align: left; }
+.fpeek.tall { height: 176px; }
+.fpeek iframe { position: absolute; inset: 0; width: 250%; height: 250%; border: 0; background: #fff; transform: scale(.4); transform-origin: 0 0; pointer-events: none; }
+/* 浏览器自带的 PDF 查看器四周有深色边和滚动条，放大一圈裁掉 */
+.fpeek.pdf iframe { inset: -4px auto auto -5px; width: calc(100% + 26px); height: calc(100% + 8px); transform: none; }
+.fpeek-doc { display: block; zoom: .62; padding: var(--sp-8) var(--sp-8) 0; }
+.fpeek.csv .fpeek-doc { padding: 0; }
+.fpeek .markdown-body h1 { font-size: 1.5em; }
+.fpeek.csv .fp-table { width: 100%; }
+.fpeek-code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-md); line-height: 1.6; }
 .filecard.bad .ico { color: var(--danger); }
 .filecard.bad .m { color: var(--danger-text); }
 /*

@@ -6303,7 +6303,7 @@ export function tick() {
   set({ tick: state.tick + 1 });
 }
 
-export function fileUrl(path: string, opts?: { inline?: boolean; truncate?: boolean; thumb?: boolean }): string {
+export function fileUrl(path: string, opts?: { inline?: boolean; truncate?: boolean | number; thumb?: boolean }): string {
   return api.fileUrl(path, opts);
 }
 

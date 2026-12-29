@@ -26,7 +26,7 @@ async function appWithCookie(runtime: HobRuntime, home: string) {
 }
 
 describe("GET /api/files 发大文件", () => {
-  it("边读边发，不整个读进内存；长度照实说，truncate=1 只给前 1 MB，空文件也行", async () => {
+  it("边读边发，不整个读进内存；长度照实说，truncate=1 只给前 1 MB、更大的数是字节数，空文件也行", async () => {
     const hob = makeHob();
     try {
       const { app, cookie } = await appWithCookie(hob.runtime, hob.home);
@@ -44,6 +44,7 @@ describe("GET /api/files 发大文件", () => {
       await reader.cancel();
       writeFileSync(join(work, "记录.txt"), "a".repeat(3 * 1024 * 1024));
       expect((await (await get("记录.txt", "&truncate=1")).arrayBuffer()).byteLength).toBe(1024 * 1024);
+      expect((await (await get("记录.txt", "&truncate=4096")).arrayBuffer()).byteLength).toBe(4096);
       expect((await (await get("记录.txt")).arrayBuffer()).byteLength).toBe(3 * 1024 * 1024);
       writeFileSync(join(work, "空.txt"), "");
       expect(await (await get("空.txt")).text()).toBe("");

@@ -676,7 +676,7 @@ export interface HobApi {
   markGroupRead(groupId: string): Promise<void>;
   stopGroup(groupId: string): Promise<void>;
   /** thumb：对话里显示的缩略图（长边 720），点开预览才拉原图 */
-  fileUrl(path: string, opts?: { inline?: boolean; truncate?: boolean; thumb?: boolean }): string;
+  fileUrl(path: string, opts?: { inline?: boolean; truncate?: boolean | number; thumb?: boolean }): string;
   fileMeta(path: string): Promise<FileMeta>;
   jobFiles(jobId: string, path?: string): Promise<JobFilesView>;
   push(): Promise<PushView>;
@@ -1240,7 +1240,7 @@ export const realApi: HobApi = {
   markGroupRead: (groupId) => req<void>(`api/groups/${encodeURIComponent(groupId)}/read`, { method: "POST" }),
   stopGroup: (groupId) => req<void>(`api/groups/${encodeURIComponent(groupId)}/stop`, { method: "POST" }),
   fileUrl: (path, opts) =>
-    appUrl(`api/files?path=${encodeURIComponent(path)}${opts?.inline ? "&inline=1" : ""}${opts?.truncate ? "&truncate=1" : ""}${opts?.thumb ? "&thumb=1" : ""}`),
+    appUrl(`api/files?path=${encodeURIComponent(path)}${opts?.inline ? "&inline=1" : ""}${opts?.truncate ? `&truncate=${Number(opts.truncate)}` : ""}${opts?.thumb ? "&thumb=1" : ""}`),
   fileMeta: (path) => req<FileMeta>(`api/files/meta?path=${encodeURIComponent(path)}`),
   jobFiles: (jobId, path) => req<JobFilesView>(`api/jobs/${encodeURIComponent(jobId)}/files${path ? `?path=${encodeURIComponent(path)}` : ""}`),
   push: () => req<PushView>("api/push"),
