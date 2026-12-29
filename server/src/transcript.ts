@@ -501,7 +501,10 @@ export interface TurnDeriveOptions extends DeriveOptions {
   running?: boolean;
   runningStartedAt?: string;
   runningLastStepAt?: string;
-  runningThinking?: string;
+  /** 模型正在想的这一段，和它从什么时候开始；写完落盘以后就没有了 */
+  runningThinking?: { text: string; at: string };
+  /** 正在跑的工具到现在为止的输出（步骤 id → 文字） */
+  runningOutput?: ReadonlyMap<string, string>;
   /** 这段会话当前用掉的上下文窗口比例（0–100 整数）；拿不到时不常 */
   contextPercent?: number;
   /** 会话现在的模型（"provider/id"）：正在跑的一轮还没有助手消息时用它 */
@@ -728,14 +731,17 @@ export function deriveTurnTranscript(entries: readonly any[], options: TurnDeriv
         steps[i] = rest;
       }
     }
-  } else if (options.runningThinking?.trim()) {
-    const safeThinking = redactWebhookSecrets(options.runningThinking.trim());
-    const lastStep = steps.at(-1);
-    if (!(lastStep?.kind === "thinking" && lastStep.text === safeThinking)) {
+  } else {
+    for (const [index, step] of steps.entries()) {
+      const output = step.running ? options.runningOutput?.get(step.id) : undefined;
+      if (output) steps[index] = { ...withOutput(step, output, { limit: options.limit ?? STEP_OUTPUT_LIMIT }), running: true };
+    }
+    const thinking = options.runningThinking, safeThinking = redactWebhookSecrets(thinking?.text.trim() ?? "");
+    if (thinking && safeThinking) {
       steps.push({
-        id: "live-thinking",
+        id: `k${Date.parse(thinking.at)}-0`, // 和落盘以后同一个编号，展开着的不会收回去
         kind: "thinking",
-        at: options.runningLastStepAt ?? new Date().toISOString(),
+        at: thinking.at,
         text: safeThinking,
       });
     }

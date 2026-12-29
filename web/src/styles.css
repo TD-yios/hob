@@ -4515,7 +4515,8 @@ button.pickrow:not(:disabled):active {
   background: var(--line);
   border-radius: var(--r-sm);
 }
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 /* 左边列表的滚动条平时藏起来，鼠标移上去才出现 */
@@ -14592,7 +14593,7 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .run-sum-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); min-width: 0; }
 .run-sum-what { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-base); line-height: 20px; }
 .run-sum-what > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.run-sum-obj { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
+.run-sum-obj { flex-shrink: 9999; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
 .run-sum-obj.mono { font: var(--fs-sm) var(--mono, ui-monospace, monospace); }
 .run-sum-time { flex: none; font-size: var(--fs-base); line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); }
 .run-sum-note { margin-top: 6px; font-size: var(--fs-md); line-height: 1.6; color: var(--text2); overflow-wrap: anywhere; }

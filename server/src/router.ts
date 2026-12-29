@@ -336,8 +336,11 @@ interface RouterState {
   turnLastStepAt?: string;
   /** 这一轮模型已经回过消息：之后再来的触发消息（中途插话、排在后面的事件）开始新的一轮 */
   turnAnswered?: boolean;
-  /** 这次思考到目前为止的原文：只用来取最后一段给状态行 */
+  /** 模型正在想的这一段原文和这次回复开始的时间：给「查看过程」。回复写完就清掉，工具跑的时候没有正在想的东西 */
   thinkingText?: string;
+  thinkingAt?: string;
+  /** 正在跑的工具到现在为止的输出（调用 id → 文字） */
+  toolOutput?: Map<string, string>;
   /** 正在流式的助手消息：条目 id 和 GET /items 推导出来的一致。item 是已经在对话里露过面的那一条，带着写到现在的正文；pending 是还没露面时攒着的开头 */
   streaming?: { itemId: string; item?: Extract<Item, { kind: "assistant" }>; pending?: string; redactor: ReturnType<typeof createStreamRedactor> };
   /** 正文写到一半，模型好一阵没有动静时提一句 */
@@ -1922,8 +1925,18 @@ export class RouterManager {
     }
     // 一段运行停了先收起状态行；后面可能还有重试、接着做，这一轮到 agent_settled 才算完
     if (event.type === "agent_end" || (event.type === "message_end" && event.message.role === "assistant" && ["error", "aborted"].includes(event.message.stopReason))) this.setActivity(state, null, true);
-    if (event.type === "agent_settled") this.setActivity(state, null);
-    if (event.type === "message_end" && event.message.role === "assistant") state.turnAnswered = true;
+    if (event.type === "agent_settled") {
+      this.setActivity(state, null);
+      state.toolOutput = undefined;
+    }
+    if (event.type === "message_start" && event.message.role === "assistant") {
+      state.thinkingText = "";
+      state.thinkingAt = new Date(event.message.timestamp || Date.now()).toISOString();
+    }
+    if (event.type === "message_end" && event.message.role === "assistant") {
+      state.turnAnswered = true;
+      state.thinkingText = "";
+    }
     // 模型回过以后再来一条触发消息（中途插的话、排在后面的事件）：新的一轮从这条消息算起，和执行过程面板切分一轮的边界一致。
     // 还没回过的，是这一轮自己的触发消息：开始时间留在收到它、开始准备的时候
     if (event.type === "message_start" && (event.message.role === "user" || (event.message.role === "custom" && event.message.customType === EVENT_TYPE))) {
@@ -2017,7 +2030,19 @@ export class RouterManager {
       if (subject) (state.callSubjects ??= new Map()).set(event.toolCallId, subject);
       return;
     }
+    if (event.type === "tool_execution_update") {
+      const text = messageText(event.partialResult?.content ?? []);
+      if (text) (state.toolOutput ??= new Map()).set(event.toolCallId, text);
+      // 状态行没变也照发：开着的过程面板靠它更新输出，一秒最多一次
+      if (text && state.activity && Date.now() - (state.activityLast ?? 0) >= 1000) {
+        state.turnLastStepAt = new Date().toISOString();
+        this.setActivity(state, { state: state.activity.state, label: state.activity.label });
+        state.activityLast = Date.now();
+      }
+      return;
+    }
     if (event.type === "tool_execution_end") {
+      state.toolOutput?.delete(event.toolCallId);
       const blockedByCard = Boolean(state.cardBlockedTools?.delete(event.toolCallId));
       // 有副作用的调用：失败了先记着，后面同一个对象成功了就划掉；被等用户卡片拦下的调用不算工具执行失败
       const subject = state.callSubjects?.get(event.toolCallId);
@@ -2279,7 +2304,7 @@ export class RouterManager {
       state.activity?.label === enriched.label &&
       state.activity?.step === enriched.step &&
       state.activity?.startedAt === enriched.startedAt &&
-      (enriched.state !== "thinking" || state.activity?.lastStepAt === enriched.lastStepAt)
+      state.activity?.lastStepAt === enriched.lastStepAt
     ) return;
     state.activity = enriched;
     if (state.place.groupId) this.bus.emit({ type: "group-activity", groupId: state.place.groupId, speaker: state.assistantId, activity: enriched });
@@ -4317,7 +4342,8 @@ export class RouterManager {
       running,
       runningStartedAt: state?.turnStartedAt,
       runningLastStepAt: state?.turnLastStepAt,
-      runningThinking: running ? state?.thinkingText : undefined,
+      runningThinking: state?.thinkingText && state.thinkingAt ? { text: state.thinkingText, at: state.thinkingAt } : undefined,
+      runningOutput: state?.toolOutput,
       cwd,
       ...(contextPercent !== undefined ? { contextPercent } : {}),
       ...(state ? { runningModel: this.currentModelRef(state) } : {}),

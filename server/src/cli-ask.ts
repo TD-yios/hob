@@ -314,6 +314,7 @@ export async function runAsk(options: RunAskOptions): Promise<number> {
     let sentItemAt = "";
     let turnStarted = false;
     let sawTurnActivity = false;
+    let lastLabel = "";
     const replyTracker = createReplyStreamTracker();
     let printedHeader = false;
     const jobs: string[] = [];
@@ -396,7 +397,8 @@ export async function runAsk(options: RunAskOptions): Promise<number> {
       if (event.type === "router-activity" && event.assistantId === assistant.id && !event.topicId) {
         if (event.activity) {
           sawTurnActivity = true;
-          if (!options.raw && !options.json) {
+          if (!options.raw && !options.json && event.activity.label !== lastLabel) {
+            lastLabel = event.activity.label;
             options.stderr(`${s.dim(`[${assistant.name}] ${event.activity.label}`)}\n`);
           }
         }
