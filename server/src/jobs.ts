@@ -69,6 +69,7 @@ import { disposePasskeySessionByKey, disposePasskeySessionsForJob, passkeysAvail
 import { stopLoginCaptureForApproval } from "./login-capture.ts";
 import { cancelLoginFlowForApproval, cancelLoginFlowsForJob, watchLoginDesktopControl } from "./login-flow.ts";
 import { scriptToolList } from "./script-tools.ts";
+import { buildSendToChannelTool } from "./router-tools.ts";
 import { proxyEnvironment } from "./network-proxy.ts";
 import { searchTools } from "./search.ts";
 import { pauseToolTimeoutForUser } from "./tool-timeout.ts";
@@ -992,7 +993,13 @@ export class JobManager {
           const livePlugins = pluginToolsForAssistant(this.runtime.plugins, job.assistantId, reserved, elicitation);
           for (const tool of livePlugins) reserved.add(tool.name);
           const commandTools = pluginCommandToolsForAssistant(this.runtime.plugins, job.assistantId, reserved);
-          return guardProactiveTools(this.runtime, job.assistantId, placeOf(job), job.id, this.runtime.plugins.hooks.guardTools(jobScope(job), scriptToolList(customTools, !!(await boundKnowledge(this.runtime, job.assistantId)).length, livePlugins, commandTools), elicitation));
+          const sendTool = sediment ? undefined : buildSendToChannelTool(this.runtime, job.assistantId, placeOf(job), place ? ownDir : job.cwd ?? homedir(), {
+            ...(place ? { boundComputer: place } : {}),
+            ...(group ? { currentGroup: group } : {}),
+            ...(desktop ? { desktop } : {}),
+          });
+          const scriptCandidates = sendTool ? [...customTools, sendTool] : customTools;
+          return guardProactiveTools(this.runtime, job.assistantId, placeOf(job), job.id, this.runtime.plugins.hooks.guardTools(jobScope(job), scriptToolList(scriptCandidates, !!(await boundKnowledge(this.runtime, job.assistantId)).length, livePlugins, commandTools), elicitation));
         },
         onCall: (tool) => {
           const current = this.store.job(job.id);

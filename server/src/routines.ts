@@ -1,4 +1,4 @@
-import { buildRouterTools } from "./router-tools.ts";
+import { buildRouterTools, buildSendToChannelTool } from "./router-tools.ts";
 import { boundKnowledge } from "./knowledge-tools.ts";
 import { scriptToolList } from "./script-tools.ts";
 import { pluginCommandToolsForAssistant, pluginToolsForAssistant } from "./plugin-host.ts";
@@ -59,6 +59,8 @@ interface CheckResult {
   /** 原因是写给用户的话，可以直接放进对话 */
   plain?: true;
   tools?: string[];
+  /** 试跑时脚本调用 send_to_channel 的次数（没有真的发出） */
+  trialSends?: number;
   /** 所在的电脑离线，没有检查成：不算脚本出了问题 */
   away?: true;
 }
@@ -514,7 +516,11 @@ export class RoutineScheduler {
   }
 
   /** 跑一次检查脚本：退出码 0 且没输出算没变化。 */
-  private async runScript(routine: Routine, { script, computer }: RoutineCheck): Promise<CheckResult> {
+  private async runScript(
+    routine: Routine,
+    { script, computer }: RoutineCheck,
+    options: { trial?: boolean; dedup?: { sent: Map<string, number>; skip?: Map<string, number> } } = {},
+  ): Promise<CheckResult> {
     const { computers, scriptTools } = this.runtime;
     const on = computer ? computers.usable(routine.assistantId).find((item) => item.id === computer) : undefined;
     if (computer && !on) return { outcome: "failed", reason: t("电脑 {id} 已移除，或不再允许这个助手使用。", { id: computer }), plain: true };
@@ -523,9 +529,17 @@ export class RoutineScheduler {
     await scriptTools.start();
     const dir = this.dir(routine);
     const calls: string[] = [];
+    let trialSends = 0;
+    const group = routine.groupId ? this.runtime.store.group(routine.groupId) : undefined;
     const credential = scriptTools.issue({
       tools: async () => {
-        const builtin = buildRouterTools(this.runtime, routine.assistantId, placeOf(routine), dir);
+        const builtin = buildRouterTools(this.runtime, routine.assistantId, placeOf(routine), dir).filter((tool) => tool.name !== "send_to_channel");
+        const sendTool = buildSendToChannelTool(this.runtime, routine.assistantId, placeOf(routine), dir, {
+          ...(group ? { currentGroup: group } : {}),
+          ...(options.trial ? { trial: true, onTrialSend: () => { trialSends += 1; } } : {}),
+          ...(options.dedup ? { dedup: options.dedup } : {}),
+        });
+        if (sendTool) builtin.push(sendTool);
         const reserved = new Set(builtin.map((tool) => tool.name));
         const plugins = pluginToolsForAssistant(this.runtime.plugins, routine.assistantId, reserved);
         for (const tool of plugins) reserved.add(tool.name);
@@ -569,7 +583,7 @@ export class RoutineScheduler {
         if (timeoutTimer) clearTimeout(timeoutTimer);
         if (killTimer) clearTimeout(killTimer);
         credential.revoke();
-        resolve(result);
+        resolve(trialSends ? { ...result, trialSends } : result);
       };
 
       const terminateGroup = (fallbackReason: string) => {
@@ -653,17 +667,18 @@ export class RoutineScheduler {
 
   /** 建好或改了检查脚本后试跑一次：第一次跑本该只记下现状；不计入检查次数。 */
   trial(routine: Routine): Promise<CheckResult> {
-    return this.runScript(routine, routine.check!);
+    return this.runScript(routine, routine.check!, { trial: true });
   }
 
   private async check(routine: Routine, retry: boolean): Promise<CheckResult> {
-    let result = await this.runScript(routine, routine.check!);
+    const sent = new Map<string, number>();
+    let result = await this.runScript(routine, routine.check!, { dedup: { sent } });
     // 网络断一下、插件正在重启这类过一会儿自己会好：到点检查第一次没成先再跑一次，还不成才算失败、告诉用户
     if (retry && result.outcome === "failed" && !result.away && !result.plain && !routine.checks?.failing) {
       await new Promise((resolve) => setTimeout(resolve, this.checkRetryMs).unref());
       const again = this.runtime.store.routine(routine.id);
       if (!again?.active || !again.check) return result;
-      result = await this.runScript(again, again.check);
+      result = await this.runScript(again, again.check, { dedup: { sent, skip: new Map(sent) } });
     }
     const current = this.runtime.store.routine(routine.id);
     if (!current) return result;

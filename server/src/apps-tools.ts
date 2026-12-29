@@ -433,5 +433,5 @@ export async function appScriptTools(runtime: HobRuntime, app: AppRecord): Promi
       return ok("已收到");
     },
   }) as unknown as ScriptTool;
-  return [...runtime.plugins.hooks.guardTools({ assistantId: app.assistantId, place: app.place }, scriptToolList(builtin, knowledge, plugins, commands)), relay("$notify", false), relay("$handoff", true)];
+  return [...runtime.plugins.hooks.guardTools({ assistantId: app.assistantId, place: app.place }, scriptToolList(builtin, knowledge, plugins, commands, { allowChannel: false })), relay("$notify", false), relay("$handoff", true)];
 }
