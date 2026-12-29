@@ -166,7 +166,7 @@ export async function openGateway(options: GatewayOptions): Promise<Gateway> {
   sharePluginClients(home);
   const kv = await openKv();
   const smtpUrl = process.env.HOB_SMTP_URL?.trim();
-  const mailer = smtpUrl ? smtpMailer(smtpUrl, process.env.HOB_MAIL_FROM?.trim() || `Hob <no-reply@${publicUrl.hostname}>`) : undefined;
+  const mailer = smtpUrl ? smtpMailer(smtpUrl, process.env.HOB_MAIL_FROM?.trim() || `Hob <no-reply@${publicUrl.hostname}>`, join(webDir, "icons", "icon-192.png")) : undefined;
   const accounts = await Accounts.open({
     file: join(systemDir(home), "accounts.db"),
     pool: await remotePool(),
