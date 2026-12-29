@@ -1079,7 +1079,7 @@ describe("Router", () => {
       await hob.runtime.router.waitIdle("hob");
       off();
       const items = hob.runtime.router.items("hob").items;
-      expect(items.some((item) => item.kind === "note" && item.text.includes("未能回复"))).toBe(true);
+      expect(items.some((item) => item.kind === "note" && item.text === "模型暂不可用，请稍后再试。")).toBe(true);
       expect(items.some((item) => item.kind === "assistant" && item.text.includes("ECONNRESET"))).toBe(false);
       expect(mergeItems([], events).some((item) => item.kind === "assistant" && item.text.includes("ECONNRESET"))).toBe(false);
     } finally { hob.close(); }
@@ -1093,7 +1093,7 @@ describe("Router", () => {
       await hob.runtime.router.waitIdle("hob");
       const items = hob.runtime.router.items("hob").items;
       expect(items.some((item) => item.kind === "assistant" && item.text === "我先查一下订阅列表")).toBe(true);
-      expect(items.some((item) => item.kind === "note" && item.text.includes("未能回复"))).toBe(true);
+      expect(items.some((item) => item.kind === "note" && item.text === "模型暂不可用，请稍后再试。")).toBe(true);
     } finally { hob.close(); }
   });
 
