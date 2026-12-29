@@ -449,7 +449,7 @@ describe("对话卡片出处", () => {
     vi.unstubAllGlobals();
   });
 
-  it("群管理提示是按钮，旧提示和普通提示仍是文字", () => {
+  it("群管理提示点了去那个群，旧提示和普通提示不跳转，只限制长度", () => {
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
     try {
       const at = "2026-01-01T00:00:00Z";
@@ -458,8 +458,8 @@ describe("对话卡片出处", () => {
       const ordinary: Item = { kind: "note", id: "n3", at, icon: "rule", text: "已修改规则" };
       const html = renderToStaticMarkup(<ItemList items={[linked, legacy, ordinary]} />);
       expect(html).toMatch(/<button class="sys-group"[^>]*>[\s\S]*?已修改群<\/button>/);
-      expect(html).not.toMatch(/<button[^>]*>[^<]*旧提示/);
-      expect(html).not.toMatch(/<button[^>]*>[^<]*已修改规则/);
+      expect(html).toMatch(/<button[^>]*class="sys-text two"[^>]*>旧提示/);
+      expect(html).toMatch(/<button[^>]*class="sys-text"[^>]*>已修改规则/);
       expect(html).toContain("旧提示");
       expect(html).toContain("已修改规则");
     } finally { vi.unstubAllGlobals(); }

@@ -94,6 +94,12 @@ const NOTE_ICON: Record<NoteIcon, IconName> = {
   webhook: "key",
 };
 
+/** 提示行的正文只占一行，可能是出错原因的占两行；长的省略，点一下看全文，再点收回。 */
+function NoteText({ text, lines }: { text: string; lines: 1 | 2 }) {
+  const [open, setOpen] = useState(false);
+  return <button type="button" className={`sys-text${open ? " open" : lines === 2 ? " two" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)}>{text}</button>;
+}
+
 function NoteWithDetail({ icon, text, detail, fresh, itemId, onOpenTarget }: { icon: NoteIcon; text: string; detail: string; fresh: boolean; itemId?: string; onOpenTarget?: () => void }) {
   const long = detail.split("\n").length > 2 || detail.length > 180;
   const [open, setOpen] = useState(false);
@@ -1461,7 +1467,7 @@ const ItemView = memo(function ItemView({
       <div className={`sys${fresh ? " enter-fade" : ""}`} id={item.handbackId ? `handback-${item.handbackId}` : undefined} data-item-id={item.id}>
         {openTarget ? <button className="sys-group" onClick={openTarget}>{item.icon !== "split" ? <Icon name={NOTE_ICON[item.icon]} size={14} /> : null}{item.text}</button> : openSetup ? <button type="button" className="sys-group sys-setup" onClick={() => openAddProvider()}><Icon name={NOTE_ICON[item.icon]} size={14} /><span>{item.text === ownKeyNote ? ownKeyNote : t("尚未配置模型。请在「设置 → 服务商」中添加服务商，再到「设置 → 模型」选择模型")}</span></button> : <>
           {item.icon !== "split" ? <Icon name={NOTE_ICON[item.icon]} size={14} /> : null}
-          {item.handbackId ? <button onClick={() => void jumpToHandback("hob", item.handbackId!, true)}>{item.text}</button> : item.icon === "skill" && item.path ? <button onClick={() => openFilePreview(item.path!)}>{item.text}</button> : item.icon === "memory" ? <span className="sys-memory" title={item.text}>{item.text.replace(/[:：,，;；、]+\s*$/u, "")}</span> : item.text}
+          {item.handbackId ? <button onClick={() => void jumpToHandback("hob", item.handbackId!, true)}>{item.text}</button> : item.icon === "skill" && item.path ? <button onClick={() => openFilePreview(item.path!)}>{item.text}</button> : <NoteText text={item.icon === "memory" ? item.text.replace(/[:：,，;；、]+\s*$/u, "") : item.text} lines={item.icon === "info" ? 2 : 1} />}
         </>}
       </div>
     );

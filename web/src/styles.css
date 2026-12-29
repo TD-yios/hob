@@ -2301,12 +2301,9 @@ svg.i {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.sys-memory {
-  max-width: min(360px, calc(100vw - 80px));
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+.sys-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; min-width: 0; max-width: min(420px, calc(100vw - 80px)); overflow: hidden; color: inherit; font-size: inherit; line-height: 1.55; text-align: left; word-break: break-all; }
+.sys-text.two { -webkit-line-clamp: 2; word-break: normal; overflow-wrap: anywhere; }
+.sys-text.open { display: block; word-break: normal; overflow-wrap: anywhere; }
 .b,
 .u {
   font-size: var(--fs-lg);
