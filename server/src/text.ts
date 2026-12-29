@@ -396,6 +396,8 @@ export function modelCallFailureText(raw: string | undefined, modelName?: string
       ? t("{model} 登录凭据已过期且尝试刷新失败，请先在本机 pi 重新登录，再到「设置 → 服务商 → 从本机导入」重新导入。", { model: name })
       : t("登录凭据已过期且尝试刷新失败，请先在本机 pi 重新登录，再到「设置 → 服务商 → 从本机导入」重新导入。");
   }
+  // 过一会儿自己会好的（断流、超时、限流、上游出错），原因用户帮不上忙；Key 不对、请求有误这些才写出来
+  if (raw && !/^4(?!08|29)/.test(extractHttpStatus(raw) ?? "") && isRetryableAssistantError({ stopReason: "error", errorMessage: raw } as AssistantMessage)) return modelUnavailable();
   const error = briefModelError(raw);
   const detail = name
     ? t("{model} 调用失败（{error}）", { model: name, error })
