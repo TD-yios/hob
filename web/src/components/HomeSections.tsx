@@ -405,8 +405,10 @@ export const HomeSections = memo(function HomeSections({ size = 42, markSel = fa
                 <Face owner={owner(r.assistantId)} size={size} />
                 <div className="main">
                   <div className="l1">
-                    <span className="nm">{r.name}</span>
-                    {isFollowUpRoutine(r) ? <span className="tag">{t("跟进")}</span> : null}
+                    <span className="nm-wrap">
+                      <span className="nm">{r.name}</span>
+                      {isFollowUpRoutine(r) ? <span className="tag">{t("跟进")}</span> : null}
+                    </span>
                     <span className="tm">{cronText(r.schedules[0] ?? "")}</span>
                   </div>
                   <div className="pv">

@@ -1565,7 +1565,15 @@ svg.i {
 .home-row .tm {
   font-size: var(--fs-sm);
   color: var(--text3);
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-row .l1 > .tm {
+  max-width: 50%;
 }
 .home-row .l2 {
   display: flex;
@@ -1591,7 +1599,7 @@ svg.i {
 /* 任务行：右边一列是时间和状态，各自和左边标题、摘要的基线对齐；第二行只放一行摘要 */
 .home-row.job {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
   align-items: baseline;
   column-gap: var(--sp-5);
   row-gap: var(--sp-1);
@@ -1620,6 +1628,10 @@ svg.i {
   display: block;
   position: relative;
   padding-left: var(--sp-8);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .home-row.job .jt-st .i {
   /* 用 margin 居中，不用 transform：转圈动画会覆盖 transform，图标就掉下去了 */
@@ -9535,7 +9547,9 @@ button.screen,
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
 }
 .topic-pin {
   display: inline-flex;
@@ -14959,9 +14973,15 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   gap: var(--sp-2);
   min-width: 0;
   flex: 1;
+  overflow: hidden;
 }
 .home-row .nm-wrap > .nm {
   flex: 0 1 auto;
+}
+.home-row .nm-wrap > .tag {
+  flex: none;
+  margin: 0;
+  white-space: nowrap;
 }
 .ch-list-badge {
   flex: none;
