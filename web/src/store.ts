@@ -317,7 +317,6 @@ export interface State {
   approvals: Record<string, Approval>;
   drafts: Record<string, Draft>;
   ideas: Idea[]; // 灵感：首页放几条，全部在「发现」页；新的在前
-  ideaFocusId: string | null; // 从首页点进「发现」时要定位的那一条
   cards: Record<string, CardRecord>;
   settings: SettingsFile;
   settingsError: string | null;
@@ -570,8 +569,7 @@ function initial(): State {
     approvals: {},
     drafts: {},
     ideas: [],
-    ideaFocusId: null,
-    cards: {},
+      cards: {},
     settings: { revision: 0, settings: EMPTY_SETTINGS },
     settingsError: null,
     locale: initialLocale,
@@ -4892,16 +4890,12 @@ export function newAssistant() {
   focusComposer();
 }
 
-/** 上手建议：进主助手的对话，草稿为空时填好，不自动发送、不覆盖已有草稿。 */
-export function draftForPrimary(prompt: string) {
+/** 首次上手的例子：点一下就发给主助手，打开对话看它做；输入框里写了一半的不动。 */
+export function startWithPrimary(prompt: string) {
   const primary = state.assistants.find((a) => a.primary);
   if (!primary) return;
-  const existing = composerDraft(state, primary.id).text.trim();
-  void select(primary.id).then(() => {
-    if (existing) setNotice(t("输入框已有内容，未覆盖草稿"));
-    else setText(prompt);
-    focusComposer();
-  });
+  void select(primary.id);
+  void send(prompt);
 }
 
 /** 从设置页直达主助手一对一主对话，预填引导语并聚焦输入框（不自动发送）。 */
@@ -5525,7 +5519,6 @@ const CLEAR_FEED_STATE = {
   feedWatchOpen: false,
   feedFromTab: false,
   feedFocusId: null,
-  ideaFocusId: null,
 } as const;
 
 let appsLoaded = false;
@@ -6173,16 +6166,6 @@ export function openFeed(focusId?: string) {
 
 export function clearFeedFocus() {
   if (state.feedFocusId !== null) set({ feedFocusId: null });
-}
-
-/** 打开「发现」看灵感。传 focusId 时滚到对应那一条。 */
-export function openIdeas(focusId?: string) {
-  openFeed();
-  set({ ideaFocusId: focusId ?? null });
-}
-
-export function clearIdeaFocus() {
-  if (state.ideaFocusId !== null) set({ ideaFocusId: null });
 }
 
 /** 灵感的主按钮：服务端已经把那句话发出去了，这里只打开那个助手的对话。失败时这一条留着。 */

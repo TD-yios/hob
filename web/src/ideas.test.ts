@@ -77,11 +77,4 @@ describe("灵感", () => {
     expect(store.getState().ideas.map((idea) => idea.id)).toEqual(["i-1", "i-2"]);
     expect(store.getState().notice).toContain("服务暂时不可用");
   });
-
-  it("从首页点进来带着要定位的那一条；离开后清掉", () => {
-    store.openIdeas("i-2");
-    expect(store.getState()).toMatchObject({ page: "feed", ideaFocusId: "i-2" });
-    store.goHome();
-    expect(store.getState()).toMatchObject({ page: "main", ideaFocusId: null });
-  });
 });

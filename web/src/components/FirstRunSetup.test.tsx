@@ -189,7 +189,7 @@ describe("首次使用引导卡片", () => {
     expect(readyPhone).not.toContain("home-setup");
     expect(readyPhone).toContain("ph-say");
     expect(readyPhone).toContain("hs-starters");
-    expect(readyPhone).toContain("可以这样开始");
+    expect(readyPhone).toContain("选一件，现在就开始");
     expect(readyPhone).not.toContain("hs-tiles");
     expect(readyPhone).not.toContain("今天暂无待办事项");
     expect(readyPhone).not.toContain("现在没有要你处理的事");

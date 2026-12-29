@@ -104,10 +104,9 @@ interface Said {
 /** 随包带的例子：还没有真的灵感时先摆着，彼此跨得开。 */
 function starters(): Pick<Idea, "id" | "text" | "action" | "say">[] {
   return [
-    { id: "starter-puzzle", text: t("来玩海龟汤吧，我出题，你只能问是或不是。"), action: t("开始"), say: t("我们玩海龟汤，你出题") },
+    { id: "starter-contract", text: t("看不懂的合同或说明书发我，我用大白话讲给你听。"), action: t("试试"), say: t("我发一份文件给你，你用大白话讲给我听") },
     { id: "starter-dinner", text: t("拍一张冰箱里的东西，我说说今晚能做什么。"), action: t("好"), say: t("我拍冰箱里的东西给你，你帮我想今晚吃什么") },
     { id: "starter-decide", text: t("有件事一直拿不定主意？我问你几个问题，帮你理一理。"), action: t("来吧"), say: t("我有件事拿不定主意，你来问我几个问题，帮我理一理") },
-    { id: "starter-contract", text: t("看不懂的合同或说明书发我，我用大白话讲给你听。"), action: t("试试"), say: t("我发一份文件给你，你用大白话讲给我听") },
     { id: "starter-letter", text: t("给家里人写封信吧。你说几件事，我来起草。"), action: t("写一封"), say: t("我想给家里人写封信，你先问我几件事，再起草") },
     { id: "starter-learn", text: t("想学点新的？选一样，每天陪你练十分钟。"), action: t("选一样"), say: t("我想学点新的，你给我几个选择，选好以后每天陪我练十分钟") },
   ];

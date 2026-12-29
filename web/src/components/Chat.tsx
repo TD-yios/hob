@@ -536,7 +536,7 @@ const ChatHead = memo(function ChatHead({
 
 /** 交给主助手的几类事，点一下填进输入框（不直接发送）。首页什么都没有时也用这几条。 */
 export function examples(): string[] {
-  return homeStarters().slice(0, 3).map((starter) => starter.prompt);
+  return homeStarters().map((starter) => starter.prompt);
 }
 
 /**

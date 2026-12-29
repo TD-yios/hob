@@ -63,7 +63,7 @@ async function fixture(scene: string, keep = false, extra = "") {
   await page.waitForFunction(() => Boolean((window as unknown as { __homeFeed?: Probe }).__homeFeed));
   // 首页头部总在；等待 HomeBoard 下一帧挂载完成再探针（含首次上手和闲时继续上次）；只有动态时下面没有模块，等「发现」那一块
   await page.waitForFunction(
-    () => Boolean(document.querySelector(".home-head")) && Boolean(document.querySelector(".hboard, .home-disc")),
+    () => Boolean(document.querySelector(".home-head")) && Boolean(document.querySelector(".hboard, .home-disc, .hs-starter")),
   );
 }
 
@@ -135,26 +135,17 @@ describe("电脑首页的模块", () => {
     expect(geo.scrollWidth).toBeGreaterThan(geo.width);
   }, BROWSER_TEST_TIMEOUT);
 
-  it("完全无历史时展示具体可点击的上手建议，不重复通用胶囊、不覆盖已有草稿、不自动发送", async () => {
+  it("还没说过话时只摆三件事，点一下就发给主助手，写了一半的草稿不动", async () => {
     await fixture("home-empty");
     expect(await probe((p) => p.columns())).toEqual({ main: [], side: [] });
-    expect(await page.locator(".hs-tiles").count()).toBe(0);
-    expect(await page.locator("main.home").innerText()).not.toContain("今天暂无待办事项");
-    expect(await page.locator(".hs-starter").count()).toBe(4);
-
-    // 点第一条上手建议：只预填到输入框，不自动发送、不跳走
-    const firstPrompt = (await page.locator(".hs-starter .hs-starter-p").first().innerText()).trim();
-    expect(firstPrompt.length).toBeGreaterThan(0);
-    await page.locator(".hs-starter").first().click();
-    expect(await probe((p) => p.draft())).toBe(firstPrompt);
-    expect(await probe((p) => p.sel())).toBeNull();
-    expect(await page.evaluate((body) => (window as unknown as { __homeFeed: Probe }).__homeFeed.sentTo("hob", body), firstPrompt)).toBe(false);
-
-    // 输入框已有草稿时再点另一条：绝不覆盖原草稿，给出轻提示
+    expect(await page.locator(".home-disc, .hs-tiles").count()).toBe(0);
+    expect(await page.locator(".hs-starter").count()).toBe(3);
     await page.locator(".home-ask textarea").fill("我自己的草稿");
-    await page.locator(".hs-starter").nth(1).click();
+    const prompt = (await page.locator(".hs-starter .hs-starter-p").first().innerText()).trim();
+    await page.locator(".hs-starter").first().click();
+    await expect.poll(() => page.evaluate((body) => (window as unknown as { __homeFeed: Probe }).__homeFeed.sentTo("hob", body), prompt)).toBe(true);
+    expect(await probe((p) => p.sel())).toBe("hob");
     expect(await probe((p) => p.draft())).toBe("我自己的草稿");
-    expect(await probe((p) => p.notice())).toBe("输入框已有内容，未覆盖草稿");
   }, BROWSER_TEST_TIMEOUT);
 
   it("纯闲时有历史：展示继续上次与动态预览、过滤隐藏助手和不感兴趣项、不改未读数，点击跳动态定位", async () => {

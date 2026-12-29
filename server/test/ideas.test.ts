@@ -145,17 +145,17 @@ describe("点和去掉", () => {
 });
 
 describe("随包带的例子", () => {
-  it("还没有真的灵感时给六条；去掉的不再出现；放进一条以后整组撤下", () => withHob(async (hob) => {
+  it("还没有真的灵感时给五条；去掉的不再出现；放进一条以后整组撤下", () => withHob(async (hob) => {
     const { ideas } = hob.runtime;
     const starters = ideas.items();
-    expect(starters.map((item) => item.action)).toEqual(["开始", "好", "来吧", "试试", "写一封", "选一样"]);
+    expect(starters.map((item) => item.action)).toEqual(["试试", "好", "来吧", "写一封", "选一样"]);
     expect(starters.every((item) => item.id.startsWith("starter-") && item.assistantId === "hob")).toBe(true);
     expect(ideas.dismiss(starters[0]!.id)).toBe(true);
     expect(ideas.items(after(30 * DAY)).map((item) => item.id)).toEqual(starters.slice(1).map((item) => item.id));
-    hob.faux.setResponses([text("好，我出题。")]);
+    hob.faux.setResponses([text("好，拍给我看看。")]);
     await ideas.accept(starters[1]!.id);
     await waitFor(() => !hob.runtime.router.working());
-    expect(ideas.items()).toHaveLength(4);
+    expect(ideas.items()).toHaveLength(3);
     await ideas.add(idea("木工"), "hob");
     expect(ideas.items().map((item) => item.say)).toEqual(["我们试试木工"]);
     ideas.dismiss(ideas.items()[0]!.id);
@@ -168,7 +168,7 @@ describe("随包带的例子", () => {
     ideas.start();
     await say(hob, "阳台想种点香草");
     ideas.start();
-    expect(ideas.items()).toHaveLength(6);
+    expect(ideas.items()).toHaveLength(5);
 
     state.save({ startersAt: undefined, nextRunAt: undefined }); // 从没有灵感的旧版升上来
     ideas.start();

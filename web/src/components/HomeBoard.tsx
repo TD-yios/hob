@@ -7,21 +7,21 @@ import { AgentTag } from "../brand-icons.tsx";
 import { currentLocale, t, tIn } from "../../../shared/i18n.ts";
 import type { AppSummary, Approval, AssistantSummary, Job } from "../../../shared/types.ts";
 import type { FeedPost } from "../api.ts";
-import { addModule, hiddenModules, homeFeed, idleSlotPosition, moveModule, removeModule, type HomeColumn, type HomeFeed, type HomeLayout, type HomeModuleId, type HomeResumeItem, type HomeStarter, type HomeUpcoming } from "../home.ts";
+import { addModule, hiddenModules, homeFeed, idleSlotPosition, moveModule, removeModule, type HomeColumn, type HomeFeed, type HomeLayout, type HomeModuleId, type HomeResumeItem, type HomeUpcoming } from "../home.ts";
 import { Icon } from "../icons.tsx";
 import { ChannelBadge } from "../channel-icons.tsx";
 import { appUrl } from "../base-url.ts";
 import { prefersReducedMotion } from "../motion.ts";
 import { AppIcon } from "./AppIcon.tsx";
 import { Avatar } from "../sprites.tsx";
-import { chatFeed, clearFeedFocus, clearIdeaFocus, closeFeedWatch, goHome, jumpToItem, jumpToJob, loadFeed, loadFeedWatch, loadHomeLayout, openApp, openApps, openFeedWatch, openRoutine, reactFeed, saveHomeLayout, seenFeed, select, shallow, starFeed, useApp, useAppSelect, type State } from "../store.ts";
+import { chatFeed, clearFeedFocus, closeFeedWatch, goHome, jumpToItem, jumpToJob, loadFeed, loadFeedWatch, loadHomeLayout, openApp, openApps, openFeedWatch, openRoutine, reactFeed, saveHomeLayout, seenFeed, select, shallow, starFeed, useApp, useAppSelect, type State } from "../store.ts";
 import { clock, fmtWhen } from "../util.ts";
 import { CardMore, onCard } from "./CardMore.tsx";
 import { Disclosure } from "./Disclosure.tsx";
 import { EmptyState } from "./EmptyState.tsx";
 import { ErrorState } from "./ErrorState.tsx";
 import { FeedWatchList } from "./FeedWatchList.tsx";
-import { HomeSec, LiveRow, ResumeSection, StarterSection, AskCard } from "./HomeBits.tsx";
+import { HomeSec, LiveRow, ResumeSection, AskCard } from "./HomeBits.tsx";
 import { IdeaCards } from "./Ideas.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { FileAttachment } from "./MediaCard.tsx";
@@ -412,7 +412,7 @@ export function FeedRow({ post, page, active = true }: { post: FeedPost; page?: 
 }
 
 /** 整页卡片流里定位到一张：滚到中间、描一下边。动态和灵感共用；focusId 为空（或页面不可见、还没加载好时传空）就什么都不做。 */
-export function useCardFocus(page: RefObject<HTMLElement | null>, key: "feedId" | "ideaId", focusId: string | null, count: number, clear: () => void): string | null {
+export function useCardFocus(page: RefObject<HTMLElement | null>, key: "feedId", focusId: string | null, count: number, clear: () => void): string | null {
   const [focusedId, setFocusedId] = useState<string | null>(null);
   useEffect(() => {
     if (!focusId) return;
@@ -448,7 +448,6 @@ export function FeedPage({ full = false, standalone = false, active = true }: { 
   }
   const fresh = s.feed.filter((post) => freshIds.current.has(post.id)).length;
   const focusedId = useCardFocus(pageRef, "feedId", active && s.feedLoaded !== false ? s.feedFocusId : null, s.feed.length, clearFeedFocus);
-  const focusedIdea = useCardFocus(pageRef, "ideaId", active ? s.ideaFocusId : null, s.ideas.length, clearIdeaFocus);
   const watchItems = (s.feedWatch?.groups ?? []).flatMap((group) => group.items);
   const watchTotal = watchItems.length;
   return (
@@ -465,7 +464,7 @@ export function FeedPage({ full = false, standalone = false, active = true }: { 
         <header className="feed-head">
           <h1>{t("发现")}</h1>
         </header>
-        <IdeaCards ideas={s.ideas} assistants={s.assistants} focusId={active ? s.ideaFocusId : null} focused={focusedIdea} />
+        <IdeaCards ideas={s.ideas} assistants={s.assistants} />
         <HomeSec icon="news" title={t("动态")} count={fresh} aside={watchTotal > 0 ? (
           <button type="button" className="hs-link feed-watch-entry" onClick={openFeedWatch}>
             {t("正在关注 · {n} 项", { n: watchTotal })}
@@ -708,7 +707,7 @@ const pickBoardSource = (s: State): BoardSource => ({
 
 /**
  * 输入框下面的两栏。平时只摆有内容的模块，一栏都空了另一栏就居中独占；
- * 闲时（无待处理、无进行中）把「继续上次」或首次上手建议落在用户保留的首个 asks/live 槽位，尊重排序与隐藏；
+ * 闲时（无待处理、无进行中）把「继续上次」落在用户保留的首个 asks/live 槽位，尊重排序与隐藏；
  * 编辑时每个模块都摆出来，可以拖、可以收起，底下列着收起的模块，点一下加回来。
  */
 export function HomeBoard({
@@ -716,8 +715,6 @@ export function HomeBoard({
   feed,
   assistants: assistantsProp,
   resume,
-  starters,
-  onPickStarter,
   now: nowProp,
   layout: layoutProp,
   onChangeLayout,
@@ -727,8 +724,6 @@ export function HomeBoard({
   feed?: HomeFeed;
   assistants?: AssistantSummary[];
   resume?: HomeResumeItem[];
-  starters?: HomeStarter[];
-  onPickStarter?: (starter: HomeStarter) => void;
   now?: number;
   layout?: HomeLayout;
   onChangeLayout?: (next: (current: HomeLayout) => HomeLayout) => void;
@@ -762,7 +757,6 @@ export function HomeBoard({
   };
   const idleSlot = !editing && !has.asks && !has.live ? idleSlotPosition(layout) : null;
   const hasResume = Boolean(resume?.length);
-  const hasStarters = !hasResume && Boolean(starters?.length && onPickStarter);
   const body = (id: HomeModuleId): ReactNode => {
     if (!has[id]) return <HomeSec title={NAMES[id]()}><div className="hs-group hm-empty"><p className="hm-note">{NOTES[id]()}</p></div></HomeSec>;
     switch (id) {
@@ -785,15 +779,14 @@ export function HomeBoard({
     }
     change((current) => moveModule(current, dragging, column, before));
   };
-  type Slot = { kind: "module"; id: HomeModuleId } | { kind: "idle"; idleKind: "resume" | "starters" };
+  type Slot = { kind: "module"; id: HomeModuleId } | { kind: "idle" };
   const columns = (["main", "side"] as const).map((column) => {
     if (editing) return { column, slots: layout[column].map((id): Slot => ({ kind: "module", id })) };
     const slots: Slot[] = [];
     for (const id of layout[column]) {
       if (has[id]) slots.push({ kind: "module", id });
       else if (idleSlot?.column === column && idleSlot.anchor === id) {
-        if (hasResume) slots.push({ kind: "idle", idleKind: "resume" });
-        if (hasStarters) slots.push({ kind: "idle", idleKind: "starters" });
+        if (hasResume) slots.push({ kind: "idle" });
       }
     }
     return { column, slots };
@@ -807,12 +800,9 @@ export function HomeBoard({
         <div key={column} className={`hcol hcol-${column}`}>
           {slots.map((slot) => {
             if (slot.kind === "idle") {
-              const content = slot.idleKind === "resume"
-                ? <ResumeSection items={resume!} assistants={assistants} now={now} />
-                  : <StarterSection starters={starters!} onPick={onPickStarter!} />;
               return (
-                <div key={`idle-${slot.idleKind}`} className="hm-slot hm-idle-slot" data-home-idle={slot.idleKind}>
-                  {content}
+                <div key="idle-resume" className="hm-slot hm-idle-slot" data-home-idle="resume">
+                  <ResumeSection items={resume!} assistants={assistants} now={now} />
                 </div>
               );
             }

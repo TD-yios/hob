@@ -101,13 +101,13 @@ describe("手机底部标签栏", () => {
     }
   }, TIMEOUT);
 
-  it("等你处理排在「发现」前面；「发现」最多三行，点了灵感进「发现」页定位到那一条", async () => {
+  it("等你处理排在「发现」前面；「发现」最多三张，点了灵感就开始，打开那个助手的对话", async () => {
     await openHome();
     await page.waitForSelector("main.ph .home-disc [data-feed-preview]");
     expect(await page.locator("main.ph > section").evaluateAll((els) => els.slice(0, 3).map((el) => (el as HTMLElement).dataset.part))).toEqual(["asks", "ideas", "live"]);
     expect(await page.locator("main.ph .disc-row").count()).toBe(3);
     await page.locator("main.ph [data-idea]").nth(1).click();
-    await page.waitForSelector('.mfeed [data-idea-id="idea-hike"]');
+    await page.waitForSelector(".mpane.chat .mmsgs");
   }, TIMEOUT);
 
   it("等你处理的卡能直接答，答完这张就不在首页了", async () => {
@@ -172,27 +172,14 @@ describe("手机底部标签栏", () => {
     expect(await page.locator(".jd").count()).toBe(0);
   }, TIMEOUT);
 
-  it("完全无历史时手机首页展示上手建议，点选只预填不发送且不覆盖已有草稿", async () => {
+  it("还没说过话时手机首页只摆三件事，点一下就进对话并发出", async () => {
     await openHome("home-empty");
     await page.waitForSelector("main.ph .hs-starter");
-    expect(await page.locator("main.ph .hs-starter").count()).toBe(4);
-    expect(await page.locator("main.ph .hs-tiles").count()).toBe(0);
-    expect(await page.locator("main.ph").innerText()).not.toContain("今天暂无待办事项");
-
+    expect(await page.locator("main.ph .hs-starter").count()).toBe(3);
+    expect(await page.locator("main.ph :is(.hs-tiles, .home-disc)").count()).toBe(0);
     const prompt = (await page.locator("main.ph .hs-starter .hs-starter-p").first().innerText()).trim();
     await page.locator("main.ph .hs-starter").first().click();
-    await page.waitForSelector(".mpane.chat .mcomp textarea");
-    await expect.poll(() => page.locator(".mpane.chat .mcomp textarea").inputValue()).toBe(prompt);
-    // 未自动发送
-    expect(await page.locator(".mpane.chat .hov.right").count()).toBe(0);
-
-    // 改写草稿后回到首页点另一条，绝不覆盖草稿
-    await page.locator(".mpane.chat .mcomp textarea").fill("保留我的手机草稿");
-    await page.locator(".chead.mobile .chead-btn.left").click();
-    await openTab("首页");
-    await page.waitForSelector("main.ph .hs-starter");
-    await page.locator("main.ph .hs-starter").nth(1).click();
-    await page.waitForSelector(".mpane.chat .mcomp textarea");
-    await expect.poll(() => page.locator(".mpane.chat .mcomp textarea").inputValue()).toBe("保留我的手机草稿");
+    await page.waitForSelector(".mpane.chat .hov.right");
+    expect(await page.locator(".mpane.chat .hov.right").first().innerText()).toContain(prompt);
   }, TIMEOUT);
 });

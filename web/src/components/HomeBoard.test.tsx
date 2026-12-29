@@ -5,11 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantSummary, Idea } from "../../../shared/types.ts";
 import type { FeedPost } from "../api.ts";
 
-const actions = vi.hoisted(() => ({ chatFeed: vi.fn(), reactFeed: vi.fn(), seenFeed: vi.fn(), starFeed: vi.fn(), clearIdeaFocus: vi.fn(), openIdeas: vi.fn(), chatIdea: vi.fn(), dismissIdea: vi.fn(), startIdea: vi.fn(), openFeedWatch: vi.fn(), unwatchFeed: vi.fn(), openFeed: vi.fn(), clearFeedFocus: vi.fn(), jumpToItem: vi.fn(), photoUrl: (path: string) => path, fileUrl: (path: string) => path, openApps: vi.fn(), openApp: vi.fn(), getKnowledgeEntry: vi.fn(), openEmbeddedImage: vi.fn(), openFilePreview: vi.fn(), setNotice: vi.fn() }));
+const actions = vi.hoisted(() => ({ chatFeed: vi.fn(), reactFeed: vi.fn(), seenFeed: vi.fn(), starFeed: vi.fn(), chatIdea: vi.fn(), dismissIdea: vi.fn(), startIdea: vi.fn(), openFeedWatch: vi.fn(), unwatchFeed: vi.fn(), openFeed: vi.fn(), clearFeedFocus: vi.fn(), jumpToItem: vi.fn(), photoUrl: (path: string) => path, fileUrl: (path: string) => path, openApps: vi.fn(), openApp: vi.fn(), getKnowledgeEntry: vi.fn(), openEmbeddedImage: vi.fn(), openFilePreview: vi.fn(), setNotice: vi.fn() }));
 const feed = vi.hoisted(() => ({ posts: [] as FeedPost[], ideas: [] as Idea[] }));
 
 vi.mock("../store.ts", () => ({
-  useApp: () => ({ assistants: [{ id: "hob", name: "Hob", sprite: "hob" }] as AssistantSummary[], feed: feed.posts, feedLoaded: true, feedError: null, feedFocusId: null, ideas: feed.ideas, ideaFocusId: null }),
+  useApp: () => ({ assistants: [{ id: "hob", name: "Hob", sprite: "hob" }] as AssistantSummary[], feed: feed.posts, feedLoaded: true, feedError: null, feedFocusId: null, ideas: feed.ideas }),
   ...actions,
 }));
 vi.mock("../sprites.tsx", () => ({ Avatar: () => <span className="avatar" /> }));

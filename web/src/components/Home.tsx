@@ -4,7 +4,7 @@
 // 最下面是用户自己排的模块（HomeBoard），和手机首页用同一套元素。左栏已经列过的助手、任务、定时不在这里重复成列表。
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { currentLocale, t } from "../../../shared/i18n.ts";
-import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, idleSlotPosition, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeLayout, type HomeModuleId, type HomeStarter } from "../home.ts";
+import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, homeResume, homeStarters, idleSlotPosition, isHomeFeedEnabled, RESUME_LIMIT, RESUME_WITH_FEED_LIMIT, type HomeLayout, type HomeModuleId } from "../home.ts";
 import { Icon } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
 import { ensureHomeFeed, loadHomeLayout, openRoutine, saveHomeLayout, select, send, setNotice, shallow, useAppSelect, type State } from "../store.ts";
@@ -12,7 +12,7 @@ import { clock } from "../util.ts";
 import { sendName } from "./Chat.tsx";
 import { HomeBoard } from "./HomeBoard.tsx";
 import { HomeDiscover } from "./Ideas.tsx";
-import { SetupModelCard, HomeTiles, type HomeTile } from "./HomeBits.tsx";
+import { SetupModelCard, HomeTiles, StarterSection, type HomeTile } from "./HomeBits.tsx";
 import { HomeScene } from "./HomeScene.tsx";
 import { Select } from "./Select.tsx";
 import { HomeNotice } from "../hosted.tsx";
@@ -93,16 +93,6 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
     setDraft("");
     input.current?.focus();
   };
-  // 首次上手建议：只预填输入框，不自动发送，输入框已有草稿时绝不覆盖
-  const pickStarter = (starter: HomeStarter) => {
-    if (text.trim()) {
-      setNotice(t("输入框已有内容，未覆盖草稿"));
-      input.current?.focus();
-      return;
-    }
-    setDraft(starter.prompt);
-    input.current?.focus();
-  };
   // 摘要里每项点了滚到对应模块或打开下一个定时
   const reveal = (id: HomeModuleId) => page.current?.querySelector(`[data-module="${id}"]`)?.scrollIntoView({
     block: "start",
@@ -166,15 +156,12 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
     () => hasHomeHistory(s),
     [s.assistants, s.assistantTopics, s.groups, s.jobs, s.approvals],
   );
-  const starters = useMemo(
-    () => (isIdle && idleSlot && resume.length === 0 && feedPreview.length === 0 && !hasHistory && !s.ideas.length ? homeStarters() : []),
-    [isIdle, idleSlot, resume.length, feedPreview.length, hasHistory, s.ideas.length],
-  );
-  const showStarters = starters.length > 0;
+  // 还没说过话：只摆三件点了就开始的事，随包带的灵感等说过话再出来
+  const showStarters = isIdle && !hasHistory && !feedPreview.length;
   const summaryCalm = data.asks.length === 0 && (tiles.length > 0 || resume.length > 0 || feedPreview.length > 0)
     ? t("暂无待处理")
     : undefined;
-  const hasIdleContent = Boolean(idleSlot && (resume.length > 0 || showStarters));
+  const hasIdleContent = Boolean(idleSlot && resume.length > 0);
   const shownCols = editing
     ? 2
     : (["main", "side"] as const).filter(
@@ -234,15 +221,13 @@ export function Home({ covered = false }: { covered?: boolean } = {}) {
             </div>
           </>
         ) : <SetupModelCard home />}
-        {ready ? <HomeDiscover ideas={s.ideas} feed={feedPreview} assistants={s.assistants} max={4} now={now} /> : null}
+        {showStarters ? <StarterSection starters={homeStarters()} /> : ready ? <HomeDiscover ideas={s.ideas} feed={feedPreview} assistants={s.assistants} max={4} now={now} /> : null}
         {boardReady ? (
           <HomeBoard
             editing={editing}
             feed={data}
             assistants={s.assistants}
             resume={resume}
-            starters={starters}
-            onPickStarter={pickStarter}
             now={now}
             layout={layout}
             onChangeLayout={changeLayout}

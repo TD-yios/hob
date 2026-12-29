@@ -671,7 +671,7 @@ export type HomeResumeItem =
 /** 首次使用（完全无历史）时展示的一条具体、可用、不同类型的上手建议。 */
 export interface HomeStarter {
   id: string;
-  icon: "cal" | "clock" | "table" | "apps";
+  icon: "clock" | "table" | "apps";
   title: string;
   prompt: string;
 }
@@ -903,13 +903,12 @@ export function hasHomeHistory(s: HomeFeedSource): boolean {
   return false;
 }
 
-/** 首次使用（完全无历史）时的 4 条上手建议：点了就能发，不用先准备附件，也不去看 Hob 所在的机器。前三条也用在空对话里。 */
+/** 首次使用（完全无历史）时的三件上手的事：点了就开始，不用先准备附件，也不去看 Hob 所在的机器，几十秒就看得到结果。也用在空对话里。 */
 export function homeStarters(): HomeStarter[] {
   return [
     { id: "daily-brief", icon: "clock", title: t("安排每日简报"), prompt: t("每天早上 9 点给我一份科技新闻简报") },
     { id: "compare", icon: "table", title: t("对比后再购买"), prompt: t("对比三款通勤降噪耳机，并给出推荐") },
     { id: "mini-app", icon: "apps", title: t("做个日常小工具"), prompt: t("帮我做一个记录喝水和运动的每日打卡页") },
-    { id: "plan-trip", icon: "cal", title: t("安排周末出行"), prompt: t("安排一次两天一晚的周末短途旅行，列出行程和要带的东西") },
   ];
 }
 

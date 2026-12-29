@@ -305,7 +305,7 @@ describe("闲时首页「继续上次」与首次上手", () => {
     ]);
   });
 
-  it("完全无可见历史时继续上次为空，hasHomeHistory 为 false，且提供 4 条可用上手建议", () => {
+  it("完全无可见历史时继续上次为空，hasHomeHistory 为 false，且提供 3 件可以直接开始的事", () => {
     const brandNew = {
       assistants: [
         mkAssistant("hob"),
@@ -328,7 +328,7 @@ describe("闲时首页「继续上次」与首次上手", () => {
     expect(homeResume(brandNew)).toEqual([]);
     expect(hasHomeHistory(brandNew)).toBe(false);
     const starters = homeStarters();
-    expect(new Set(starters.map((s) => s.id)).size).toBe(4);
+    expect(new Set(starters.map((s) => s.id)).size).toBe(3);
     expect(starters.every((s) => s.title.trim() && s.prompt.trim())).toBe(true);
   });
 });

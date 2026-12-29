@@ -12,7 +12,7 @@ import { canUseOwnKeys } from "../account.ts";
 import { answerHere, whereOf, type HomeResumeItem, type HomeStarter } from "../home.ts";
 import { Icon, type IconName } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
-import { answer, jumpToApproval, jumpToJob, openAddProvider, openAssistantMain, openAssistantTopic, openJobs, select, selectGroup, useApp, useAppSelect } from "../store.ts";
+import { answer, jumpToApproval, jumpToJob, openAddProvider, openAssistantMain, openAssistantTopic, openJobs, select, selectGroup, startWithPrimary, useApp, useAppSelect } from "../store.ts";
 import { fmtElapsed, fmtWhen } from "../util.ts";
 import { GroupCluster } from "./Groups.tsx";
 
@@ -302,19 +302,29 @@ export function ResumeSection({
   );
 }
 
-/** 首次使用（完全无历史）时的具体上手建议：点击只预填输入框，不自动发送、不覆盖已有草稿。 */
+/** 例子上的小图：做出来大概是什么样。只有形状，不写字，各种语言通用。 */
+function StarterArt({ id }: { id: HomeStarter["id"] }) {
+  const bars = (widths: number[]) => widths.map((width, i) => <i key={i} style={{ width: `${width}%` }} />);
+  return (
+    <span className={`hs-art ${id}`} aria-hidden="true">
+      {id === "daily-brief" ? <span className="hs-art-page"><b><Icon name="clock" size={11} />9:00</b>{bars([92, 78, 86, 54])}</span>
+        : id === "compare" ? [0, 1, 2].map((n) => <span key={n} className={`hs-art-page${n === 1 ? " best" : ""}`}><em>{n === 1 ? <Icon name="check" size={12} /> : null}</em>{bars(n === 1 ? [90, 70, 82] : [66, 84, 48])}</span>)
+        : <span className="hs-art-page">{[true, true, false].map((done, n) => <span key={n} className="hs-art-row"><em className={done ? "on" : ""}>{done ? <Icon name="check" size={9} /> : null}</em><i style={{ width: `${[52, 38, 46][n]}%` }} /></span>)}<span className="hs-art-days">{Array.from({ length: 7 }, (_, n) => <em key={n} className={n < 5 ? "on" : ""} />)}</span></span>}
+    </span>
+  );
+}
+
+/** 首次使用（还没说过话）时的几件事：点一下就开始。 */
 export function StarterSection({
   starters,
-  onPick,
   part,
 }: {
   starters: HomeStarter[];
-  onPick: (starter: HomeStarter) => void;
   part?: string;
 }) {
   if (!starters.length) return null;
   return (
-    <HomeSec part={part} title={t("可以这样开始")}>
+    <HomeSec part={part} className="hs-starter-sec" title={t("选一件，现在就开始")}>
       <div className="hs-starters">
         {starters.map((starter) => (
           <button
@@ -322,11 +332,9 @@ export function StarterSection({
             type="button"
             className="hs-starter"
             data-starter={starter.id}
-            onClick={() => onPick(starter)}
+            onClick={() => startWithPrimary(starter.prompt)}
           >
-            <span className="hs-starter-ic" aria-hidden="true">
-              <Icon name={starter.icon} size={16} />
-            </span>
+            <StarterArt id={starter.id} />
             <span className="hs-starter-body">
               <span className="hs-starter-t">{starter.title}</span>
               <span className="hs-starter-p">{starter.prompt}</span>

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AssistantSummary, Idea } from "../../../shared/types.ts";
 
 vi.mock("../store.ts", () => ({
-  chatIdea: vi.fn(), dismissIdea: vi.fn(), openFeed: vi.fn(), openIdeas: vi.fn(), startIdea: vi.fn(),
+  chatIdea: vi.fn(), dismissIdea: vi.fn(), openFeed: vi.fn(), startIdea: vi.fn(),
 }));
 vi.mock("../sprites.tsx", () => ({ Avatar: () => <span className="avatar" /> }));
 // 「…」里有哪几项直接摊开来看
@@ -30,27 +30,24 @@ describe("首页的「发现」", () => {
     expect(render([], [], 4)).toBe("");
   });
 
-  it("只有那句话和出处，来由和动作留给「发现」页", () => {
+  it("灵感带着点了会做什么，动态带着出处；来由留给「发现」页", () => {
     const html = render(three, posts("a"), 4);
-    for (const piece of ["想法 1", "灵感 · hob", "动态 a", "动态 · Hob", "全部"]) expect(html).toContain(piece);
+    for (const piece of ["想法 1", "来吧", "动态 a", "动态 · Hob", "全部"]) expect(html).toContain(piece);
     expect(html).not.toContain("因为甲");
-    expect(html).not.toContain("来吧");
   });
 });
 
 describe("「发现」里的灵感", () => {
   it("一张卡：名字、那句话、来由、一个动作，聊聊和不需要收在「…」里", () => {
-    const html = renderToStaticMarkup(<IdeaCards ideas={[idea("1", { why: "因为甲" })]} assistants={[{ id: "hob", name: "Hob", sprite: "hob" } as AssistantSummary]} focusId={null} focused={null} />);
+    const html = renderToStaticMarkup(<IdeaCards ideas={[idea("1", { why: "因为甲" })]} assistants={[{ id: "hob", name: "Hob", sprite: "hob" } as AssistantSummary]} />);
     for (const piece of ["Hob", "想法 1", "因为甲", "来吧", "聊聊 不需要"]) expect(html).toContain(piece);
     expect(html.match(/<button/g)).toHaveLength(1);
   });
 
-  it("超过三张时先收着，带「全部 N 条」；从首页点进来的那条收着就直接展开", () => {
+  it("超过三张时先收着，带「全部 N 条」", () => {
     const four = ["1", "2", "3", "4"].map((id) => idea(id));
-    const render = (focusId: string | null, ideas = four) => renderToStaticMarkup(<IdeaCards ideas={ideas} assistants={[]} focusId={focusId} focused={null} />);
-    expect(render(null)).toContain("全部 4 条");
-    expect(render("2")).toContain("全部 4 条");
-    expect(render("4")).toContain("收起");
-    expect(render(null, four.slice(0, 3))).not.toContain("全部");
+    const render = (ideas: typeof four) => renderToStaticMarkup(<IdeaCards ideas={ideas} assistants={[]} />);
+    expect(render(four)).toContain("全部 4 条");
+    expect(render(four.slice(0, 3))).not.toContain("全部");
   });
 });

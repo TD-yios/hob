@@ -1,4 +1,4 @@
-// 灵感：助手想到、要用户点头才开始的事。首页和动态合成一小块「发现」，点了进「发现」页定位到那一条；在那里能开始、聊聊、去掉。
+// 灵感：助手想到、要用户点头才开始的事。首页和动态合成一小块「发现」，一条一张卡：灵感点了就开始，动态点了去看那一条；「发现」页里还能聊聊、去掉。
 import { plainText } from "../../../shared/plain-text.ts";
 import { useState } from "react";
 import { t } from "../../../shared/i18n.ts";
@@ -6,7 +6,7 @@ import type { AssistantSummary, Idea } from "../../../shared/types.ts";
 import { Icon } from "../icons.tsx";
 import { Avatar } from "../sprites.tsx";
 import type { HomeFeedPreviewItem } from "../home.ts";
-import { chatIdea, dismissIdea, openFeed, openIdeas, startIdea } from "../store.ts";
+import { chatIdea, dismissIdea, openFeed, startIdea } from "../store.ts";
 import { fmtWhen } from "../util.ts";
 import { CardMore, onCard } from "./CardMore.tsx";
 import { HomeSec } from "./HomeBits.tsx";
@@ -15,7 +15,7 @@ import { HomeSec } from "./HomeBits.tsx";
 const ROW = 3;
 
 /**
- * 首页的「发现」：灵感和动态合成几行，左边的图标分得出是哪种；细看、开始、聊聊都去「发现」页。
+ * 首页的「发现」：灵感和动态一条一张卡，左边的图标分得出是哪种。灵感下面写着点了会做什么，点了就开始。
  * 动态最多两行（手机一行），其余位置给灵感；哪边不够另一边补上；都没有就整节不出现。
  */
 export function HomeDiscover({ ideas, feed, assistants, max, now, part }: { ideas: Idea[]; feed: HomeFeedPreviewItem[]; assistants: AssistantSummary[]; max: number; now: number; part?: string }) {
@@ -24,15 +24,9 @@ export function HomeDiscover({ ideas, feed, assistants, max, now, part }: { idea
   if (!picked.length && !posts.length) return null;
   return (
     <HomeSec part={part} className="home-disc" icon="spark" title={t("发现")} aside={<button type="button" className="hs-link" onClick={() => openFeed()}>{t("全部")}</button>}>
-      <div className="hs-group disc-rows">
+      <div className="disc-rows">
         {picked.map((idea) => (
-          <button key={idea.id} type="button" className="disc-row" data-idea={idea.id} onClick={() => openIdeas(idea.id)}>
-            <span className="disc-ic is-idea"><Icon name="bulb" size={16} /></span>
-            <span className="disc-main">
-              <span className="disc-t">{plainText(idea.text)}</span>
-              <span className="disc-by">{t("灵感")} · {assistants.find((a) => a.id === idea.assistantId)?.name ?? idea.assistantId}</span>
-            </span>
-          </button>
+          <HomeIdea key={idea.id} idea={idea} />
         ))}
         {posts.map(({ post, assistant }) => (
           <button key={post.id} type="button" className="disc-row" data-feed-preview={post.id} onClick={() => openFeed(post.id)}>
@@ -45,6 +39,19 @@ export function HomeDiscover({ ideas, feed, assistants, max, now, part }: { idea
         ))}
       </div>
     </HomeSec>
+  );
+}
+
+function HomeIdea({ idea }: { idea: Idea }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button type="button" className="disc-row" data-idea={idea.id} disabled={busy} onClick={() => { setBusy(true); void startIdea(idea.id).finally(() => setBusy(false)); }}>
+      <span className="disc-ic is-idea"><Icon name="bulb" size={16} /></span>
+      <span className="disc-main">
+        <span className="disc-t">{plainText(idea.text)}</span>
+        <span className="disc-go">{idea.action}<Icon name="chev" size={14} /></span>
+      </span>
+    </button>
   );
 }
 
@@ -73,10 +80,8 @@ function IdeaCard({ idea, owner }: { idea: Idea; owner: AssistantSummary | undef
  * 「发现」页上面那一节：能直接开始、聊聊、去掉；一条都没有就整节不出现。
  * 宽屏上只占一行三张，其余点「全部」展开，好让动态在第一屏就看得到；窄的地方是一排横着滑。
  */
-export function IdeaCards({ ideas, assistants, focusId, focused }: { ideas: Idea[]; assistants: AssistantSummary[]; focusId: string | null; focused: string | null }) {
+export function IdeaCards({ ideas, assistants }: { ideas: Idea[]; assistants: AssistantSummary[] }) {
   const [all, setAll] = useState(false);
-  // 从首页点进来的那条收着时先展开，不然滚不到它
-  if (!all && focusId && ideas.findIndex((idea) => idea.id === focusId) >= ROW) setAll(true);
   if (!ideas.length) return null;
   return (
     <HomeSec className="idea-cards" icon="bulb" title={t("灵感")} aside={ideas.length > ROW ? (
@@ -84,7 +89,7 @@ export function IdeaCards({ ideas, assistants, focusId, focused }: { ideas: Idea
     ) : undefined}>
       <div className={`idea-row${all ? " all" : ""}`}>
         {ideas.map((idea) => (
-          <div className={`feed-card${focused === idea.id ? " focus" : ""}`} data-idea-id={idea.id} key={idea.id}>
+          <div className="feed-card" key={idea.id}>
             <IdeaCard idea={idea} owner={assistants.find((a) => a.id === idea.assistantId)} />
           </div>
         ))}

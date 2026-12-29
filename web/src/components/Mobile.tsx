@@ -7,7 +7,7 @@ import { conversations, gridPins, hasConfiguredChatModel, hasHomeHistory, homeSt
 import { Icon, type IconName } from "../icons.tsx";
 import { hasAccount } from "../account.ts";
 import { hostedPages, useHostedNews, useHostedPageNews } from "../hosted.tsx";
-import { draftForPrimary, openKnowledge, openPlugins, openSettings, openSettingsSection, openStars, setMobileTab, shallow, useAppSelect, type MobileTab, type PanelPage, type State } from "../store.ts";
+import { openKnowledge, openPlugins, openSettings, openSettingsSection, openStars, setMobileTab, shallow, useAppSelect, type MobileTab, type PanelPage, type State } from "../store.ts";
 import { triggerCommandPalette } from "./CommandPalette.tsx";
 import { PhoneHome } from "./PhoneHome.tsx";
 import { StarterSection } from "./HomeBits.tsx";
@@ -32,7 +32,7 @@ const pickList = (s: State) => ({
 /** 还没和谁说过话时，列表下面给几件能直接开口的事，点了填进主助手的输入框。 */
 function ListStarters() {
   const fresh = useAppSelect((s: State) => s.assistants.length > 0 && hasConfiguredChatModel(s.settings?.settings?.models, s.me) && !hasHomeHistory(s));
-  return fresh ? <StarterSection starters={homeStarters()} onPick={(starter) => draftForPrimary(starter.prompt)} /> : null;
+  return fresh ? <StarterSection starters={homeStarters()} /> : null;
 }
 
 export const MobileList = memo(function MobileList() {

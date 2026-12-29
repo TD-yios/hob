@@ -3,8 +3,6 @@ import type { TranslationEntry } from "../../../../shared/i18n-en.ts";
 export const userFacingEn: Record<string, TranslationEntry> = {
   "放进灵感": "Add to ideas",
   "这条灵感已经不在了": "This idea is no longer available.",
-  "来玩海龟汤吧，我出题，你只能问是或不是。": "Let's play lateral thinking puzzles: I set one, and you can only ask yes-or-no questions.",
-  "我们玩海龟汤，你出题": "Let's play a lateral thinking puzzle. You set it.",
   "拍一张冰箱里的东西，我说说今晚能做什么。": "Send a photo of what's in your fridge and I'll suggest what to make tonight.",
   "我拍冰箱里的东西给你，你帮我想今晚吃什么": "I'll send a photo of my fridge. Help me decide what to eat tonight.",
   "有件事一直拿不定主意？我问你几个问题，帮你理一理。": "Stuck on a decision? Let me ask a few questions and help you sort it out.",

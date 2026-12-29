@@ -10,7 +10,7 @@ import { hasConfiguredChatModel, hasHomeHistory, homeFeed, homeFeedPreview, home
 import { Icon } from "../icons.tsx";
 import { ChannelBadge } from "../channel-icons.tsx";
 import { Avatar } from "../sprites.tsx";
-import { draftForPrimary, ensureHomeFeed, jumpToJob, openRoutine, select, shallow, useAppSelect, type State } from "../store.ts";
+import { ensureHomeFeed, jumpToJob, openRoutine, select, shallow, useAppSelect, type State } from "../store.ts";
 import { clock } from "../util.ts";
 import { sendName } from "./Chat.tsx";
 import { greeting } from "./Home.tsx";
@@ -86,11 +86,7 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
     () => (active ? hasHomeHistory(s) : true),
     [active, s.assistants, s.assistantTopics, s.groups, s.jobs, s.approvals],
   );
-  const starters = useMemo(
-    () => (active && isIdle && resume.length === 0 && feedPreview.length === 0 && !hasHistory && !s.ideas.length ? homeStarters() : []),
-    [active, isIdle, resume.length, feedPreview.length, hasHistory, s.ideas.length],
-  );
-  const showStarters = starters.length > 0;
+  const showStarters = isIdle && !hasHistory && !feedPreview.length;
   const summaryCalm = data.asks.length === 0 && (tiles.length > 0 || resume.length > 0 || feedPreview.length > 0)
     ? t("暂无待处理")
     : undefined;
@@ -119,7 +115,7 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
         </HomeSec>
       ) : null}
 
-      {ready ? <HomeDiscover part="ideas" ideas={s.ideas} feed={feedPreview} assistants={s.assistants} max={3} now={now} /> : null}
+      {showStarters ? <StarterSection part="ideas" starters={homeStarters()} /> : ready ? <HomeDiscover part="ideas" ideas={s.ideas} feed={feedPreview} assistants={s.assistants} max={3} now={now} /> : null}
 
       {data.live.length ? (
         <HomeSec part="live" icon="tasks" title={t("进行中")} count={data.live.length}>
@@ -131,10 +127,6 @@ export const PhoneHome = memo(function PhoneHome({ active = true }: { active?: b
 
       {isIdle && resume.length ? (
         <ResumeSection part="resume" items={resume} assistants={s.assistants} now={now} />
-      ) : null}
-
-      {showStarters ? (
-        <StarterSection part="resume" starters={starters} onPick={(starter) => draftForPrimary(starter.prompt)} />
       ) : null}
 
       {data.routines.length || data.done.length ? (
