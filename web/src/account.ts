@@ -7,6 +7,7 @@ export interface AccountApi {
   info(): Promise<AuthInfo>;
   signIn(email: string, password: string): Promise<void>;
   signUp(email: string, password: string, name: string): Promise<{ verify: boolean }>;
+  resend(email: string): Promise<void>;
   forgot(email: string): Promise<void>;
   reset(token: string, password: string): Promise<void>;
   social(provider: string): Promise<{ url: string }>;
@@ -46,6 +47,7 @@ const real: AccountApi = {
   info: () => call("auth/info"),
   signIn: (email, password) => call("auth/sign-in", { email, password }),
   signUp: (email, password, name) => call("auth/sign-up", { email, password, name }),
+  resend: (email) => call("auth/resend", { email }),
   forgot: (email) => call("auth/forgot", { email }),
   reset: (token, password) => call("auth/reset", { token, password }),
   social: (provider) => { const next = params.get("next"); return call("auth/social", { provider, app: authEntry.app, ...(next ? { next } : {}) }); },
@@ -91,7 +93,7 @@ function mock(): AccountApi {
   ];
   return {
     info: () => Promise.resolve(demoInfo),
-    signIn: () => wait(undefined), signUp: () => wait({ verify: true }), forgot: () => wait(undefined), reset: () => wait(undefined),
+    signIn: () => wait(undefined), signUp: () => wait({ verify: true }), resend: () => wait(undefined), forgot: () => wait(undefined), reset: () => wait(undefined),
     social: () => new Promise(() => undefined),
     approveApp: () => (authEntry.app === "cli" ? wait({ code: "hobCliDemoCode0123456789abcdefghijkLMNOPQRS" }) : new Promise(() => undefined)),
     logout: () => wait(undefined),

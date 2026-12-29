@@ -150,6 +150,11 @@ export function authRoutes(host: AuthRoutesHost): Hono<AuthEnv> {
     return sent.ok ? c.json({ ok: true, verify: host.mailReady }) : sent.response;
   });
 
+  // 没收到验证邮件时再发一封；有没有这个邮箱、验证过没有，都回一样的话
+  app.post("/api/auth/resend", async (c) => {
+    return (await forward(c, "/send-verification-email", { email: text((await body<{ email: string }>(c)).email), callbackURL: "/" })).response;
+  });
+
   app.post("/api/auth/forgot", async (c) => {
     if (!host.mailReady) return fail(c, 400, "auth.no_mail", t("此服务器未配置邮件发送，请联系{admin}获取重设链接。", { admin: staff() }));
     // 有没有这个邮箱都回一样的话

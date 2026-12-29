@@ -14926,6 +14926,7 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .login-links > :only-child { margin: 0 auto; }
 .login-link { display: inline-flex; align-items: center; min-height: 28px; border: 0; padding: 0; background: transparent; color: var(--text2); font-size: var(--fs-sm); white-space: nowrap; text-decoration: none; }
 .login-link:hover { color: var(--text); }
+.login-link:disabled { color: var(--text3); }
 
 /* ---------------- 聊天渠道（设置 → 渠道、对话渠道行、列表与消息标记） ---------------- */
 .channel-plain-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 1; }

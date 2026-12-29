@@ -2,6 +2,9 @@
 export const accountsEn: Record<string, string | { one: string; other: string }> = {
   "登录未完成，请重试。": "That sign-in didn't go through. Try again.",
   "请查收邮件": "Check your email",
+  "如未收到，请查看垃圾邮件文件夹。": "Nothing there? Look in your spam folder.",
+  "重新发送": "Send again",
+  "重新发送（{n} 秒）": "Send again ({n}s)",
   "验证邮件已发送至 {email}，点击邮件中的链接即可登录。": "We sent a link to {email}. Open it to sign in.",
   "如 {email} 已注册，重设密码邮件已发送，链接一小时内有效。": "If {email} has an account, a reset link is on its way. It works for one hour.",
   "密码已修改，请使用新密码登录。": "Password changed. Sign in with the new one.",

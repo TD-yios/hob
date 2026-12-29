@@ -160,6 +160,21 @@ describe("注册", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("没收到验证邮件能重新发：一分钟内只发一封，没注册过的邮箱也回一样的话", async () => {
+    const sent: string[] = [], now = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      const mailed = setup({ signUp: "open", mail: { verifyEmail: async (to) => { sent.push(to); }, resetPassword: async () => undefined } });
+      const resend = (email: string) => mailed.ask("POST", "/api/auth/resend", { body: { email } });
+      await mailed.ask("POST", "/api/auth/sign-up", { body: { email: "a@example.com", password: "member-password" } });
+      expect(await resend("a@example.com")).toMatchObject({ status: 200 });
+      expect(sent).toHaveLength(1);
+      clock.mockReturnValue(now + 61_000);
+      const [again, stranger] = [await resend("a@example.com"), await resend("nobody@example.com")];
+      expect(stranger).toMatchObject({ status: again.status, body: again.body });
+      expect(sent).toEqual(["a@example.com", "a@example.com"]);
+    } finally { clock.mockRestore(); }
+  });
+
   it("名单上的邮箱注册关着也能用密码注册，但要先点验证邮件；没配发信时名单不算数，谁都能冒填", async () => {
     const listed = (email: string) => email.endsWith("@example.org"), sent: string[] = [];
     const mailed = setup({ signUp: "closed", listed, mail: { verifyEmail: async (_, url) => { sent.push(url); }, resetPassword: async () => undefined } });

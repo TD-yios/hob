@@ -172,7 +172,7 @@ export class Accounts {
         ...(options.mail ? { sendVerificationEmail: async ({ user, url }) => {
           // 没验证就登录会补发一封：刚发过的不再发，注册完顺手点了登录的人不会收到两封
           const key = `verify-mail:${user.email}`;
-          if (await kv.increment(key, 120) > 1) return;
+          if (await kv.increment(key, 60) > 1) return;
           try { await options.mail!.verifyEmail(user.email, url); }
           catch (error) { await kv.delete(key); throw error; }
         } } : {}),
