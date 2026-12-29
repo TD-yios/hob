@@ -104,7 +104,7 @@ describeE2E("login / 新密码端到端（真 Chrome）", () => {
     hob.faux.setResponses([(context: { messages: unknown[] }) => { logs.push(JSON.stringify(context.messages)); return text("知道了。"); }]);
     await waitFor(() => logs.length > logBefore, 15_000);
     await hob.runtime.router.waitIdle("hob");
-    expect(eventText(JSON.parse(logs.at(-1)!) as unknown[])).toContain("凭据 ID 未知");
+    expect(eventText(JSON.parse(logs.at(-1)!) as unknown[])).toContain("没有等到网站发起的验证");
     if (approvalId) expect(hob.runtime.store.approval(approvalId)?.login?.fillLogin?.result).toBe("1 分钟内未观察到通行密钥签名 · 已摘掉");
     await waitFor(() => passkeySessions(hob.runtime).length === 0, 10_000);
     expect(await getIsAnswered()).toBe(false);
@@ -1209,11 +1209,14 @@ describeE2E("login / 新密码端到端（真 Chrome）", () => {
     const { approval: answered, event } = await approve({ key: "C" });
     expect(answered.id).toBe(second.id);
     expect(answered).toMatchObject({ status: "answered", chosen: "C", login: { fillLogin: { state: "filled", result: "通行密钥已挂上 · 等网站验证" } } });
-    expect(event).toBe("用户允许了用 lin@example.com 的通行密钥登录 passkey.example.org，Hob 已把通行密钥挂到这个页面上（2 分钟内有效）。现在去点页面上的登录或验证按钮，网站发起验证时由 Hob 回应；验证完或 2 分钟后 Hob 会把通行密钥摘掉，没等到验证会告诉你。");
+    expect(event).toBe("用户允许了用 lin@example.com 的通行密钥登录 passkey.example.org，Hob 已把通行密钥挂到这个页面上（2 分钟内有效）。现在去点页面上的登录或验证按钮，网站发起验证时由 Hob 回应；页面在这之前自己弹过验证、还在等的，先刷新再点；验证完或 2 分钟后 Hob 会把通行密钥摘掉，没等到验证会告诉你。");
     expect(readLoginAuto(hob.home)).toEqual(expect.arrayContaining([expect.objectContaining({ provider: "vault", itemId: "login-passkey", host: "passkey.example.org", username: "lin@example.com" })]));
     expect(passkeySessions(hob.runtime)).toHaveLength(1);
     // 挂着的时候这块屏幕算这个会话在用
     expect(desktopScreenUsers(hob.runtime)).toEqual({ hob: [{ assistantId: "hob", place: {} }] });
+    // 助手每条浏览器命令都会连上再断开，断开时 Chrome 会清掉认证器：要补得回来
+    await (await page.context().newCDPSession(page)).detach();
+    await page.waitForTimeout(300);
     // 模型去点页面上的登录按钮：网站发起验证，认证器回应
     await page.click("#signin");
     await page.waitForFunction(() => document.querySelector("#status")?.textContent === "登录成功，欢迎 lin@example.com。", undefined, { timeout: 15_000 });
@@ -1238,7 +1241,7 @@ describeE2E("login / 新密码端到端（真 Chrome）", () => {
       const before = approvals().length;
       const direct = await login({ action: "passkey", site: "passkey.example.org" }, "再登录一次钥匙站");
       expect(direct.isError).toBe(false);
-      expect(direct.text).toBe("已按你之前的允许，用 lin@example.com 的通行密钥登录 passkey.example.org：Hob 把通行密钥挂到了这个页面上（1 分钟内有效）。现在去点页面上的登录或验证按钮，网站发起验证时由 Hob 回应；验证完或 1 分钟后 Hob 会把通行密钥摘掉，没等到验证会告诉你。");
+      expect(direct.text).toBe("已按你之前的允许，用 lin@example.com 的通行密钥登录 passkey.example.org：Hob 把通行密钥挂到了这个页面上（1 分钟内有效）。现在去点页面上的登录或验证按钮，网站发起验证时由 Hob 回应；页面在这之前自己弹过验证、还在等的，先刷新再点；验证完或 1 分钟后 Hob 会把通行密钥摘掉，没等到验证会告诉你。");
       expect(approvals().length).toBe(before);
       expect(passkeySessions(hob.runtime)).toHaveLength(1);
       // 没点按钮：到时间摘掉，告诉模型

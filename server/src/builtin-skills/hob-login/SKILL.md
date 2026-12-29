@@ -3,7 +3,7 @@ name: hob-login
 description: 在云桌面的网页里登录、注册、改密码、开两步验证、加通行密钥，或者遇到浏览器自己弹出的窗口（授权、权限、认证）之前读：每一步怎么填、验证码从哪来、什么时候交给用户本人。
 metadata:
   title: 登录网站
-  checked: 2026-12-27 11:34
+  checked: 2026-12-29 17:20
   sources: server/src/login.ts server/src/login-flow.ts server/src/totp-setup.ts server/src/desktop-browser-ui.ts server/src/desktop-tools.ts
 ---
 
@@ -36,7 +36,7 @@ metadata:
 
 ## 通行密钥
 
-- **登录**：先调 `login`，`action: "passkey"`，用户批准后再点页面上的验证按钮。密钥挂上以后 2 分钟内有效，验证完就摘掉，超时重新调用。已经弹出来的验证窗口，可能要先取消再重来。
+- **登录**：先调 `login`，`action: "passkey"`，用户批准后再点页面上的验证按钮。密钥挂上以后 2 分钟内有效，验证完就摘掉，超时重新调用。有的页面一打开就自己发起验证，停在那里等的，先刷新，再点。没等到验证只说明密钥没有用出去，不是网站不认这把密钥。
 - **添加**：网站要先验证身份的，用 `login` 完成那一步；到了添加页面调 `add_passkey`，批准以后点页面上的添加按钮，名字填「Hob」。
 - 没存过通行密钥、没有打开「使用通行密钥」时，Hob 会出卡说明。
 

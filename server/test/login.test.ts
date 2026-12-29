@@ -166,7 +166,7 @@ describe("通行密钥页：存了通行密钥、插件开了「使用通行密�
       const prepared = await prepareLogin(runtime, "hob", "passkey.example.org",undefined,{action:"passkey"});
       expect(prepared.kind === "failed" ? prepared.text : prepared.kind).toBe("message");
       if (prepared.kind !== "message") throw new Error("unreachable");
-      expect(prepared.text).toBe("已按你之前的允许，用 lin@example.com 的通行密钥登录 passkey.example.org：Hob 把通行密钥挂到了这个页面上（2 分钟内有效）。现在去点页面上的登录或验证按钮，网站发起验证时由 Hob 回应；验证完或 2 分钟后 Hob 会把通行密钥摘掉，没等到验证会告诉你。");
+      expect(prepared.text).toBe("已按你之前的允许，用 lin@example.com 的通行密钥登录 passkey.example.org：Hob 把通行密钥挂到了这个页面上（2 分钟内有效）。现在去点页面上的登录或验证按钮，网站发起验证时由 Hob 回应；页面在这之前自己弹过验证、还在等的，先刷新再点；验证完或 2 分钟后 Hob 会把通行密钥摘掉，没等到验证会告诉你。");
       // 挂上了：开了 WebAuthn、建了认证器、装了这把钥匙；还挂着（等网站回应）
       expect(sent.slice(0, 3)).toEqual(["WebAuthn.enable", "WebAuthn.addVirtualAuthenticator", "WebAuthn.addCredential"]);
       expect(passkeySessions(runtime)).toHaveLength(1);

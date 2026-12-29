@@ -525,13 +525,13 @@ export function readPasskeys(value: unknown): PasskeyCredential[] {
 /** 挂上通行密钥以后回给模型的那句（批准卡和直接出示共用）。 */
 export function passkeyMountedText(username: string, host: string): string {
   const minutes = Math.max(1, Math.round(passkeyWaitMs() / 60_000));
-  return `用户允许了用 ${username} 的通行密钥登录 ${host}，Hob 已把通行密钥挂到这个页面上（${minutes} 分钟内有效）。现在去点页面上的登录或验证按钮，网站发起验证时由 Hob 回应；验证完或 ${minutes} 分钟后 Hob 会把通行密钥摘掉，没等到验证会告诉你。`;
+  return `用户允许了用 ${username} 的通行密钥登录 ${host}，Hob 已把通行密钥挂到这个页面上（${minutes} 分钟内有效）。现在去点页面上的登录或验证按钮，网站发起验证时由 Hob 回应；页面在这之前自己弹过验证、还在等的，先刷新再点；验证完或 ${minutes} 分钟后 Hob 会把通行密钥摘掉，没等到验证会告诉你。`;
 }
 
 /** 直接出示（「以后都允许」或 10 分钟内批准过）时回给模型的那句。 */
 function passkeyAutoText(username: string, host: string): string {
   const minutes = Math.max(1, Math.round(passkeyWaitMs() / 60_000));
-  return `已按你之前的允许，用 ${username} 的通行密钥登录 ${host}：Hob 把通行密钥挂到了这个页面上（${minutes} 分钟内有效）。现在去点页面上的登录或验证按钮，网站发起验证时由 Hob 回应；验证完或 ${minutes} 分钟后 Hob 会把通行密钥摘掉，没等到验证会告诉你。`;
+  return `已按你之前的允许，用 ${username} 的通行密钥登录 ${host}：Hob 把通行密钥挂到了这个页面上（${minutes} 分钟内有效）。现在去点页面上的登录或验证按钮，网站发起验证时由 Hob 回应；页面在这之前自己弹过验证、还在等的，先刷新再点；验证完或 ${minutes} 分钟后 Hob 会把通行密钥摘掉，没等到验证会告诉你。`;
 }
 
 /**
@@ -977,7 +977,7 @@ export async function settlePasskeyOutcome(
         }
       : {
           result: `${minutes} 分钟内未观察到通行密钥签名 · 已摘掉`,
-          tell: `Hob 等了 ${minutes} 分钟，${host} 未观察到签名，请求的凭据 ID 未知，通行密钥已摘掉。要再试一次就再调一次 login；网站用的是别的登录方式就照常继续。`,
+          tell: `Hob 等了 ${minutes} 分钟，${host} 没有等到网站发起的验证，通行密钥已摘掉。钥匙没有用出去，不代表网站不认它。页面停在等待验证的，先刷新再调一次 login，挂上以后马上点；网站用的是别的登录方式就照常继续。`,
           flow: { phase: "failed", reason: "passkey_timeout", host, username: candidate.username, updatedAt },
         };
   }
