@@ -237,6 +237,7 @@ export function messengerPlatform(root = META_GRAPH_ROOT): ChannelPlatform {
       files: true,
       maxFile: MAX_UPLOAD_BYTES,
       buttons: { perRow: 3, max: MAX_QUICK_REPLIES },
+      replyHours: 24,
     },
     test: async (values) => {
       const token = values.pageToken?.trim() ?? "";

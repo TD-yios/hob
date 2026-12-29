@@ -91,6 +91,7 @@ export function activityLabel(
     case "show_webhook": labelText = t("查看 Webhook"); break;
     case "create_webhook": case "update_webhook": case "delete_webhook": labelText = withValue(t("设置 Webhook"), value("name")); break;
     case "send_file": labelText = withValue(t("发送文件"), basename(value("path"))); break;
+    case "send_to_channel": labelText = t("发到聊天软件"); break;
     case "set_avatar": labelText = t("更换头像"); break;
     case "add_idea": labelText = t("放进灵感"); break;
     case "notify_user": labelText = t("通知用户"); break;

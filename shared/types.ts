@@ -2003,6 +2003,8 @@ export type Item = (
   lead?: true;
   /** 从 IM 渠道发来的用户消息，或已发到 IM 渠道的条目（存平台 id，如 "telegram"）。 */
   via?: string;
+  /** 主动发往指定线路时记下线路 id（如 send_to_channel），区分于从平台收到的条目，供 outbox 定向发出。 */
+  viaLine?: string;
 };
 
 export type ConversationRef = { kind: "assistant" | "group" | "topic" | "feed"; id: string };

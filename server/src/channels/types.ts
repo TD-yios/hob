@@ -94,6 +94,8 @@ export interface ChannelCapabilities {
   commandsMenu?: boolean;
   /** 用户在平台上发命令时，名字前面要加的字：平台自己占了 /status 这类名字 */
   commandPrefix?: string;
+  /** 用户说过话以后多少小时内才发得到；没写就是没有 */
+  replyHours?: number;
 }
 
 export interface ChannelSpan {

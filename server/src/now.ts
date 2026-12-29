@@ -8,6 +8,7 @@ import { openHandedOverTopics } from "./store.ts";
 import { USER_TYPE } from "./session-tail.ts";
 import { readTodoBook, sessionTodos, todoProgress, todosBlockText, todosReminderText } from "./todos.ts";
 import type { ClientContext, Job, Place } from "../../shared/types.ts";
+import type { Destination } from "./channels/store.ts";
 
 const CONTROL_CHARS = /[\p{C}]/gu;
 const MAX_CLIENT_NAME = 40;
@@ -80,7 +81,7 @@ const ACTIVE = new Set(["running", "queued", "waiting"]);
  * - 单聊 / 主对话 / 助手话题：只列这个助手自己的（不出现别的助手的任务；主对话附带下属话题动态）。
  * via 是这一轮用户消息来自哪个聊天平台（网页发的没有）。
  */
-export function nowBlock(runtime: HobRuntime, assistantId: string, current?: Place, via?: string): string {
+export function nowBlock(runtime: HobRuntime, assistantId: string, current?: Place, via?: string, destination?: Destination): string {
   const now = new Date();
   const timezone = runtime.settings.settings.general.timezone;
   const clock = (value: string) => new Intl.DateTimeFormat("sv-SE", {
@@ -104,8 +105,11 @@ export function nowBlock(runtime: HobRuntime, assistantId: string, current?: Pla
   });
 
   const lines = [`【现在】${nowText(timezone, now)}`];
-  const channel = runtime.channels?.contextLine(nodeOf(assistantId, current, runtime.store), via);
+  const node = nodeOf(assistantId, current, runtime.store);
+  const channel = runtime.channels?.contextLine(node, via, destination);
   if (channel) lines.push(channel);
+  const borrowed = runtime.channels?.borrowedContextLine(node, via);
+  if (borrowed) lines.push(borrowed);
   const acp = acpContextLine(runtime, assistantId, current, via);
   if (acp) lines.push(acp);
   // 上线下线随时会变，不写进系统提示词：那样每次都要重开会话

@@ -160,6 +160,8 @@ export type PushStillNeeded = () => boolean;
 export interface PushSendOptions {
   /** 到点时再看一眼；不传就照发。 */
   stillNeeded?: PushStillNeeded;
+  /** 跳过「已发到聊天软件就不推」的判断（聊天软件发送失败补推送时用）。 */
+  bypassChannel?: true;
 }
 
 /** 没填邮箱时的 VAPID subject：Apple 不认 mailto:…@localhost（回 403 BadJwtToken） */
@@ -504,7 +506,7 @@ export class PushService {
   async send(payload: PushPayload, target?: string, options?: PushSendOptions): Promise<PushResult> {
     const key = target ?? payload.url;
     const skip = (skipped: NonNullable<PushResult["skipped"]>, why: string): PushResult => (logPush(key, why), { sent: 0, removed: 0, skipped });
-    if (target && this.options.suppressTarget?.(target)) return skip("channel", "不推，已经发到聊天软件");
+    if (target && !options?.bypassChannel && this.options.suppressTarget?.(target)) return skip("channel", "不推，已经发到聊天软件");
     const devices = this.load().devices;
     if (!devices.length) return { sent: 0, removed: 0, skipped: "no-devices" };
     if (this.hasVisible(target)) {
@@ -574,6 +576,7 @@ export interface AssistantTurnEnd {
   place?: Place;
   text?: string;
   error?: string;
+  bypassChannel?: true;
 }
 
 /** 点开推送去哪：群里提的问题、群里开的任务去群聊页，助手话题去对应话题页，其余去这个助手的单聊/主对话。 */
@@ -611,7 +614,7 @@ export function pushAssistantTurnEnd(deps: TurnEndDeps, turn: AssistantTurnEnd):
     .send(
       { title, body, url: openUrl(turn.assistantId, turn.place) },
       pushTarget(turn.assistantId, turn.place),
-      { stillNeeded: () => deps.unread(turn.assistantId, turn.place) > 0 },
+      { stillNeeded: () => deps.unread(turn.assistantId, turn.place) > 0, ...(turn.bypassChannel ? { bypassChannel: true as const } : {}) },
     )
     .catch(() => undefined);
 }

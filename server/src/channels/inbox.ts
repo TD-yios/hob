@@ -87,20 +87,21 @@ export class ChannelInbox {
     const say = (text: string) => this.channels.say(line.id, chat, text);
 
     const here = this.channels.here(live, chat, event.private);
-    const node = line.node && this.target(line, event, !here.chat), text = event.text.trim(), command = parseCommand(text, line.botName);
+    const picked = this.target(line, event, !here.chat);
+    const node = picked?.node, text = event.text.trim(), command = parseCommand(text, line.botName);
     if (command) {
       this.asked(live, chat);
-      const reply = await runCommand(this.channels, line, node, command.name, command.args);
+      const reply = await runCommand(this.channels, line, line.node ? node : undefined, command.name, command.args);
       if ("text" in reply) return say(reply.text);
       return this.channels.queue(line.id, () => this.channels.outbox.menu(live, node!, chat, reply.menu, menuList(this.channels, line, node!, reply.menu)));
     }
-    if (!line.node || !node) return say(t("该线路尚未选择对话对象，请在 Hob 的「设置 → 渠道」中选择。"));
     if (text && await this.answered(live, event, text)) return;
+    if (!node) return say(t("该线路尚未选择对话对象，请在 Hob 的「设置 → 渠道」中选择。"));
 
     // 平台上新开的串里来了第一条消息，或者刚发过 /new：开一个新话题，把这条放进去
-    const threadId = chat.threadId && !here.chat && live.caps.threads && !store.nodeOfThread(line.id, chat.threadId) ? chat.threadId : undefined;
-    const fresh = supportsTopics(line.node, runtime.store) && (threadId || (!event.replyTo && store.current(line.id) === NEXT_TOPIC));
-    const into = fresh ? line.node : node;
+    const threadId = !picked?.borrowed && chat.threadId && !here.chat && live.caps.threads && !store.nodeOfThread(line.id, chat.threadId) ? chat.threadId : undefined;
+    const fresh = !picked?.borrowed && Boolean(line.node) && supportsTopics(line.node!, runtime.store) && (threadId || (!event.replyTo && store.current(line.id) === NEXT_TOPIC));
+    const into = fresh ? line.node! : node;
     if (!fresh && nodeState(runtime, node)?.closed) return say(t("该话题已关闭。可发送 /new 创建新话题，或在 Hob 中重新打开。"));
 
     const files = await this.download(live, into, event);
@@ -108,26 +109,37 @@ export class ChannelInbox {
     const replied = event.replyTo ? store.postByMessage(line.id, event.replyTo) : undefined;
     const body = { text, ...(files.length ? { files } : {}), ...(replied?.itemId && replied.said ? { quote: { itemId: replied.itemId, text: replied.said } } : {}), via: live.platform.id };
     let target = node;
-    if (!fresh) store.setDestination(node, here, this.channels.nowIso());
+    const dest = picked?.borrowed ? { ...here, borrowed: true as const } : here;
+    if (!fresh) store.setDestination(node, dest, this.channels.nowIso());
     const item = fresh
-      ? await createTopic(runtime, line.node, threadId && this.channels.mirror.takeTitle(line.id, threadId), (topic) => {
+      ? await createTopic(runtime, line.node!, threadId && this.channels.mirror.takeTitle(line.id, threadId), (topic) => {
           target = topic;
           store.setDestination(topic, here, this.channels.nowIso());
           if (threadId) store.setThread(line.id, topic, { id: threadId, title: nodeState(runtime, topic)!.name });
           else store.setCurrent(line.id, nodeKey(topic));
         }, body)
       : await sendToNode(runtime, node, body);
-    store.savePost(Object.assign(seen, { node: nodeKey(target), said: text.slice(0, 200), ...(item ? { itemId: item.id } : {}) }));
+    store.savePost(Object.assign(seen, { node: nodeKey(target), ...(picked?.borrowed ? { borrowed: true as const } : {}), said: text.slice(0, 200), ...(item ? { itemId: item.id } : {}) }));
   }
 
-  /** 这条消息是说给哪个对话的：话题串 → 对应的话题；回复 → 那条消息所在的对话；都不是就看现在说的是哪个话题。 */
-  private target(line: ChannelLine, event: Message, home: boolean): OwnerNode {
+  /** 这条消息是说给哪个对话的：引用借用发出的消息 → 发它的对话；话题串 → 对应的话题；回复 → 那条消息所在的对话；都不是就看现在说的是哪个话题。 */
+  private target(line: ChannelLine, event: Message, home: boolean): { node: OwnerNode; borrowed?: true } | undefined {
     const { store, runtime } = this.channels;
-    for (const key of [home && event.chat.threadId && store.nodeOfThread(line.id, event.chat.threadId), event.replyTo && store.postByMessage(line.id, event.replyTo)?.node]) {
-      const node = key ? parseNodeKey(key) : undefined;
-      if (node && nodeState(runtime, node) && this.channels.lineOf(node)?.id === line.id) return node;
+    const replied = event.replyTo ? store.postByMessage(line.id, event.replyTo) : undefined;
+    if (replied) {
+      const node = parseNodeKey(replied.node);
+      if (node && nodeState(runtime, node)) {
+        if (this.channels.lineOf(node)?.id === line.id) return { node };
+        if (replied.borrowed) return { node, borrowed: true };
+      }
     }
-    return this.channels.currentNode(line)!;
+    const threadKey = home && event.chat.threadId ? store.nodeOfThread(line.id, event.chat.threadId) : undefined;
+    if (threadKey) {
+      const node = parseNodeKey(threadKey);
+      if (node && nodeState(runtime, node) && this.channels.lineOf(node)?.id === line.id) return { node };
+    }
+    const current = this.channels.currentNode(line);
+    return current ? { node: current } : undefined;
   }
 
   private async download({ conn, line }: ChannelLive, node: OwnerNode, event: Message): Promise<string[]> {
@@ -203,7 +215,8 @@ export class ChannelInbox {
   /** 在聊天里操作了卡片，这件事接下来的回复也发到这里。 */
   private toHere(live: ChannelLive, chat: ChatRef, post: ChannelPost): void {
     const { store } = this.channels, node = parseNodeKey(post.node)!, last = store.destination(node);
-    store.setDestination(node, this.channels.here(live, chat, last?.chat?.chatId === chat.chatId && last.private), this.channels.nowIso());
+    const borrowed = this.channels.lineOf(node)?.id !== live.line.id;
+    store.setDestination(node, { ...this.channels.here(live, chat, last?.chat?.chatId === chat.chatId && last.private), ...(borrowed ? { borrowed: true as const } : {}) }, this.channels.nowIso());
   }
 
   private async press(live: ChannelLive, chat: ChatRef, post: ChannelPost, token: string, values?: Record<string, unknown>, callbackId?: string): Promise<void> {

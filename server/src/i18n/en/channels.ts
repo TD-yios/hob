@@ -246,6 +246,7 @@ export const channelsEn: Record<string, TranslationEntry> = {
   "将清除已保存的凭据，Hob 中的对话会保留。": "Saved credentials will be erased. Conversations stay in Hob.",
   "删除": "Delete",
   "准备接入聊天渠道": "Getting ready to connect a chat app",
+  "发到聊天软件": "Sending to chat app",
   "对话对象": "Talks to",
   "线路启停": "Line on or off",
   "线路名称": "Line name",

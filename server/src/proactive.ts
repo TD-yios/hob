@@ -528,10 +528,10 @@ export class ProactiveService {
     this.save({ ...state, spoken: { date: today, count: count + 1 } });
   }
 
-  /** 这一轮真的发出了东西（文字、卡片或交出去的事），而不是回了 NO_REPLY 或报错。 */
+  /** 这一轮真的发出了东西（文字、卡片或发到聊天软件），而不是回了 NO_REPLY 或报错。 */
   private spoke(outcome: TurnOutcome): boolean {
     if (outcome.error || outcome.silent) return false;
-    return Boolean(outcome.text);
+    return Boolean(outcome.text || outcome.sentChannel);
   }
 
   /** 用户最近 15 分钟里在任何一个对话（单聊、话题、群）中发过消息；助手转进会话的交接不算。 */

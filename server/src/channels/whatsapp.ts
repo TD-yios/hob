@@ -321,6 +321,7 @@ export function whatsappPlatform(root = META_GRAPH_ROOT): ChannelPlatform {
       files: true,
       maxFile: MAX_FILE_BYTES,
       buttons: { perRow: 3, max: MAX_LIST_ROWS },
+      replyHours: 24,
     },
     test: async (values) => {
       const phone = values.phoneNumberId?.trim() ?? "";

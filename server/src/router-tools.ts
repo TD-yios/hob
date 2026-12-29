@@ -1,5 +1,6 @@
 import { currentLocale, t } from "../../shared/i18n.ts";
 import { Type } from "typebox";
+import { cardNeedsRecord, parseReply } from "simple-intelligent-ui";
 import { propArtSchema } from "./prop-art-schema.ts";
 import { createReadToolDefinition, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -23,7 +24,7 @@ import { DEFAULT_AVATAR_SERIES, avatarName, canGenerateAvatars, getAvatarSeries,
 import { buildAdminTools } from "./admin-tools.ts";
 import { buildSettingsTools, settingsUnchanged } from "./settings-tools.ts";
 import { buildWebhookTools } from "./webhook-tools.ts";
-import type { Approval, ApprovalQuestion, ApprovalQuestionInput, AssistantTopic, CustomProp, Job, Place, Routine, RoutineCheck } from "../../shared/types.ts";
+import type { Approval, ApprovalQuestion, ApprovalQuestionInput, AssistantTopic, CustomProp, Group, Job, Place, Routine, RoutineCheck } from "../../shared/types.ts";
 import { ADD_PASSKEY_DESCRIPTION, isIsolatedScreen, LOGIN_DESCRIPTION, LOGIN_DESCRIPTION_PLAIN, loginParameters, loginCard, loginSiteLabel, prepareLogin, preparePasskeyAdd } from "./login.ts";
 import { buildRouterDesktopScreenTool, formatStartJobDesktopNote, isDesktopEnabled, parseStartJobDesktopOption, START_JOB_DESKTOP_SCHEMA } from "./desktop-screen-tools.ts";
 import { DESKTOP_BROWSER_UI_DESCRIPTION, DESKTOP_BROWSER_UI_PARAMS, prepareDesktopBrowserUi } from "./desktop-browser-ui.ts";
@@ -54,8 +55,8 @@ import { askOptions, cleanRecommended, unnumber } from "./worker-tools.ts";
 import { updateTodosTool } from "./todos.ts";
 import { searchHistory } from "./history.ts";
 import { saveSkillTool } from "./save-skill.ts";
-import { lockedByParent, resolveCwd } from "./ownership.ts";
-import { computerPlace, HOB_SIDE, parseComputerPlace } from "../../shared/computers.ts";
+import { lockedByParent, nodeKey, nodeOf, resolveCwd } from "./ownership.ts";
+import { computerPlace, HOB_SIDE, parseComputerPlace, type ComputerPlace } from "../../shared/computers.ts";
 import { CODING_AGENTS } from "./computers/coding-agents.ts";
 import { CodingAgentOff } from "./computers/manager.ts";
 import { askCodingAgent } from "./setup-cards.ts";
@@ -233,6 +234,193 @@ function fileMeta(path: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** 校验并准备要发进对话的文件（send_file 和 send_to_channel 共用）。dryRun 仅校验，不复制。 */
+async function prepareFileToSend(
+  runtime: HobRuntime,
+  assistantId: string,
+  rawPath: string,
+  options: { here: (path: string) => Promise<string>; cwd: string; dryRun?: boolean },
+): Promise<{ ok: true; path: string; name: string; meta?: string } | { ok: false; error: string }> {
+  const { store } = runtime;
+  let requested: string;
+  try { requested = await options.here(rawPath); }
+  catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) }; }
+  const sandbox = sandboxFor(runtime.home);
+  if (sandbox.kind === "container" && relative(runtime.home, requested).startsWith("..")) {
+    const data = await sandbox.readFile(requested);
+    if (!options.dryRun) {
+      const copy = join(assistantFilesDir(runtime.home, assistantId, "sent"), randomUUID().slice(0, 8), basename(requested));
+      mkdirSync(dirname(copy), { recursive: true });
+      writeFileSync(copy, data);
+      requested = copy;
+    }
+  }
+  // 迁移后的老路径直接换到新位置（不给模型提示），卡片里存新路径
+  let path = existsSync(requested) ? requested : resolveMovedPath(runtime.home, requested);
+  if (!existsSync(path)) return { ok: false, error: `文件不存在：${requested}` };
+  const sensitive = checkSensitivePath(path, runtime.home);
+  if (sensitive) return { ok: false, error: `${sensitive}：${path}` };
+  // 页面只读得到 Hob 自己的目录和任务工作目录：外部目录（含绑定的项目目录）文件复制一份进 files/sent/ 再发，同时拦截敏感文件
+  const homeScope = lookupFile(runtime.home, path, []);
+  if (!homeScope.ok && homeScope.error !== OUTSIDE_HOB) return { ok: false, error: `${homeScope.error}：${path}` };
+  if (!homeScope.ok) {
+    const workScope = lookupFile(runtime.home, path, [...store.jobs().flatMap((job) => localCwd(job.cwd) ?? []), options.cwd]);
+    if (!workScope.ok && workScope.error !== OUTSIDE_HOB) return { ok: false, error: `${workScope.error}：${path}` };
+    if (!statSync(path).isFile()) return { ok: false, error: `这是目录，不是文件：${path}` };
+    if (!options.dryRun) {
+      const copy = join(assistantFilesDir(runtime.home, assistantId, "sent"), randomUUID().slice(0, 8), basename(path));
+      mkdirSync(dirname(copy), { recursive: true });
+      copyFileSync(path, copy);
+      path = copy;
+    }
+  } else if (!statSync(path).isFile()) {
+    return { ok: false, error: `这是目录，不是文件：${path}` };
+  }
+  let name = basename(path);
+  let meta = fileMeta(path);
+  if (isInPagesDir(relative(runtime.home, resolve(path))) && extname(path).toLowerCase() === ".html") {
+    const html = await readFile(path, "utf8");
+    const title = html.match(/<title>([\s\S]*?)<\/title>/)?.[1];
+    const summary = html.match(/<header class="hd"><h1>[\s\S]*?<\/h1><p>([\s\S]*?)<\/p><\/header>/)?.[1];
+    const unescape = (value: string) => value.replace(/&(amp|lt|gt|quot);/g, (_, key: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"' })[key]!);
+    if (title !== undefined && summary !== undefined) { name = unescape(title); meta = unescape(summary); }
+  }
+  return { ok: true, path, name, ...(meta ? { meta } : {}) };
+}
+
+export interface SendToChannelOptions {
+  boundComputer?: ComputerPlace;
+  currentGroup?: Group;
+  desktop?: DesktopToolSession;
+  /** 试跑模式：校验参数和文件，但不真正发出、不往对话加条目 */
+  trial?: boolean;
+  onTrialSend?: () => void;
+  /** 检查脚本重试去重：记下已发出的签名，重试时跳过重复项 */
+  dedup?: { sent: Map<string, number>; skip?: Map<string, number> };
+}
+
+/** 主动发一条消息到用户自己的聊天软件；至少有一条已配对、未停用的线路时才返回工具。 */
+export function buildSendToChannelTool(
+  runtime: HobRuntime,
+  assistantId: string,
+  place: Place | undefined,
+  cwd: string,
+  options: SendToChannelOptions = {},
+): Tool | undefined {
+  const initialLines = runtime.channels.usableLines();
+  if (!initialLines.length) return undefined;
+  const here = (path: string) => bringHere(runtime, assistantId, path, {
+    cwd,
+    ...(options.boundComputer ? { bound: options.boundComputer } : {}),
+    ...(options.currentGroup ? { group: options.currentGroup } : {}),
+    ...(options.desktop ? { desktop: options.desktop } : {}),
+  });
+  const channelDesc = `可选${initialLines.length === 1 ? "（现在只有一条可用线路，可以不填）" : "，有不止一条可用线路时必填"}，填线路 id。现在能用的线路：\n${initialLines.map((line) => runtime.channels.lineOptionText(line)).join("\n")}`;
+  return {
+    name: "send_to_channel",
+    label: "发到聊天软件",
+    description: "发一条消息到用户自己的聊天软件，对话里也会留下同一条，不用再说一遍。用户说了要发到哪个聊天软件，或者约好到时候发过去时用；直接回复用户当前的话不用它。",
+    parameters: Type.Object({
+      text: Type.Optional(Type.String({ description: "要发的消息正文，支持 Markdown 和卡片；text 和 files 至少填一项" })),
+      files: Type.Optional(Type.Array(Type.String(), { description: "要一起发的文件路径数组；相对路径以当前工作目录为准" })),
+      channel: Type.Optional(Type.String({ description: channelDesc })),
+    }),
+    execute: async (_id, params: { text?: string; files?: string[]; channel?: string }) => {
+      const text = typeof params.text === "string" ? params.text.trim() : "";
+      const rawFiles = Array.isArray(params.files) ? params.files.map((item) => String(item).trim()).filter(Boolean) : [];
+      if (!text && !rawFiles.length) return fail("text 和 files 至少填一项。");
+      const usable = runtime.channels.usableLines();
+      if (!usable.length) return fail("现在没有已配对且启用的聊天线路。");
+      const listText = () => `现在能用的线路：\n${usable.map((item) => runtime.channels.lineOptionText(item)).join("\n")}`;
+      const requestedId = typeof params.channel === "string" ? params.channel.trim() : "";
+      let line = requestedId ? usable.find((item) => item.id === requestedId) : usable.length === 1 ? usable[0] : undefined;
+      if (!line) {
+        if (!requestedId) return fail(`有不止一条可用线路，请填 channel 指定线路 id。\n${listText()}`);
+        const existing = runtime.channels.store.line(requestedId);
+        if (!existing) return fail(`没有这条线路：${requestedId}。\n${listText()}`);
+        if (existing.disabled) return fail(`线路 ${requestedId} 已停用。\n${listText()}`);
+        return fail(`线路 ${requestedId} 还没有配对。\n${listText()}`);
+      }
+      const preparedFiles: { path: string; name: string; meta?: string }[] = [];
+      for (const rawFile of rawFiles) {
+        const prepared = await prepareFileToSend(runtime, assistantId, rawFile, { here, cwd, dryRun: options.trial });
+        if (!prepared.ok) return fail(prepared.error);
+        preparedFiles.push(prepared);
+      }
+      const label = runtime.channels.lineDisplayName(line);
+      if (options.trial) {
+        options.onTrialSend?.();
+        return ok(`试跑：没有真的发出（目标：${label}）。`);
+      }
+      const dedupKey = options.dedup ? JSON.stringify([line.id, text, rawFiles]) : undefined;
+      if (options.dedup?.skip && dedupKey) {
+        const remaining = options.dedup.skip.get(dedupKey) ?? 0;
+        if (remaining > 0) {
+          options.dedup.skip.set(dedupKey, remaining - 1);
+          return ok(`上次检查尝试时已发到 ${label}，重试时跳过重复发送。`);
+        }
+      }
+      const node = nodeOf(assistantId, place, runtime.store);
+      const delegationId = runtime.router.currentDelegation(assistantId, place);
+      const postIds: string[] = [];
+      if (text) {
+        // 正文里带交互卡片时先建记录，让 outbox 同步发出时就能带上可操作的卡片按钮
+        let cards: (string | null)[] | undefined;
+        const createdRecords: { id: string; cardIndex: number; digest: string }[] = [];
+        if (/<card\b/i.test(text)) {
+          const parsed = parseReply(text);
+          let cardIndex = 0;
+          const ids = parsed.segments.flatMap((segment) => {
+            if (segment.type !== "card") return [];
+            const index = cardIndex;
+            cardIndex += 1;
+            if (!cardNeedsRecord(segment.card)) return [null];
+            const recorded = runtime.router.recordInlineCard(assistantId, place, segment.card);
+            if (!recorded.ok) return [null];
+            createdRecords.push({ id: recorded.id, cardIndex: index, digest: segment.digest });
+            return [recorded.id];
+          });
+          if (ids.some((id) => id !== null)) cards = ids;
+        }
+        const item = await runtime.router.addItem(assistantId, {
+          kind: "assistant",
+          text,
+          ...(cards ? { cards } : {}),
+          via: line.platform,
+          viaLine: line.id,
+        }, place);
+        for (const entry of createdRecords) {
+          const record = runtime.store.card(entry.id);
+          if (record && !record.source) {
+            runtime.router.updateCard({ ...record, source: { itemId: item.id, cardIndex: entry.cardIndex, digest: entry.digest } });
+          }
+        }
+        postIds.push(`${line.id}/${nodeKey(node)}/${item.id}`);
+      }
+      for (const file of preparedFiles) {
+        const item = await runtime.router.addItem(assistantId, {
+          kind: "file",
+          path: file.path,
+          name: file.name,
+          ...(file.meta ? { meta: file.meta } : {}),
+          via: line.platform,
+          viaLine: line.id,
+        }, place);
+        if (delegationId) runtime.delegations.addFile(delegationId, file.path);
+        postIds.push(`${line.id}/${nodeKey(node)}/${item.id}`);
+      }
+      if (options.dedup && !options.dedup.skip && dedupKey) {
+        options.dedup.sent.set(dedupKey, (options.dedup.sent.get(dedupKey) ?? 0) + 1);
+      }
+      const result = await runtime.channels.outbox.waitPosts(line.id, postIds, 15_000);
+      if (result.state === "sent") return ok(`已发到 ${label}。`);
+      if (result.state === "offline") return ok(`${label} 现在没连上，已存着，连上后发出。`);
+      if (result.state === "failed") return ok(`没能发到 ${label}：${result.reason}。已给用户的手机发了推送。`);
+      return ok(`正在发往 ${label}（15 秒内未收到平台回执），发出后会留在本对话里，发不出去会给用户的手机补发推送。`);
+    },
+  };
 }
 
 /** 一个助手的 Router 能用的全部工具。改状态的工具都写卡片 + 发事件。 */
@@ -1152,50 +1340,17 @@ export function buildRouterTools(
       description: "把一个文件（任务交来的文件、截图、任务生成的图）作为卡片发到对话里，图片直接显示。",
       parameters: Type.Object({ path: Type.String({ description: "文件路径；相对路径以你的工作目录为准" }) }),
       execute: async (_id, params: any) => {
-        let requested: string;
-        try { requested = await here(String(params.path)); }
-        catch (error) { return fail(error instanceof Error ? error.message : String(error)); }
+        const prepared = await prepareFileToSend(runtime, assistantId, String(params.path), { here, cwd });
+        if (!prepared.ok) return fail(prepared.error);
         const delegationId = router.currentDelegation(assistantId, place);
-        const sandbox = sandboxFor(runtime.home);
-        if (sandbox.kind === "container" && relative(runtime.home, requested).startsWith("..")) {
-          // 数据目录外的（多半在 /tmp）只有容器里看得到：读出来存一份再发
-          const copy = join(assistantFilesDir(runtime.home, assistantId, "sent"), randomUUID().slice(0, 8), basename(requested));
-          const data = await sandbox.readFile(requested);
-          mkdirSync(dirname(copy), { recursive: true });
-          writeFileSync(copy, data);
-          requested = copy;
-        }
-        // 迁移后的老路径直接换到新位置（不给模型提示），卡片里存新路径
-        let path = existsSync(requested) ? requested : resolveMovedPath(runtime.home, requested);
-        if (!existsSync(path)) return fail(`文件不存在：${requested}`);
-        const sensitive = checkSensitivePath(path, runtime.home);
-        if (sensitive) return fail(`${sensitive}：${path}`);
-        // 页面只读得到 Hob 自己的目录和任务工作目录：外部目录（含绑定的项目目录）文件复制一份进 files/sent/ 再发，同时拦截敏感文件
-        const homeScope = lookupFile(runtime.home, path, []);
-        if (!homeScope.ok && homeScope.error !== OUTSIDE_HOB) return fail(`${homeScope.error}：${path}`);
-        if (!homeScope.ok) {
-          const workScope = lookupFile(runtime.home, path, [...store.jobs().flatMap((job) => localCwd(job.cwd) ?? []), cwd]);
-          if (!workScope.ok && workScope.error !== OUTSIDE_HOB) return fail(`${workScope.error}：${path}`);
-          if (!statSync(path).isFile()) return fail(`这是目录，不是文件：${path}`);
-          const copy = join(assistantFilesDir(runtime.home, assistantId, "sent"), randomUUID().slice(0, 8), basename(path));
-          mkdirSync(dirname(copy), { recursive: true });
-          copyFileSync(path, copy);
-          path = copy;
-        }
-        let name = basename(path);
-        let meta = fileMeta(path);
-        if (isInPagesDir(relative(runtime.home, resolve(path))) && extname(path).toLowerCase() === ".html") {
-          const html = await readFile(path, "utf8");
-          const title = html.match(/<title>([\s\S]*?)<\/title>/)?.[1];
-          const summary = html.match(/<header class="hd"><h1>[\s\S]*?<\/h1><p>([\s\S]*?)<\/p><\/header>/)?.[1];
-          const unescape = (value: string) => value.replace(/&(amp|lt|gt|quot);/g, (_, key: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"' })[key]!);
-          if (title !== undefined && summary !== undefined) { name = unescape(title); meta = unescape(summary); }
-        }
-        await router.addItem(assistantId, { kind: "file", path, name, ...(meta ? { meta } : {}) }, place);
-        if (delegationId) runtime.delegations.addFile(delegationId, path);
+        await router.addItem(assistantId, { kind: "file", path: prepared.path, name: prepared.name, ...(prepared.meta ? { meta: prepared.meta } : {}) }, place);
+        if (delegationId) runtime.delegations.addFile(delegationId, prepared.path);
         return ok("已发送。");
       },
     },
+    ...(buildSendToChannelTool(runtime, assistantId, place, cwd, { boundComputer, currentGroup, desktop })
+      ? [buildSendToChannelTool(runtime, assistantId, place, cwd, { boundComputer, currentGroup, desktop })!]
+      : []),
     {
       name: "set_avatar",
       label: "更换头像",

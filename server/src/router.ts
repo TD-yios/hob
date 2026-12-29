@@ -252,6 +252,7 @@ export interface TurnOutcome {
   workDone: boolean;
   dispatched: boolean;
   silent: boolean;
+  sentChannel?: true;
   userInitiated: boolean;
   externalDriven: boolean;
   bypassBusy: boolean;
@@ -292,7 +293,7 @@ async function eventContent(home: string, text: string, files: string[] | undefi
  * 群里给做事、沟通和管理本群规则、定时、技能的工具；页面按助手存，进群要另做。
  */
 const GROUP_TOOL_NAMES = new Set([
-  "read", "read_tool_output", "bash", "desktop_app", "edit", "write", "search_history", "search_plugins", "search_market_apps", "check_job", "start_job", "reply_job", "stop_job", "ask_user", "send_file", "react", "save_skill", "review_job", "set_rule", "remove_rule", "create_routine", "update_routine", "delete_routine", "show_webhook", "create_webhook", "update_webhook", "delete_webhook", "delete_skill", "update_todos", "start_app", "stop_app", "show_app", "delete_app", "install_market_app", "show_app_env", "update_app_env", "request_app_secrets",
+  "read", "read_tool_output", "bash", "desktop_app", "edit", "write", "search_history", "search_plugins", "search_market_apps", "check_job", "start_job", "reply_job", "stop_job", "ask_user", "send_file", "send_to_channel", "react", "save_skill", "review_job", "set_rule", "remove_rule", "create_routine", "update_routine", "delete_routine", "show_webhook", "create_webhook", "update_webhook", "delete_webhook", "delete_skill", "update_todos", "start_app", "stop_app", "show_app", "delete_app", "install_market_app", "show_app_env", "update_app_env", "request_app_secrets",
   "find_knowledge", "search_knowledge", "web_search", "web_fetch", "generate_image", "login", "fill_new_password", "desktop_screen",
   "browser", "desktop_window", "desktop_screenshot", "desktop_action", "desktop_browser_ui",
   "open_topic", "close_topic", "report_back",
@@ -390,6 +391,8 @@ interface RouterState {
   turnSilent?: boolean;
   /** 这一轮成功点过表情回应：只点表情没出文字时不推「做完了」 */
   turnReacted?: boolean;
+  /** 这一轮成功调用过 send_to_channel：之后回 NO_REPLY 属正常，不挂 👀 也不算没回应 */
+  turnSentChannel?: boolean;
   /** 这一轮收到的用户消息（单聊）：以 NO_REPLY 收尾时替助手在它上面挂 👀 */
   turnUserItem?: string;
   /** 模型读到的最近一条用户消息来自哪，回复就发去哪；还在排队的下一条不影响这次。 */
@@ -1836,6 +1839,7 @@ export class RouterManager {
         state.overflowCompactionKind = undefined;
         state.turnTruncated = undefined;
         state.turnReacted = undefined;
+        state.turnSentChannel = undefined;
         state.turnSilent = undefined;
         state.turnDispatched = false;
         state.turnCardTitle = undefined;
@@ -2055,6 +2059,7 @@ export class RouterManager {
       const toolFailed = event.isError || Boolean((event.result as { isError?: boolean } | undefined)?.isError);
       const terminated = Boolean((event.result as { terminate?: boolean } | undefined)?.terminate);
       if (event.toolName === "react" && !toolFailed) state.turnReacted = true;
+      if (event.toolName === "send_to_channel" && !toolFailed) state.turnSentChannel = true;
       if (!toolFailed && (DISPATCH_TOOLS.has(event.toolName) || (APPROVAL_TOOLS.has(event.toolName) && terminated))) {
         state.turnDispatched = true;
       }
@@ -3354,6 +3359,7 @@ export class RouterManager {
         state.turnDispatched = false;
         state.turnSilent = undefined;
         state.turnReacted = undefined;
+        state.turnSentChannel = undefined;
         state.turnLastText = undefined;
         state.turnCardTitle = undefined;
         state.turnFailure = undefined;
@@ -3526,19 +3532,20 @@ export class RouterManager {
     const error = state.turnFailure;
     const busy = todosBusy(this.runtime, state.assistantId, state.place);
     if (!error && !busy) releaseIdleTodos(this.runtime, state.assistantId, state.place);
-    // 收到了用户的消息、这一轮回了 NO_REPLY、自己也没点表情也没有发展示卡片：替它挂 👀，用户看得出消息到了
-    if (!state.place.groupId && state.turnSilent && !state.turnCardTitle && state.turnUserItem && !this.stateOf(state.assistantId, state.place).reactions?.[state.turnUserItem]?.[state.assistantId]) {
+    // 收到了用户的消息、这一轮回了 NO_REPLY、自己也没点表情也没有发展示卡片、也没有发到聊天软件：替它挂 👀，用户看得出消息到了
+    if (!state.place.groupId && state.turnSilent && !state.turnCardTitle && !state.turnSentChannel && state.turnUserItem && !this.stateOf(state.assistantId, state.place).reactions?.[state.turnUserItem]?.[state.assistantId]) {
       this.react(state.assistantId, "👀", state.turnUserItem, state.place);
     }
     const bodyText = state.turnLastText || state.turnCardTitle;
     const reactedOnly = Boolean(state.turnReacted && !bodyText);
-    const silent = Boolean((state.turnSilent && !state.turnCardTitle) || reactedOnly);
+    const silent = Boolean(!state.turnSentChannel && ((state.turnSilent && !state.turnCardTitle) || reactedOnly));
     const outcome: TurnOutcome = {
       ...(bodyText && !silent ? { text: bodyText } : {}),
       ...(error ? { error } : {}),
       workDone: state.turnWorkDone,
       dispatched: state.turnDispatched,
       silent,
+      ...(state.turnSentChannel ? { sentChannel: true as const } : {}),
       userInitiated: state.turnUserInitiated,
       externalDriven: state.turnExternalDriven,
       bypassBusy: state.turnBypassBusy,
@@ -3592,6 +3599,7 @@ export class RouterManager {
     state.turnFailure = undefined;
     state.turnSilent = undefined;
     state.turnReacted = undefined;
+    state.turnSentChannel = undefined;
     state.turnUserItem = undefined;
     state.turnDestination = undefined;
     state.turnLastText = undefined;
@@ -4101,6 +4109,7 @@ export class RouterManager {
         state.turnDispatched = false;
         state.turnSilent = undefined;
         state.turnReacted = undefined;
+        state.turnSentChannel = undefined;
         state.turnLastText = undefined;
         state.turnCardTitle = undefined;
         state.turnFailure = undefined;
