@@ -417,19 +417,8 @@ function retryWaitText(waitedMs: number): string {
   return seconds >= 60 ? t("{n} 分钟", { n: Math.round(seconds / 60) }) : t("{n} 秒", { n: seconds });
 }
 
-/** 放弃多次重试时给用户看的收尾；一次就失败仍沿用原来的详细提示。 */
-export function retryFailureText(raw: string | undefined, modelName: string | undefined, attempts: number, waitedMs: number, forReply: boolean): string {
-  const name = modelName?.trim() || t("模型");
-  const status = raw?.match(/\b(401|403|429|500|502|503|504|520|524|525)\b/)?.[1];
-  const modelError = status ? t("{model} 返回 {status}", { model: name, status }) : t("{model} 调用失败", { model: name });
-  const retries = Math.max(1, attempts - 1);
-  const detail = t("{error}，重试 {attempts} 次仍未成功（共等待约 {waited}）。可以重新发送，或换一个模型。", {
-    error: modelError,
-    attempts: retries,
-    waited: retryWaitText(waitedMs),
-  });
-  return forReply ? t("未能回复：{detail}", { detail }) : detail;
-}
+/** 模型那边一时用不了、重试也没用时给用户看的那一句。真正的原因在日志和给助手的记录里。 */
+export const modelUnavailable = (): string => t("模型暂不可用，请稍后再试。");
 
 /** 只给助手看的事实记录，不复用用户提示里的措辞。 */
 export function retryFailureModelNote(raw: string | undefined, modelName: string | undefined, attempts: number, waitedMs: number, transient: boolean): string {

@@ -201,7 +201,7 @@ describe("首次使用引导卡片", () => {
       return [<Home />, <PhoneHome />, <Chat />].map((page) => renderToStaticMarkup(page));
     };
     for (const html of show(false)) {
-      expect(html).toContain("模型服务暂不可用");
+      expect(html).toContain("模型暂不可用");
       expect(html).toContain("请稍后再试。如仍无法使用，请联系管理员。");
       expect(html).not.toMatch(/添加一个模型|添加服务商/);
     }

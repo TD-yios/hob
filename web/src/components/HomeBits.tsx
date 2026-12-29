@@ -23,7 +23,7 @@ export function SetupModelCard({ home }: { home?: boolean }) {
     <div className={home ? "home-setup" : "setup"}>
       {member ? (
         <div>
-          <div className="home-setup-t">{own ? t("添加一个模型") : t("模型服务暂不可用")}</div>
+          <div className="home-setup-t">{own ? t("添加一个模型") : t("模型暂不可用")}</div>
           <div className="note">{own ? t("填写自己的 API Key 后即可开始对话。") : t("请稍后再试。如仍无法使用，请联系{admin}。", { admin: staff() })}</div>
         </div>
       ) : <div className={home ? "home-setup-t" : undefined}>{t("添加一个模型")}</div>}

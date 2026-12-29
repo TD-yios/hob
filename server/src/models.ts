@@ -41,7 +41,8 @@ import {
   thinkingPlan,
 } from "../../shared/thinking.ts";
 import type { PiHost } from "./pi.ts";
-import { admin, ownKeysOf } from "./quota.ts";
+import { ownKeysOf } from "./quota.ts";
+import { modelUnavailable } from "./text.ts";
 import { isHostHome } from "./user-context.ts";
 
 // 思考档的规则（档位、默认范围、默认字符、规整）在 shared/thinking.ts：前后端和假后端共用一份。
@@ -127,7 +128,7 @@ export class ModelCatalog {
   /** 管理员排在第一个的共用模型 */
   private firstShared?: string;
   /** 服务方给共用模型写的用途，按模型的引用 */
-  sharedUses: Record<string, Pick<ModelInfo, "note" | "scores">> = {};
+  sharedUses: Record<string, Partial<Pick<ModelInfo, "name" | "note" | "scores">>> = {};
   private loadedAt = 0;
   private loading?: Promise<void>;
   private generation = 0;
@@ -211,7 +212,7 @@ export class ModelCatalog {
     this.firstShared = first && `${first.provider}/${first.id}`;
     const nextList = models
       .map((model) => infoOf(model, this.settings()))
-      .map((info) => ({ ...info, ...this.sharedUses[info.ref] }))
+      .map((info) => { const { name, ...use } = this.sharedUses[info.ref] ?? {}; return { ...info, ...use, ...(name ? { name: t(name) } : {}) }; })
       .filter((model) => {
         const deadline = usability.get(model.provider);
         return deadline === undefined || currentNow < deadline;
@@ -444,9 +445,8 @@ function missingModel(): NoModelError {
 }
 
 /** 同上，按是谁来说：用着服务方给的模型的，不叫他去配；没有给、能用自己 Key 的，请他添加。 */
-export const noModelNote = (home: string): string => (isHostHome(home) ? NO_MODEL_NOTE : ownKeysOf(home)
-  ? !givenModels(home) ? t("尚无可用模型。请在「设置 → 服务商」中添加自己的 API Key。") : t("模型服务暂不可用，请稍后再试。如仍无法使用，请联系{admin}，或在「设置 → 服务商」中添加自己的 API Key。", { admin: admin() })
-  : t("模型服务暂不可用，请稍后再试。如仍无法使用，请联系{admin}。", { admin: admin() }));
+export const noModelNote = (home: string): string => (isHostHome(home) ? NO_MODEL_NOTE : ownKeysOf(home) && !givenModels(home)
+  ? t("尚无可用模型。请在「设置 → 服务商」中添加自己的 API Key。") : modelUnavailable());
 
 /** Router 这一轮用哪个模型：助手自己的对话模型，没有就全局。 */
 export function conversationPick(settings: ModelSettings, assistant: Assistant): ModelPick {

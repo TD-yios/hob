@@ -5,7 +5,7 @@ import { makeHob, waitFor, type TestHob } from "./helpers.ts";
 
 const UPSTREAM = 'my-gateway API error (502): {"message":"Bad Gateway"}';
 const failed = () => fauxAssistantMessage("", { stopReason: "error", errorMessage: UPSTREAM });
-const LINE = "未能回复：faux-1 返回 502，重试 2 次仍未成功（共等待约 0 秒）。可以重新发送，或换一个模型。";
+const LINE = "模型暂不可用，请稍后再试。";
 
 /** 重试三次再放弃，但间隔调成 1 毫秒：要验的是放弃以后留下什么，不是退避多久。 */
 const options = { memory: "off" as const, retry: { maxRetries: 2, baseDelayMs: 1 } };
@@ -79,7 +79,7 @@ describe("调用模型失败要说出来", () => {
       hob.faux.setResponses(Array.from({ length: 8 }, () => failed()));
       const job = await hob.runtime.jobs.start("hob", { title: "查磁盘", instruction: "查磁盘" });
       await hob.runtime.jobs.waitIdle();
-      expect(hob.runtime.store.job(job.id)).toMatchObject({ status: "failed", statusReason: "faux-1 返回 502，重试 2 次仍未成功（共等待约 0 秒）。可以重新发送，或换一个模型。" });
+      expect(hob.runtime.store.job(job.id)).toMatchObject({ status: "failed", statusReason: "模型暂不可用，请稍后再试。" });
     } finally { hob.close(); }
   });
 });

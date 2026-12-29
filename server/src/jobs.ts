@@ -60,7 +60,7 @@ import { combinedSkills, recordSkillUse, usableAssistantSkills } from "./assista
 import { backgroundSettings } from "../../shared/background.ts";
 import { jobReopenNote, type EventDetails, type JobReopenKind } from "./router.ts";
 import type { HobRuntime } from "./runtime.ts";
-import { modelCallFailureText, isRetryableModelError, retryActivityLabel, retryFailureModelNote, retryFailureText, sanitizeModelErrorMessage, showPath } from "./text.ts";
+import { modelCallFailureText, isRetryableModelError, retryActivityLabel, modelUnavailable, retryFailureModelNote, sanitizeModelErrorMessage, showPath } from "./text.ts";
 import { monthDayText, monthDayTimeText } from "./time.ts";
 import { SEDIMENT_PROMPT_HEAD, STEP_EVENT_LIMIT, JOB_REMINDER_LEAD, browserCommandLabel, browserToolLabel, contextPercentOf, deriveSteps, reminderStep, replyMs, textOfContent, toolStep, withOutput } from "./transcript.ts";
 import { registerAddPasskeyTool, registerAskTool, registerDesktopBrowserUiTool, registerDesktopScreenTool, registerFillNewPasswordTool, registerImageTool, registerLoginTool, registerReportTool, registerSave2faTool, registerSubmitAppReleaseTool } from "./worker-tools.ts";
@@ -1543,7 +1543,7 @@ export class JobManager {
     if (worker.askedFollowUp) {
       await this.finish(worker.job.id, worker.turnError ? "failed" : "stuck", undefined, worker.turnError
         ? worker.retryAttempts && worker.retryAttempts > 1
-          ? retryFailureText(worker.turnError, worker.turnErrorModel, worker.retryAttempts, worker.retryWaitedMs ?? 0, false)
+          ? modelUnavailable()
           : modelCallFailureText(worker.turnError, worker.turnErrorModel)
         : "未提交结果");
       return;

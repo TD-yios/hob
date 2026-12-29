@@ -87,8 +87,8 @@ export interface LoginLink extends Omit<AuthInfo["providers"][number], "app"> {
 /** 管理的人看到的一种登录方式。id 是 password，或者 AuthInfo 的 providers 里的 */
 export interface SignInMethod { id: string; name: string; email?: string; since: string; /** 上次用它登录；这一项加上以前的登录没有记 */ usedAt?: string }
 
-/** 给大家用的一个模型。id 是别人那边看到、存进对话和设置的编号，换上游时留着它只换 ref；note、scores 是用途说明，没写就按名称推测 */
-export interface SharedModel { id: string; ref: string; note?: string; scores?: ModelScores }
+/** 给大家用的一个模型。id 是别人那边看到、存进对话和设置的编号，换上游时留着它只换 ref；name 是另起的名字，写中文原文，不写就用上游的；note、scores 是用途说明，没写就按上游的名称推测 */
+export interface SharedModel { id: string; ref: string; name?: string; note?: string; scores?: ModelScores }
 
 /** 除了模型，主人还能给大家用的几样 */
 export const SHARED_WAYS = ["search", "image", "embedding"] as const;

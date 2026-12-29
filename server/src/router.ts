@@ -78,7 +78,7 @@ import {
   overflowCompactionModelNote,
   retryActivityLabel,
   retryFailureModelNote,
-  retryFailureText,
+  modelUnavailable,
   isRetryableModelError,
   sanitizeErrorSummary,
   sanitizeModelErrorMessage,
@@ -3670,7 +3670,7 @@ export class RouterManager {
         ? truncatedReplyText(modelName, state.session?.model?.provider === SHARED_PROVIDER)
         : modelCallFailureText(error, modelName, true);
     const withRetry = error && !showOverflow && state.retryAttempts && state.retryAttempts > 1
-      ? retryFailureText(error, modelName, state.retryAttempts, state.retryWaitedMs ?? 0, true)
+      ? modelUnavailable()
       : text;
     await this.note(state, "info", withRetry);
     // 单聊里这一行是卡片，不进模型上下文：另记一句面向模型的事实说明，下一轮它知道上一轮没有回出去。群里那行本来就在时间线上

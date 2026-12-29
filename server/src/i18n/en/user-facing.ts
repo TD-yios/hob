@@ -13,7 +13,6 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "我想给家里人写封信，你先问我几件事，再起草": "I want to write a letter to my family. Ask me a few things first, then draft it.",
   "想学点新的？选一样，每天陪你练十分钟。": "Want to learn something new? Pick one and we'll practise ten minutes a day.",
   "我想学点新的，你给我几个选择，选好以后每天陪我练十分钟": "I want to learn something new. Give me a few options, then practise with me ten minutes a day.",
-  "开始": "Start",
   "好": "OK",
   "来吧": "Let's go",
   "试试": "Try it",

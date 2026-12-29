@@ -102,7 +102,7 @@ describe("共用模型", () => {
       // 认得出的 Key 样子主人那边的引擎先就抹了；认不出的长串这里再抹一遍
       const key = "Zq8abcdefghijklmnopqrstuvwxyz0123456789";
       const denied = await says(`Acme Relay: model is not enabled for channel ${key} of organization org-31415`);
-      expect(denied).toMatchObject({ stopReason: "error", errorMessage: "共用模型出错，请更换其他模型后重试。如仍无法使用，请联系管理员。" });
+      expect(denied).toMatchObject({ stopReason: "error", errorMessage: "模型暂不可用，请稍后再试。" });
       expect(isRetryableAssistantError(denied)).toBe(false);
       const lines = () => logged.mock.calls.map((args) => args.join(" ")).join("\n");
       expect(lines()).toContain(`共用的 模型 ${REF} 出错：Acme Relay: model is not enabled for channel *** of organization org-31415`);
@@ -118,8 +118,8 @@ describe("共用模型", () => {
       expect(busy.errorMessage).not.toMatch(/acme/i);
       expect(isRetryableAssistantError(busy)).toBe(true);
       // 重试完还是不行时用户看到的：没有模型名、状态码和「上游」
-      expect(modelCallFailureText(sanitizeModelErrorMessage(busy.errorMessage), "模型甲", true)).toBe("模型服务暂时没有响应，请稍后重试。");
-      expect(modelCallFailureText(sanitizeModelErrorMessage(denied.errorMessage), "模型甲", true)).toBe("共用模型出错，请更换其他模型后重试。如仍无法使用，请联系管理员。");
+      expect(modelCallFailureText(sanitizeModelErrorMessage(busy.errorMessage), "模型甲", true)).toBe("模型暂不可用，请稍后再试。");
+      expect(modelCallFailureText(sanitizeModelErrorMessage(denied.errorMessage), "模型甲", true)).toBe("模型暂不可用，请稍后再试。");
     } finally { logged.mockRestore(); }
   });
 
@@ -190,7 +190,7 @@ describe("共用模型", () => {
     expect(await roster()).toEqual([SHARED]);
 
     const view = await get("/api/providers");
-    expect(view).toMatchObject({ providers: [], given: { name: "共用模型" }, models: { [SHARED_PROVIDER]: [{ ref: SHARED, name: "样例模型", input: ["text", "image"], contextWindow: 200_000 }, { ref: other }] } });
+    expect(view).toMatchObject({ providers: [], given: { name: "内置模型" }, models: { [SHARED_PROVIDER]: [{ ref: SHARED, name: "样例模型", input: ["text", "image"], contextWindow: 200_000 }, { ref: other }] } });
     expect(JSON.stringify([view.given, view.models])).not.toMatch(/hob-faux|baseUrl/);
     expect((await ask("GET", "/api/providers", { cookie: owner })).body.given).toBeUndefined();
   });

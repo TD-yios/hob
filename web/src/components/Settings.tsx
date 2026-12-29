@@ -1873,7 +1873,7 @@ function GivenProvider({ view }: { view: ProvidersView }) {
   return (
     <>
       <SubBack label={t("服务商")} />
-      <PageHead title={view.given?.name ?? t("共用模型")} desc={t("{given}并统一维护，无需填写 API Key。", { given: provided() })} />
+      <PageHead title={view.given?.name ?? t("内置模型")} desc={t("{given}并统一维护，无需填写 API Key。", { given: provided() })} />
       <Group>
         <div className="lbl">{t("模型")}</div>
         {models.length ? (
@@ -1886,7 +1886,7 @@ function GivenProvider({ view }: { view: ProvidersView }) {
               </div>
             ))}
           </div>
-        ) : <div className="group-card"><Empty>{t("模型服务暂不可用，请稍后再试。")}</Empty></div>}
+        ) : <div className="group-card"><Empty>{t("模型暂不可用，请稍后再试。")}</Empty></div>}
         {models.length ? <div className="ctl"><button className="hob-btn" onClick={() => setSection("models")}>{t("选择默认模型")}</button></div> : null}
       </Group>
     </>
@@ -3412,7 +3412,7 @@ function ModelsSection() {
     void loadProviders().then((res) => {
       if (!res.ok) return;
       const pv = res.view;
-      const names: Record<string, string> = { [SHARED_PROVIDER]: pv.given?.name ?? t("共用模型") };
+      const names: Record<string, string> = { [SHARED_PROVIDER]: pv.given?.name ?? t("内置模型") };
       for (const b of pv.builtin) names[b.id] = b.name;
       for (const p of pv.providers) if (p.kind === "custom" && p.name) names[p.id] = p.name;
       for (const pp of pv.pluginProviders ?? []) names[pp.id] = pp.name;
@@ -3870,7 +3870,7 @@ function AddModels({ view, providerNames = {} }: { view: ModelsView; providerNam
       <SaveFeedback message={feedback.message} toast />
       {view.models.length === 0 ? (
         <Group>
-          <Empty>{canUseOwnKeys(getState().me) ? t("尚无可用模型。请先在「服务商」中配置服务商并填写 API Key。") : t("模型服务暂不可用，请稍后再试。")}</Empty>
+          <Empty>{canUseOwnKeys(getState().me) ? t("尚无可用模型。请先在「服务商」中配置服务商并填写 API Key。") : t("模型暂不可用，请稍后再试。")}</Empty>
           {canUseOwnKeys(getState().me) ? <div className="ctl">
             <button className="hob-btn" onClick={() => setSection("providers")}>
               {t("配置服务商")}

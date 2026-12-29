@@ -2944,11 +2944,11 @@ cp now.txt "$seen"`,
     hob.activity = scene === "model-retry" ? { state: "thinking", label: retryLabel } : null;
     items.hob = [
       { kind: "user", id: "model-retry-user", at: minsAgo(4), text: L("把三个月的销售记录按地区整理成表格。", "Turn three months of sales records into a regional table.") },
-      ...(scene === "model-retry-failed" ? [{ kind: "note", id: "model-retry-note", at: minsAgo(1), icon: "info", text: L("未能回复：Faux Smart 返回 503，重试 5 次仍未成功（共等待约 1 分钟）。可以重新发送，或换一个模型。", "No reply: Faux Smart returned 503; 5 retries still failed (waited about 1 minute). Send again or switch models.") } as const] : []),
+      ...(scene === "model-retry-failed" ? [{ kind: "note", id: "model-retry-note", at: minsAgo(1), icon: "info", text: L("模型暂不可用，请稍后再试。", "The model isn't available right now. Try again later.") } as const] : []),
     ];
     jobs["model-retry-job"] = {
       id: "model-retry-job", assistantId: "hob", title: L("整理销售记录", "Organize sales records"), instruction: L("整理销售记录", "Organize sales records"),
-      status: scene === "model-retry" ? "running" : "failed", createdAt: minsAgo(5), startedAt: minsAgo(5), ...(scene === "model-retry" ? { retrying: retryLabel } : { endedAt: minsAgo(1), durationMs: 240000, statusReason: L("Faux Smart 返回 503，重试 5 次仍未成功（共等待约 1 分钟）。可以重新发送，或换一个模型。", "Faux Smart returned 503; 5 retries still failed (waited about 1 minute). Send again or switch models.") }),
+      status: scene === "model-retry" ? "running" : "failed", createdAt: minsAgo(5), startedAt: minsAgo(5), ...(scene === "model-retry" ? { retrying: retryLabel } : { endedAt: minsAgo(1), durationMs: 240000, statusReason: L("模型暂不可用，请稍后再试。", "The model isn't available right now. Try again later.") }),
       stats: { reads: 2, commands: 1, edits: 0 }, activity: [],
     } as Job;
   }

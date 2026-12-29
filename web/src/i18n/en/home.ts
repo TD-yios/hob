@@ -19,7 +19,6 @@ export const homeEn: Record<string, TranslationEntry> = {
   "安排每日简报": "Set a daily brief",
   "做个日常小工具": "Build a small app",
   "帮我做一个记录喝水和运动的每日打卡页": "Build me a daily check-in page for water and workouts",
-  "输入框已有内容，未覆盖草稿": "Draft kept. Clear the input to insert a suggestion.",
   "助手要你回答的问题，可以直接点选项回答": "Questions your assistants need answered. Pick an option right here.",
   "进行中的任务，和它此刻在做的那一步": "Jobs in progress and the step each one is on",
   "今天完成的任务和接下来的定时任务": "Jobs done today and the schedules still to run",

@@ -70,7 +70,7 @@ describe("模型错误重试设置", () => {
       hob.faux.setResponses([failed503(), failed503()]);
       await hob.runtime.router.send("hob", { text: "查一下状态" });
       await hob.runtime.router.waitIdle("hob");
-      await waitFor(() => hob.runtime.router.items("hob").items.some((item) => item.kind === "note" && item.text.includes("重试 1 次仍未成功")));
+      await waitFor(() => hob.runtime.router.items("hob").items.some((item) => item.kind === "note" && item.text.includes("模型暂不可用")));
     } finally { hob.close(); }
   });
 

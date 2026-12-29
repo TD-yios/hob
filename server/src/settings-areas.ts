@@ -388,6 +388,8 @@ export async function applySettingsPatch(
     runtime.cleanup.noteSettingsChanged({ becameEnabled: !prevCleanupEnabled && nextCleanupEnabled });
   }
   if (next.settings.general.locale) setLocale(next.settings.general.locale);
+  // 模型里有的名字跟着语言走
+  if (previous.general.locale !== next.settings.general.locale) runtime.models.reset();
   if (!hadLocale && next.settings.general.locale) runtime.initializeLocale(next.settings.general.locale);
   if (previous.general.proxy !== next.settings.general.proxy || previous.general.noProxy !== next.settings.general.noProxy) {
     applyNetworkProxy(next.settings.general.proxy, next.settings.general.noProxy);
