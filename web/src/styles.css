@@ -11423,7 +11423,7 @@ main.home { align-items: flex-start; }
 .hs-art.compare { --art: color-mix(in srgb, var(--live) 15%, var(--bg)); --ink: var(--live); }
 .hs-art.mini-app { --art: color-mix(in srgb, var(--ok) 16%, var(--bg)); --ink: var(--ok); }
 .hs-art-page { display: flex; flex-direction: column; gap: 7px; flex: 1; min-width: 0; max-width: 132px; height: 96px; padding: 10px; border-radius: 8px 8px 0 0; background: var(--card); box-shadow: 0 1px 6px color-mix(in srgb, var(--text) 8%, transparent); }
-.hs-art-page > b { display: inline-flex; align-items: center; gap: 3px; color: var(--ink); font-size: 11px; font-weight: 600; line-height: 1.2; }
+.hs-art-page > b { display: inline-flex; align-items: center; gap: 3px; color: var(--ink); font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; }
 .hs-art i { flex: none; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 13%, transparent); }
 .hs-art em { display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--text) 10%, transparent); color: #fff; }
 .hs-art.compare .hs-art-page { padding: 8px; }

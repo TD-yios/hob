@@ -523,7 +523,7 @@ describe("一轮结束时过时了就收", () => {
       hob.faux.setResponses([0, 1, 2, 3].map(() => fauxAssistantMessage("", { stopReason: "error", errorMessage: "上游 502" })));
       await hob.runtime.router.send("hob", { text: "在吗" });
       // 留了那行说明，就说明这一轮已经收尾了
-      await waitFor(() => hob.runtime.router.items("hob").items.some((item) => item.kind === "note" && item.text.includes("未能回复")));
+      await waitFor(() => hob.runtime.router.items("hob").items.some((item) => item.kind === "note" && item.text.includes("暂不可用")));
       expect(todosOf(hob)).toEqual(items(["盘一下日志", "done"], ["改成按天切", "doing"]));
       hob.faux.setResponses([text("弄好了")]);
       await hob.runtime.router.send("hob", { text: "再试一次" });

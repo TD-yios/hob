@@ -86,3 +86,14 @@ export async function freezeClock(page: Page): Promise<void> {
     (globalThis as { Date: DateConstructor }).Date = FixedDate as unknown as DateConstructor;
   });
 }
+
+/** 对话只加载屏幕附近的消息：往上滚，直到要找的那条出来 */
+export async function scrollUpTo(page: Page, target: Locator): Promise<Locator> {
+  const list = page.locator(".msgs, .mmsgs").first();
+  await list.waitFor();
+  for (let n = 0; n < 60 && !(await target.count()); n += 1) {
+    await list.evaluate((element) => { element.scrollTop -= element.clientHeight * 0.6; });
+    await page.waitForTimeout(100);
+  }
+  return target;
+}
