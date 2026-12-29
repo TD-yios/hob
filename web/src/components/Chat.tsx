@@ -68,6 +68,7 @@ import { flashItem, useLeave } from "../motion.ts";
 import { isStreamingTail } from "../merge.ts";
 import { afterScroll, centerScrollTop, expectAfterResize, STICK_GAP } from "../stick.ts";
 import { GroupItemList, ItemList } from "./Items.tsx";
+import { heldAbove } from "./VirtualList.tsx";
 import { conversations } from "../image-group.ts";
 import { GroupCluster, membersOf } from "./Groups.tsx";
 import { ClosedTopic } from "./Topics.tsx";
@@ -367,46 +368,15 @@ function useJumpToTarget(
 }
 
 /**
- * 往上翻加载更早的消息：分页拼到前面以后把滚动位置让回原来那条，看的人不会跳。
- * 让位是程序自己动的，跟着记进预期位置，不然贴底那边会把它当成用户往上翻。
+ * 往上翻加载更早的消息：离顶部还有两屏就先取，翻到那里时已经在了。
+ * 拼到前面以后不跳，由 VirtualList 盯住正在看的那条。
  */
-function useOlderMessages(
-  ref: React.RefObject<HTMLDivElement | null>,
-  id: string | null,
-  key: string,
-  firstId: string | undefined,
-  expect: React.RefObject<number>,
-  group = false,
-  topicId?: string | null,
-  hasMoreAfter = false,
-) {
-  const anchor = useRef<{ id: string; top: number; key: string } | null>(null);
-  const lastFirst = useRef<{ key: string; id?: string }>({ key: "" });
-  const capture = () => {
-    const el = ref.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top;
-    const node = Array.from(el.querySelectorAll<HTMLElement>("[data-item-id]")).find((item) => item.getBoundingClientRect().bottom > top);
-    anchor.current = node ? { id: node.dataset.itemId!, top: node.getBoundingClientRect().top, key } : null;
-  };
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const old = lastFirst.current;
-    if (el && old.key === key && old.id && old.id !== firstId && anchor.current?.key === key) {
-      const node = Array.from(el.querySelectorAll<HTMLElement>("[data-item-id]")).find((item) => item.dataset.itemId === anchor.current?.id);
-      if (node) {
-        el.scrollTop += node.getBoundingClientRect().top - anchor.current.top;
-        expect.current = el.scrollTop;
-      }
-    }
-    lastFirst.current = { key, id: firstId };
-  }, [ref, key, firstId, expect]);
+function useOlderMessages(ref: React.RefObject<HTMLDivElement | null>, id: string | null, group = false, topicId?: string | null, hasMoreAfter = false) {
   return () => {
     const el = ref.current;
     if (!el || !id) return;
-    capture();
-    if (el.scrollTop < 120) void (group ? loadOlderGroupItems(id) : loadOlderItems(id, false, topicId));
-    if (hasMoreAfter && el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
+    if (el.scrollTop + (heldAbove.get(el) ?? 0) < el.clientHeight * 2) void (group ? loadOlderGroupItems(id) : loadOlderItems(id, false, topicId));
+    if (hasMoreAfter && el.scrollHeight - el.scrollTop - el.clientHeight < el.clientHeight * 2) {
       void (group ? loadNewerGroupItems(id) : loadNewerItems(id, false, topicId));
     }
   };
@@ -955,7 +925,7 @@ export const Chat = memo(function Chat({ covered = false }: { covered?: boolean 
   const think = useLeave(thinking, 180);
 
   const expect = useRef(0);
-  const onScroll = useOlderMessages(scrollRef, scrollId, key, items[0]?.id, expect, Boolean(g), topic?.id, hasMoreAfter);
+  const onScroll = useOlderMessages(scrollRef, scrollId, Boolean(g), topic?.id, hasMoreAfter);
   const stick = useStickToBottom(scrollRef, expect, key, items.length, items[0]?.id, isMine(items.at(-1)), jumping, hasMoreAfter);
   useJumpToTarget(scrollRef, targetKey, scrollTarget, items.length, stick.jumpTo);
 
@@ -1322,7 +1292,7 @@ export const ChatPage = memo(function ChatPage() {
   const scrollId = g ? g.id : sel;
 
   const expect = useRef(0);
-  const onScroll = useOlderMessages(scrollRef, scrollId, key, items[0]?.id, expect, Boolean(g), topic?.id, hasMoreAfter);
+  const onScroll = useOlderMessages(scrollRef, scrollId, Boolean(g), topic?.id, hasMoreAfter);
   const stick = useStickToBottom(scrollRef, expect, key, items.length, items[0]?.id, isMine(items.at(-1)), jumping, hasMoreAfter);
   useJumpToTarget(scrollRef, targetKey, scrollTarget, items.length, stick.jumpTo);
 
