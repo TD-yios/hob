@@ -1320,13 +1320,19 @@ const CHANNELS_AREA: SettingsArea = {
     const line = channels.store.line(String(changes.id ?? ""));
     if (!line) throw new SettingsActionError(`没有 id 是「${String(changes.id ?? "")}」的线路。现有：${channels.store.lines().map(({ id }) => id).join("、") || "一条都没有，用 connect_channel 接入"}。`, 404);
     const shown = (one: typeof line) => one.name ?? one.botName ?? channels.platform(one.platform)?.name ?? one.platform;
-    if (changes.remove) return {
-      changed: [], details: [], effectiveNote: "",
-      confirm: {
-        action: "channels.remove", args: { id: line.id, name: shown(line) }, title: t("删除线路：{name}", { name: shown(line) }),
-        lines: [t("将清除已保存的凭据，Hob 中的对话会保留。")], button: t("删除"), danger: true,
-      },
-    };
+    if (changes.remove) {
+      const routineCount = store.routines().filter((routine) => routine.channel === line.id).length;
+      return {
+        changed: [], details: [], effectiveNote: "",
+        confirm: {
+          action: "channels.remove", args: { id: line.id, name: shown(line) }, title: t("删除线路：{name}", { name: shown(line) }),
+          lines: [
+            ...(routineCount ? [t("有 {n} 个定时任务正在使用该线路，删除后将改回跟随对话发送。", { n: routineCount })] : []),
+            t("将清除已保存的凭据，Hob 中的对话会保留。"),
+          ], button: t("删除"), danger: true,
+        },
+      };
+    }
     if (changes.name !== undefined && typeof changes.name !== "string") throw new SettingsActionError("name 必须是字符串。");
     if (changes.disabled !== undefined && typeof changes.disabled !== "boolean") throw new SettingsActionError("disabled 必须填 true 或 false。");
     // 先把会出错的查完，免得改了一半

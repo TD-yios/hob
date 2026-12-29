@@ -83,6 +83,10 @@ export interface DeliverEventOptions {
   onDelivered?: () => void;
   /** 同群话题自动转交链路（用户新发消息触发时清零）。 */
   topicHandoffChain?: string[];
+  /** 定时任务触发信息，供群内派任务继承 routineId */
+  routineTrigger?: { id: string; name: string };
+  /** 定时任务指定了发送线路时，这一波回复发到这里 */
+  destination?: Destination;
 }
 
 /** 一条用户消息引出的一串助手回合，turns 是已经开了几个（按 @ 接力计，不含全员依次轮到的回合）。 */
@@ -118,6 +122,8 @@ interface Wave {
   memoryReported?: boolean;
   /** 同群话题自动转交链路（用户新发消息清零）。 */
   topicHandoffChain?: string[];
+  routineTrigger?: { id: string; name: string };
+  destination?: Destination;
 }
 
 /** 一个成员正在说的这一轮：正文（@ 检测用）、当前这条消息的条目、最后一条说成的条目、叫到它的条目。 */
@@ -978,9 +984,14 @@ export class GroupManager {
     if ((candidate.handoverPending || this.isHandoverPending(this.store.group(gid))) && !candidate.userInitiated) return;
     // 后台回流轮次在当前话题仍有其他在跑/排队/等待中的任务时，不推中间进度播报
     if (!candidate.bypassBusy && this.runtime.router.hasPendingWork(candidate.assistantId, { groupId: gid })) return;
+    const dest = wave.destination;
+    const destLine = dest && dest.to !== "web" ? dest.to : undefined;
+    const group = this.store.group(gid);
+    const channelTakesPush = destLine && group ? this.runtime.channels.takesPushForLine(destLine, groupNodeOf(group)) : false;
+    if (channelTakesPush) return;
     pushAssistantTurnEnd(
       { push: this.runtime.push, store: this.store, unread: (_id, place) => (place?.groupId ? this.unreadOf(place.groupId) : 0) },
-      { assistantId: candidate.assistantId, place: { groupId: gid }, text: candidate.text },
+      { assistantId: candidate.assistantId, place: { groupId: gid }, text: candidate.text, ...(destLine && dest?.borrowed ? { bypassChannel: true as const } : {}) },
     );
   }
 
@@ -1205,6 +1216,8 @@ export class GroupManager {
       memoryUserItems: [],
       memoryReplies: [],
       ...(options.topicHandoffChain?.length ? { topicHandoffChain: [...options.topicHandoffChain] } : {}),
+      ...(options.routineTrigger ? { routineTrigger: options.routineTrigger } : {}),
+      ...(options.destination ? { destination: options.destination } : {}),
     };
     const delivery = options.deliveryId ? { id: options.deliveryId, ...(options.onDelivered ? { onDelivered: options.onDelivered } : {}) } : undefined;
     await this.schedule(gid, assistantId, wave, triggerId, text, workDone, false, options.files, delivery);
@@ -1302,6 +1315,7 @@ export class GroupManager {
     const key = `${gid}@${assistantId}`;
     const turn: RunningTurn = { text: "", wave, ...(event !== undefined ? { event: true as const } : {}), ...(triggerId ? { triggerId } : {}) };
     if (isDirectUserTurn) turn.destination = this.runtime.channels.destinationOf(groupNodeOf(group), input?.items.findLast((item) => item.kind === "user")?.via);
+    else if (wave.destination) turn.destination = wave.destination;
     this.turns.set(key, turn);
     const waveUserItems = this.waveDirectUserItems(gid, wave, input?.items ?? []);
     const recallQuery =
@@ -1310,7 +1324,7 @@ export class GroupManager {
     let text = "";
     let outcome: TurnOutcome | undefined;
     try {
-      const prompt = this.inputText(assistantId, group, input ?? { items: [] }, event, eventFiles, wave.userInitiated);
+      const prompt = this.inputText(assistantId, group, input ?? { items: [] }, event, eventFiles, wave.userInitiated, turn.destination);
       const files = [...new Set([...(input ? this.inputFiles(input) : []), ...(eventFiles ?? [])])];
       outcome = await this.runtime.router.deliverMember(
         gid,
@@ -1328,6 +1342,7 @@ export class GroupManager {
           ...(delivery?.id ? { deliveryId: delivery.id } : {}),
           ...(delivery?.onDelivered ? { onDelivered: delivery.onDelivered } : {}),
           ...(wave.topicHandoffChain?.length ? { topicHandoffChain: wave.topicHandoffChain } : {}),
+          ...(wave.routineTrigger ? { routineTrigger: wave.routineTrigger } : {}),
         },
       );
       text = turn.text;
@@ -1417,7 +1432,7 @@ export class GroupManager {
    * 这一轮的输入：这些条目按「名字：内容」一行一条，前面带现在的时间。
    * 事件那一轮还把事件接在后面，它先看到群里刚发生的事，不照着过时的事件做。
    */
-  private inputText(assistantId: string, group: Group, input: TurnInput, event?: EventText, eventFiles?: string[], answered = false): string {
+  private inputText(assistantId: string, group: Group, input: TurnInput, event?: EventText, eventFiles?: string[], answered = false, destination?: Destination): string {
     const lines = input.items.map((item) => this.lineOf(item, group.id)).filter(Boolean);
     const eventText = event === undefined ? undefined : typeof event === "function" ? event() : event;
     const eventLine = eventText === undefined
@@ -1425,7 +1440,7 @@ export class GroupManager {
       : `[hob-event] ${eventText}${eventFiles?.length ? `\n附件：${eventFiles.join("、")}` : ""}`;
     const body = [lines.join("\n"), ...(eventLine === undefined ? [] : [eventLine])].filter(Boolean).join("\n\n");
     const via = event === undefined ? input.items.findLast((item) => item.kind === "user")?.via : answered ? this.runtime.channels.lastVia(groupNodeOf(group)) : undefined;
-    return `${nowBlock(this.runtime, assistantId, { groupId: group.id }, via)}\n\n${body}`;
+    return `${nowBlock(this.runtime, assistantId, { groupId: group.id }, via, destination)}\n\n${body}`;
   }
 
   private inputFiles(input: TurnInput): string[] {

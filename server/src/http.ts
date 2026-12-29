@@ -3418,6 +3418,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       name?: string;
       instruction?: string;
       schedules?: string[];
+      channel?: string;
       check?: RoutineCheck;
       once?: boolean;
     };
@@ -3434,6 +3435,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
         // 界面上建的：「要做的事」是用户自己写的，也没有助手转述时那一轮的原话
         instructionBy: "user",
         schedules: body.schedules,
+        ...(body.channel !== undefined ? { channel: body.channel } : {}),
         ...(body.active !== undefined ? { active: body.active } : {}),
         ...(body.check ? { check: body.check } : {}),
         ...(body.once ? { once: true } : {}),
@@ -3451,6 +3453,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       name?: string;
       instruction?: string;
       schedules?: string[];
+      channel?: string | null;
       active?: boolean;
       check?: RoutineCheck | null;
       once?: boolean;

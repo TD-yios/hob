@@ -1,4 +1,5 @@
 import { currentLocale, t } from "../../shared/i18n.ts";
+import { Cron } from "croner";
 import { Type } from "typebox";
 import { cardNeedsRecord, parseReply } from "simple-intelligent-ui";
 import { propArtSchema } from "./prop-art-schema.ts";
@@ -680,6 +681,40 @@ export function buildRouterTools(
   const topicCurrentRules = () =>
     isGroupTopic ? store.groupRules(groupId!) : store.topicRules(assistantId, topicId!);
 
+  const usableChannels = runtime.channels.usableLines();
+  const routineChannelParam = (nullable: boolean) => {
+    const list = usableChannels.map((line) => runtime.channels.lineOptionText(line)).join("\n");
+    const desc = `可选。填线路 id，到执行时间后把这一轮的回复、检查提醒和派出的任务结果都发到这条聊天线路，不看用户上次在哪说话。${nullable ? "传 null 改回跟随对话。" : "不填则跟随对话。"}${list ? `\n现在能用的线路：\n${list}` : ""}`;
+    return nullable ? Type.Optional(Type.Union([Type.String(), Type.Null()], { description: desc })) : Type.Optional(Type.String({ description: desc }));
+  };
+  /** 定时任务发到指定线路时的结果事实：目标线路 + 平台回话时限（间隔超过时限时一并写出）。 */
+  const routineChannelFact = (routine: Routine, cleared = false): string => {
+    if (cleared) return "结果改回跟随对话发送。";
+    if (!routine.channel) return "";
+    const line = runtime.channels.usableLine(routine.channel);
+    if (!line) return "";
+    const parts = [`结果会发到用户的 ${runtime.channels.lineDisplayName(line)}。`];
+    const hours = runtime.channels.replyHoursOf(line);
+    if (hours) {
+      const platform = runtime.channels.platform(line.platform)?.name ?? line.platform;
+      const timezone = runtime.settings.settings.general.timezone;
+      const now = Date.now();
+      const longer = routine.schedules.some((schedule) => {
+        try {
+          const runs = new Cron(schedule, { timezone }).nextRuns(2);
+          if (runs.length >= 2) return (runs[1]!.getTime() - runs[0]!.getTime()) / 3_600_000 > hours;
+          if (runs.length === 1) return (runs[0]!.getTime() - now) / 3_600_000 > hours;
+        } catch { /* 已校验过 */ }
+        return false;
+      });
+      parts.push(longer
+        ? `${platform}有 ${hours} 小时回话时限（用户最近 ${hours} 小时在那边说过话才发得到，发不出去会补发手机推送），而这个定时任务的间隔超过了 ${hours} 小时，提醒用户留意。`
+        : `${platform}有 ${hours} 小时回话时限，用户最近 ${hours} 小时在那边说过话才发得到（发不出去会补发手机推送）。`);
+    }
+    return parts.join("");
+  };
+  const showUpdateChannelParam = usableChannels.length > 0 || store.routines().some((routine) => Boolean(routine.channel));
+
   const tools: Tool[] = [
     {
       name: "react",
@@ -1233,6 +1268,7 @@ export function buildRouterTools(
         instruction: Type.String({ description: "到执行时间要执行的内容" }),
         schedules: Type.Array(Type.String({ description: "cron 表达式或具体时间" }), { description: SCHEDULES_DESCRIPTION }),
         around: Type.Optional(Type.Boolean({ description: AROUND_DESCRIPTION })),
+        ...(usableChannels.length ? { channel: routineChannelParam(false) } : {}),
         check: Type.Optional(checkParam(!!groupId, whichComputer())),
         once: Type.Optional(Type.Boolean({ description: ONCE_DESCRIPTION })),
         ...(assistant().primary && !groupId ? { assistantId: Type.Optional(Type.String({ description: "可选，改哪个助手的；不填是你自己的" })) } : {}),
@@ -1249,12 +1285,13 @@ export function buildRouterTools(
             instruction: String(params.instruction),
             instructionBy: assistantId,
             schedules: schedulesOf(params),
+            ...(params.channel !== undefined ? { channel: params.channel } : {}),
             ...(params.check ? { check: newCheck(params.check) } : {}),
             ...(params.once ? { once: true } : {}),
           });
           await note("routine", t("新增{whose}定时任务 · {name} · {schedules}", { whose: whoseRoutine(target.id), name: routine.name, schedules: routine.schedules.map((schedule) => cronText(schedule, currentLocale())).join("、") }));
           profileChanged(target.id);
-          return ok(`定时任务「${routine.name}」已创建${isGroupTopic || isAssistantTopic ? "，到执行时间会在这个话题里执行" : ""}${routineFact(routine.schedules, routine.check, routine.once, !!groupId, !!params.around)}。它的目录是 ${routines.checkDir(routine)}，检查脚本在这里运行；脚本要用的其他文件，可以分派任务写到这个目录。${await trialFact(routine)}`);
+          return ok(`定时任务「${routine.name}」已创建${isGroupTopic || isAssistantTopic ? "，到执行时间会在这个话题里执行" : ""}${routineFact(routine.schedules, routine.check, routine.once, !!groupId, !!params.around)}。${routineChannelFact(routine)}它的目录是 ${routines.checkDir(routine)}，检查脚本在这里运行；脚本要用的其他文件，可以分派任务写到这个目录。${await trialFact(routine)}`);
         } catch (error) {
           return routineFail(error);
         }
@@ -1270,6 +1307,7 @@ export function buildRouterTools(
         instruction: Type.Optional(Type.String()),
         schedules: Type.Optional(Type.Array(Type.String({ description: "cron 表达式或具体时间" }), { description: SCHEDULES_DESCRIPTION })),
         around: Type.Optional(Type.Boolean({ description: AROUND_DESCRIPTION })),
+        ...(showUpdateChannelParam ? { channel: routineChannelParam(true) } : {}),
         active: Type.Optional(Type.Boolean()),
         check: Type.Optional(Type.Union([checkParam(!!groupId, whichComputer("还在原来的地方"), false), Type.Null()], { description: `${checkDescription()}。传 null 去掉检查。` })),
         once: Type.Optional(Type.Boolean({ description: ONCE_DESCRIPTION })),
@@ -1288,6 +1326,7 @@ export function buildRouterTools(
             // 修改了内容：这份是当前助手填写的，到执行时间时写明是谁填写的
             ...(instruction && instruction !== found.instruction ? { instructionBy: assistantId } : {}),
             ...(params.schedules ? { schedules: schedulesOf(params) } : {}),
+            ...(params.channel !== undefined ? { channel: params.channel } : {}),
             ...(typeof params.active === "boolean" ? { active: params.active } : {}),
             ...(params.check === null ? { check: null } : params.check ? { check: found.check ? params.check as RoutineCheck : newCheck(params.check) } : {}),
             ...(typeof params.once === "boolean" ? { once: params.once } : {}),
@@ -1295,7 +1334,7 @@ export function buildRouterTools(
           await note("routine", t("修改{whose}定时任务 · {name} · {schedules}", { whose: whoseRoutine(target.id), name: routine.name, schedules: routine.schedules.map((schedule) => cronText(schedule, currentLocale())).join("、") }));
           profileChanged(target.id);
           const where = routinePlace(routine);
-          return ok(`已修改${where ? `「${routine.name}」（${where}）` : ""}${routineFact(routine.schedules, routine.check, routine.once, !!groupId, !!params.around && !!params.schedules)}。目录是 ${routines.checkDir(routine)}。${params.check ? await trialFact(routine) : ""}`);
+          return ok(`已修改${where ? `「${routine.name}」（${where}）` : ""}${routineFact(routine.schedules, routine.check, routine.once, !!groupId, !!params.around && !!params.schedules)}。${routineChannelFact(routine, params.channel === null && Boolean(found.channel))}目录是 ${routines.checkDir(routine)}。${params.check ? await trialFact(routine) : ""}`);
         } catch (error) {
           return routineFail(error);
         }

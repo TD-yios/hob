@@ -1,4 +1,5 @@
 import { pushApproval } from "./push.ts";
+import { nodeOf } from "./ownership.ts";
 import { ACTION_MINUTES } from "./proactive.ts";
 import { guardProactiveTools, proactiveContactReason, proactiveToolGate } from "./proactive-tools.ts";
 import { homedir } from "node:os";
@@ -1739,8 +1740,11 @@ export class JobManager {
         this.store.saveRoutine(updated);
         this.bus.emit({ type: "routine", routine: updated });
         const resultsHint = backgroundSettings(this.runtime.settings.settings.general).sedimentHint;
-        void this.notifyAssistant(next, assistantJobResultEvent(this.runtime.home, next, { prefix: `定时任务「${routine.name}」`, toolCount, group: next.groupId ? this.store.group(next.groupId) : undefined, skills: resultSkills, sedimentHint: resultsHint, modelFailureNote: options.modelFailureNote }) + unheard, {
+        const resolved = await this.runtime.routines.resolveChannel(routine, nodeOf(next.startedBy ?? next.assistantId, placeOf(next), this.store));
+        const channelNote = resolved.line ? `\n你这一轮的回复会发到用户的 ${this.runtime.channels.lineDisplayName(resolved.line)}。` : "";
+        void this.notifyAssistant(next, assistantJobResultEvent(this.runtime.home, next, { prefix: `定时任务「${routine.name}」`, toolCount, group: next.groupId ? this.store.group(next.groupId) : undefined, skills: resultSkills, sedimentHint: resultsHint, modelFailureNote: options.modelFailureNote }) + unheard + channelNote, {
           routine: { id: routine.id, name: routine.name, jobId: job.id },
+          ...(resolved.destination ? { destination: resolved.destination } : {}),
           ...resultDetails,
         }).catch((error) => console.error("发送定时任务结果失败：", error));
       }

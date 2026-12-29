@@ -243,6 +243,8 @@ export interface EventDetails {
   deliveryId?: string;
   /** 同群或同助手话题自动转交链路（用户新发消息触发时清零） */
   topicHandoffChain?: string[];
+  /** 定时任务指定了发送线路时，这一轮回复发到这里 */
+  destination?: Destination;
 }
 
 /** 一轮结束时的推送判定结果：单聊由 Router 直接发，群会话交给 GroupManager 按波次收口判定。 */
@@ -2017,6 +2019,8 @@ export class RouterManager {
       state.turnBypassBusy = Boolean(details?.userInitiated || details?.urgent || details?.routine || details?.routineTrigger);
       state.turnHandoffChain = details?.topicHandoffChain?.length ? [...details.topicHandoffChain] : undefined;
       state.turnRoutine = details?.routineTrigger;
+      if (details?.destination) state.turnDestination = details.destination;
+      else if (!details?.userInitiated) state.turnDestination = undefined;
       if (delegationId && delegationId !== state.currentDelegationId) this.beginDelegation(state, delegationId);
     }
     if (event.type === "turn_end" && event.message.role === "assistant" && state.currentDelegationId) {
@@ -3132,6 +3136,8 @@ export class RouterManager {
           userInitiated: Boolean(details?.userInitiated),
           externalDriven: Boolean(details?.externalDriven || details?.webhookId),
           bypassBusy: Boolean(details?.userInitiated || details?.urgent || details?.routine || details?.routineTrigger),
+          ...(details?.routineTrigger ? { routineTrigger: details.routineTrigger } : {}),
+          ...(details?.destination ? { destination: details.destination } : {}),
           ...(deliveryId ? { deliveryId, onDelivered: () => this.notifyCardDelivered(deliveryId) } : {}),
         })
         .then(() => {
@@ -3334,7 +3340,7 @@ export class RouterManager {
         return false;
       }
       const via = details?.userInitiated ? this.runtime.channels.lastVia(nodeOf(assistantId, state.place, this.store)) : undefined;
-      const prompt = `${nowBlock(this.runtime, assistantId, state.place, via)}\n\n[hob-event] ${body}${cardChanges.text}${memoryInitial}${knowledge}${memoryRecall}`;
+      const prompt = `${nowBlock(this.runtime, assistantId, state.place, via, details?.destination)}\n\n[hob-event] ${body}${cardChanges.text}${memoryInitial}${knowledge}${memoryRecall}`;
       const content = await eventContent(this.runtime.home, prompt, details?.files, session.model, this.safeImageFiles(details?.files));
       const message = { customType: EVENT_TYPE, content, display: false, details };
       if (session.isStreaming) {
@@ -3355,6 +3361,8 @@ export class RouterManager {
         state.turnExternalDriven = Boolean(details?.externalDriven || details?.webhookId);
         state.turnBypassBusy = Boolean(details?.userInitiated || details?.urgent || details?.routine || details?.routineTrigger);
         state.turnHandoffChain = details?.topicHandoffChain?.length ? [...details.topicHandoffChain] : undefined;
+        state.turnRoutine = details?.routineTrigger;
+        state.turnDestination = details?.destination;
         state.turnDelegation = Boolean(details?.delegationId);
         state.turnDispatched = false;
         state.turnSilent = undefined;
@@ -3563,14 +3571,22 @@ export class RouterManager {
           !outcome.delegation &&
           (Boolean(error) || (!outcome.silent && !outcome.dispatched && Boolean(outcome.text) && !suppressedByPendingWork));
       if (shouldPush) {
-        pushAssistantTurnEnd(
-          { push: this.runtime.push, store: this.store, unread: (id, place) => this.unread(id, place) },
-          {
-            assistantId: state.assistantId,
-            place: state.place,
-            ...(error ? { error } : { text: outcome.text }),
-          },
-        );
+        const dest = state.turnDestination;
+        const destLine = dest && dest.to !== "web" ? dest.to : undefined;
+        const channelTakesPush = destLine
+          ? this.runtime.channels.takesPushForLine(destLine, nodeOf(state.assistantId, state.place, this.store))
+          : false;
+        if (!channelTakesPush) {
+          pushAssistantTurnEnd(
+            { push: this.runtime.push, store: this.store, unread: (id, place) => this.unread(id, place) },
+            {
+              assistantId: state.assistantId,
+              place: state.place,
+              ...(error ? { error } : { text: outcome.text }),
+              ...(destLine && dest?.borrowed ? { bypassChannel: true as const } : {}),
+            },
+          );
+        }
       }
     }
     state.turnOnOutcome?.(outcome);
@@ -3903,7 +3919,7 @@ export class RouterManager {
     received?: () => void,
     files: string[] = [],
     workDone = true,
-    origin: { userInitiated?: boolean; externalDriven?: boolean; bypassBusy?: boolean; expirePendingApprovals?: boolean; memoryRecallQuery?: string; deliveryId?: string; onDelivered?: () => void; topicHandoffChain?: string[] } = {},
+    origin: { userInitiated?: boolean; externalDriven?: boolean; bypassBusy?: boolean; expirePendingApprovals?: boolean; memoryRecallQuery?: string; deliveryId?: string; onDelivered?: () => void; topicHandoffChain?: string[]; routineTrigger?: { id: string; name: string } } = {},
   ): Promise<TurnOutcome | undefined> {
     const state = await this.ensure(assistantId, { groupId });
     return this.deliver(state, text, {
@@ -3918,6 +3934,7 @@ export class RouterManager {
       ...(origin.deliveryId ? { deliveryId: origin.deliveryId } : {}),
       ...(origin.onDelivered ? { onDelivered: origin.onDelivered } : {}),
       ...(origin.topicHandoffChain?.length ? { topicHandoffChain: origin.topicHandoffChain } : {}),
+      ...(origin.routineTrigger ? { routineTrigger: origin.routineTrigger } : {}),
     });
   }
 
@@ -3997,7 +4014,7 @@ export class RouterManager {
   private async deliver(
     state: RouterState,
     text: string,
-    options: { files?: string[]; knowledgeQuery?: string; memoryRecallQuery?: string; memoryUserText?: string; received?: () => void; workDone?: boolean; userInitiated?: boolean; externalDriven?: boolean; bypassBusy?: boolean; expirePendingApprovals?: boolean; deliveryId?: string; onDelivered?: () => void; topicHandoffChain?: string[]; delegationId?: string } = {},
+    options: { files?: string[]; knowledgeQuery?: string; memoryRecallQuery?: string; memoryUserText?: string; received?: () => void; workDone?: boolean; userInitiated?: boolean; externalDriven?: boolean; bypassBusy?: boolean; expirePendingApprovals?: boolean; deliveryId?: string; onDelivered?: () => void; topicHandoffChain?: string[]; delegationId?: string; routineTrigger?: { id: string; name: string } } = {},
   ): Promise<TurnOutcome | undefined> {
     if (options.deliveryId && this.hasDeliveredEvent(state.assistantId, state.place, options.deliveryId)) {
       options.onDelivered?.();
@@ -4105,6 +4122,7 @@ export class RouterManager {
         state.turnExternalDriven = Boolean(options.externalDriven);
         state.turnBypassBusy = Boolean(options.bypassBusy || options.userInitiated);
         state.turnHandoffChain = options.topicHandoffChain?.length ? [...options.topicHandoffChain] : undefined;
+        state.turnRoutine = options.routineTrigger;
         state.turnDelegation = false;
         state.turnDispatched = false;
         state.turnSilent = undefined;

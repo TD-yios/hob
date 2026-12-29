@@ -269,7 +269,13 @@ export class ChannelOutbox {
   // ---------- 灰色提示、表情 ----------
 
   private note(node: OwnerNode, item: Extract<Item, { kind: "note" }>, to?: Destination): void {
-    if (!noteShown(item) || !this.channels.outboundLine(node, to)) return;
+    if (!noteShown(item)) return;
+    // 定时任务指定了聊天线路：到点开始运行这行灰字不往对话原来的线路漏，也不在 NO_REPLY 时单发
+    if (item.icon === "routine" && item.routineId) {
+      const routine = this.channels.runtime.store.routine(item.routineId);
+      if (routine?.channel && this.channels.usableLine(routine.channel)) return;
+    }
+    if (!this.channels.outboundLine(node, to)) return;
     const key = nodeKey(node), held = this.notes.get(key);
     clearTimeout(held?.timer);
     const flush = () => {
