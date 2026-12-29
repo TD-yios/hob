@@ -1,5 +1,5 @@
 // 聊天渠道的演示数据：三种来路的平台（填令牌、扫码登录、平台推网址）和各种状态的线路。
-import type { AssistantSummary, AssistantTopicSummary, CardRecord, ChannelLineView, ChannelLoginResult, ChannelPlatformView, ChannelsView, ChannelTakeoverTopic, GroupItem, GroupSummary, HobEvent, Item, OwnerNodeRef } from "../../shared/types.ts";
+import type { AssistantSummary, AssistantTopicSummary, CardRecord, ChannelLineView, ChannelLoginResult, ChannelPlatformView, ChannelsView, ChannelTakeoverTopic, GroupItem, GroupSummary, HobEvent, Item, OwnerNodeRef, Routine } from "../../shared/types.ts";
 import { ApiError, type HobApi } from "./api.ts";
 import { nodeKey } from "./channels-view.ts";
 
@@ -10,7 +10,7 @@ const QR =
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 export function mockChannels({ db, emit, L, scene }: {
-  db: { assistants: AssistantSummary[]; assistantTopics: AssistantTopicSummary[]; groups: GroupSummary[]; items: Record<string, Item[]>; groupItems: Record<string, GroupItem[]>; cards?: Record<string, CardRecord> };
+  db: { assistants: AssistantSummary[]; assistantTopics: AssistantTopicSummary[]; groups: GroupSummary[]; routines?: Routine[]; items: Record<string, Item[]>; groupItems: Record<string, GroupItem[]>; cards?: Record<string, CardRecord> };
   emit: (event: HobEvent) => void;
   L: (zh: string, en: string) => string;
   scene: string;
@@ -178,6 +178,7 @@ export function mockChannels({ db, emit, L, scene }: {
   }
   if (scene.startsWith("channels-")) {
     badges(false);
+    for (const item of db.routines ?? []) if (item.id === "r-morning") item.channel = "ln-ok";
     if (scene === "channels-via") db.items.planner = said;
     else for (const key of ["planner", "planner@tp-move"]) for (const item of db.items[key] ?? []) if (item.kind === "user" || item.kind === "assistant") item.via = "telegram";
     for (const item of (db.groupItems["g-home"] ?? []).slice(-4)) if (item.kind === "user" || item.kind === "assistant") item.via = "feishu";

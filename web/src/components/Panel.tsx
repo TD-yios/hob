@@ -1371,9 +1371,9 @@ function RoutineTarget({ group, destination, onDestination }: { group: GroupSumm
 }
 
 function RoutineChannel({ value, onChange }: { value?: string; onChange: (channel: string | null) => void }) {
-  const s = useApp();
-  const platforms = s.channels?.platforms ?? [];
-  const lines = s.channels?.lines ?? [];
+  const { channels } = useApp();
+  if (!channels) return null; // 线路还没拉到：不能把已选的那条说成「已删除」
+  const { platforms, lines } = channels;
   const usable = lines.filter((line) => !line.disabled && Boolean(line.owner));
   if (!usable.length && !value) return null;
   const options: { value: string; label: string; icon?: ReactNode; disabled?: boolean }[] = [

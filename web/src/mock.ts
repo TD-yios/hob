@@ -1905,7 +1905,6 @@ function buildDb(scene: SceneId): Db {
       name: L("早报", "Morning brief"),
       instruction: L("汇总昨天交代的事和今天要紧的事，早上汇报一次。", "Summarize what you asked for yesterday and what matters today, once in the morning."),
       schedules: ["0 8 * * *"],
-      channel: "ln-ok",
       active: true,
       createdAt: at(20, 21, 0),
       runs: [{ jobId: "t-0901", at: at(0, 8, 0), status: "done" }],
